@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- Shown by the service worker only when the game page itself has never been saved on this device and there is no network. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0e13">
+  <title>Rune Duel · Offline</title>
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <style>
+    :root{color-scheme:dark}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:#0b0e13;color:#e8ebf0;
+      font:500 15px/1.5 "Manrope","Segoe UI",system-ui,sans-serif;text-align:center}
+    main{max-width:360px}
+    img{width:72px;height:72px;border-radius:18px;box-shadow:0 10px 30px rgba(70,100,230,.25)}
+    h1{margin:18px 0 6px;font:700 26px/1.1 Georgia,serif;letter-spacing:.08em}
+    p{margin:0 0 22px;color:#9aa3b1}
+    button{min-height:40px;padding:0 20px;border-radius:8px;border:1px solid #b7c6ff40;background:linear-gradient(180deg,#6f8fff,#4c69e0);
+      color:#fff;font:650 14px "Manrope","Segoe UI",system-ui,sans-serif;cursor:pointer}
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/icons/icon-192.png" alt="">
+    <h1>You're offline</h1>
+    <p>Rune Duel needs a connection to reach the arena. It will reconnect as soon as your network is back.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+  </main>
+  <script>window.addEventListener("online", function () { location.reload(); });</script>
+</body>
+</html>

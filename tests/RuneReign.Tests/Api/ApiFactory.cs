@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"runereign-test-{Guid.NewGuid():N}.db");
     private int _clients;
+    // Records the notifications the game would send, instead of posting them to real push services.
+    public FakePushSender PushSender { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -27,6 +30,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Sqlite", $"Data Source={_dbPath}");
         builder.UseSetting("ConnectionStrings:Postgres", "");
         builder.UseSetting("DATABASE_URL", "");
+        // The push tests subscribe with made-up push.test addresses.
+        builder.UseSetting("WebPush:ExtraPushHosts", "push.test");
+        builder.ConfigureTestServices(services => services.AddSingleton<IPushSender>(PushSender));
     }
 
     // A client with its own address, so sign-up and login rate limits do not spill between tests.
@@ -109,6 +115,8 @@ public sealed class TestPlayer(ApiFactory api, HttpClient client, string usernam
     public string Username { get; } = username;
     public string Token { get; set; } = token;
     public HttpClient Client { get; } = client;
+    // When true, requests say the game tab is on screen (the X-App-Visible header the front end sends).
+    public bool Visible { get; set; }
     public ApiFactory Api { get; } = api;
 
     private HttpRequestMessage Request(HttpMethod method, string path, object? body, string? token)
@@ -116,6 +124,7 @@ public sealed class TestPlayer(ApiFactory api, HttpClient client, string usernam
         var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token ?? Token);
         if (body is not null) request.Content = JsonContent.Create(body);
+        if (Visible) request.Headers.Add("X-App-Visible", "1");
         return request;
     }
 

@@ -17,3 +17,10 @@ services:
         generateValue: true    # Render makes a long random secret for signing logins
       - key: Admin__Users
         value: WhiteMisty,Wizzpa,Diero
+      # Push notifications (optional, see DEPLOY.md section 5). Render asks for these; leave them empty to turn push off.
+      - key: WebPush__PublicKey
+        sync: false
+      - key: WebPush__PrivateKey
+        sync: false
+      - key: WebPush__Subject
+        sync: false

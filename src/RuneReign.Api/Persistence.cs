@@ -417,6 +417,11 @@ public sealed class PlayerSettings
     public bool DamageNumbers { get; set; } = true;
     public bool DiceAnimation { get; set; } = true;
     public bool CompactHud { get; set; }
+    // Notification switches, stored as opt-outs so every kind starts on (see PushSettings).
+    public bool NoTurnPush { get; set; }
+    public bool NoMatchPush { get; set; }
+    public bool NoChallengePush { get; set; }
+    public bool NoTimerPush { get; set; }
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
@@ -545,6 +550,7 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
     public DbSet<GauntletRun> GauntletRuns => Set<GauntletRun>();
     public DbSet<PlayerMastery> PlayerMasteries => Set<PlayerMastery>();
     public DbSet<SeasonReward> SeasonRewards => Set<SeasonReward>();
+    public DbSet<PushSubscriptionRow> PushSubscriptions => Set<PushSubscriptionRow>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -644,5 +650,11 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
         builder.Entity<SeasonReward>().Property(x => x.Season).HasMaxLength(16);
         builder.Entity<SeasonReward>().Property(x => x.BadgeKey).HasMaxLength(64);
         builder.Entity<SeasonReward>().HasIndex(x => x.Season);
+        builder.Entity<PushSubscriptionRow>().ToTable("PushSubscriptions");
+        builder.Entity<PushSubscriptionRow>().HasIndex(x => x.Endpoint).IsUnique();
+        builder.Entity<PushSubscriptionRow>().HasIndex(x => x.PlayerId);
+        builder.Entity<PushSubscriptionRow>().Property(x => x.Endpoint).HasMaxLength(1000);
+        builder.Entity<PushSubscriptionRow>().Property(x => x.P256dh).HasMaxLength(200);
+        builder.Entity<PushSubscriptionRow>().Property(x => x.Auth).HasMaxLength(100);
     }
 }

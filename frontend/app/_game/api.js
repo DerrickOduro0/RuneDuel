@@ -61,6 +61,8 @@ export async function request(path, options = {}, token) {
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          // Tells the server this tab is on screen, so it does not send push notifications for things the player can see.
+          ...(typeof document !== "undefined" && document.visibilityState === "visible" ? { "X-App-Visible": "1" } : {}),
           ...(options.headers || {})
         }
       });

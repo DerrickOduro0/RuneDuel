@@ -71,6 +71,9 @@ builder.Services.AddHostedService<TurnSweeper>();
 // a WebSocket. So the browser opens the live connection straight to this server. Any site may: the login travels in
 // the URL, not in a cookie, so another site cannot borrow a player's session through it.
 builder.Services.AddCors(options => options.AddPolicy("live", policy => policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
+// Web push notifications: queued by the game and sent in the background (see Push.cs).
+builder.Services.AddSingleton<IPushSender, WebPushSender>();
+builder.Services.AddHostedService<PushWorker>();
 // Limits how fast one address can try to log in or make accounts, so passwords cannot be guessed at speed.
 builder.Services.AddRateLimiter(options =>
 {
@@ -101,6 +104,7 @@ app.MapGet("/", () => Results.Text("Rune Duel game server is running. Play the g
 app.UseRateLimiter();
 app.UseCors();
 app.UseAuthentication();
+app.Use(Push.TrackVisibility);
 app.UseMaintenance();
 app.UseAuthorization();
 if (connection is not null)
@@ -145,6 +149,7 @@ app.MapMatchHistoryEndpoints();
 app.MapChallengeEndpoints();
 app.MapTestEndpoints();
 app.MapHub<GameHub>(GameHub.Path).RequireCors("live");
+app.MapPushEndpoints();
 
 app.Run();
 

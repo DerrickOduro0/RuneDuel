@@ -649,6 +649,7 @@ public static class Duels
                 first.CombatMatchId = combat.Id;
                 best.Entry.CombatMatchId = combat.Id;
                 await db.SaveChangesAsync();
+                Push.MatchFound(combat);
                 return combat;
             }
         }

@@ -1238,6 +1238,18 @@ namespace RuneReign.Api.Migrations
                     b.Property<bool>("DiceAnimation")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("NoChallengePush")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("NoMatchPush")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("NoTimerPush")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("NoTurnPush")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("ReduceMotion")
                         .HasColumnType("boolean");
 
@@ -1275,6 +1287,43 @@ namespace RuneReign.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("PlayerTalismans");
+                });
+
+            modelBuilder.Entity("RuneReign.Api.PushSubscriptionRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Auth")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("P256dh")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Endpoint")
+                        .IsUnique();
+
+                    b.HasIndex("PlayerId");
+
+                    b.ToTable("PushSubscriptions", (string)null);
                 });
 
             modelBuilder.Entity("RuneReign.Api.SeasonReward", b =>

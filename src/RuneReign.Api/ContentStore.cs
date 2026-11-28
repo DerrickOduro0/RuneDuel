@@ -476,4 +476,5 @@ public static class ContentStore
     }
 }
 
-public sealed record PlayerSettingsDto(bool ReduceMotion, bool DamageNumbers, bool DiceAnimation, bool CompactHud);
+public sealed record PlayerSettingsDto(bool ReduceMotion, bool DamageNumbers, bool DiceAnimation, bool CompactHud,
+    bool PushTurn = true, bool PushMatchFound = true, bool PushChallenge = true, bool PushTimer = true);

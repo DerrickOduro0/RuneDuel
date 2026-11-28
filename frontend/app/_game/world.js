@@ -1,5 +1,6 @@
 // The frame around every screen: sign-in, class choice, top bar, navigation, home, settings, banners.
 
+import { NotificationSettings } from "./pwa";
 import { useEffect, useRef, useState } from "react";
 import { openProfile, useFriendState } from "./api";
 import { Avatar, ClassPortrait, GAME_SUBTITLE, GAME_TITLE, Ico } from "./ui";
@@ -148,9 +149,9 @@ export function HomeScreen({ profile, duel, onTutorial, onSkipTutorial, onContin
 
 /* ---------- Settings (saved to the player's account on the server) ---------- */
 // Used only until the server's copy arrives.
-export const DEFAULT_SETTINGS = { reduceMotion: false, damageNumbers: true, diceAnimation: true, compactHud: false };
+export const DEFAULT_SETTINGS = { reduceMotion: false, damageNumbers: true, diceAnimation: true, compactHud: false, pushTurn: true, pushMatchFound: true, pushChallenge: true, pushTimer: true };
 
-export function SettingsModal({ profile, settings, defaults, onChange, onClose, onLogout }) {
+export function SettingsModal({ profile, token, settings, defaults, onChange, onClose, onLogout }) {
   const closeRef = useRef(null);
   useEffect(() => {
     closeRef.current?.focus();
@@ -189,6 +190,7 @@ export function SettingsModal({ profile, settings, defaults, onChange, onClose, 
             <i className="switch" aria-hidden="true" />
           </label>)}
         </section>
+        <NotificationSettings token={token} settings={settings} onChange={onChange} />
         <section className="settings-group">
           <h3>Session</h3>
           <div className="settings-actions">
