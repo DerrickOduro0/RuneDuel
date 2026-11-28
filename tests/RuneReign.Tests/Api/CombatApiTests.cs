@@ -11,6 +11,8 @@ public sealed class CombatApiTests(ApiFactory api) : IAsyncLifetime
     {
         await api.Setting("TurnSeconds", "45");
         await api.Setting("MissedTurnsForfeit", "3");
+        // These tests check the timer as players see it when they ask; the background sweep would race them.
+        await api.Setting("TurnSweepSeconds", "0");
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
