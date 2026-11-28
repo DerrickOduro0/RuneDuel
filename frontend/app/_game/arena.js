@@ -37,7 +37,7 @@ export function ArenaScreen({ profile, content, contentError, onRetryContent, on
     <section className="arena-content">
       <div className="arena-head">
         <div><span className="eyebrow">THE ARENA</span><h2>Choose your duel</h2></div>
-        <button className="secondary" onClick={onBack}>Back to home</button>
+        <div className="arena-head-actions"><button className="secondary" onClick={() => onNavigate("codex")}>Codex</button><button className="secondary" onClick={onBack}>Back to home</button></div>
       </div>
       {notice && <div className="message arena-notice" role="status">{notice}</div>}
       <DuelBanner duel={duel} onContinue={onContinue} onForfeit={onForfeit} />

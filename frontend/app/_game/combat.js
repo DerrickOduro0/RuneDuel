@@ -1,6 +1,7 @@
 // The duel screen: state ring, health and mana, talismans, turn timer, tutorial coach.
 
 import { useEffect, useRef, useState } from "react";
+import { CodexPanel } from "./codex";
 import { Die3D, useDieSize } from "./dice";
 import { ResultSummary } from "./ranks";
 import { MageFigure, StatChips, TalismanMedal } from "./ui";
@@ -96,16 +97,60 @@ export function ResourceHud({ side, name, hp, shield, mana, manaCap = 5, maxHp =
   </div>;
 }
 
-export const TUTORIAL_STEPS = [
-  { target: null, title: "Your first duel", text: "Every turn: read the dice, shape them if you want, then secretly declare Break, Flow or Bind. Let's walk through one turn against a training Shade." },
-  { target: ".rune-card.mine", title: "Your rune", text: "The rune die (D6) sets how strong your spell is. The form die (D8) sets what it does. The coloured tag shows which state your form wants." },
-  { target: ".rune-card.theirs", title: "The Shade's rune", text: "You can see your opponent's rune too. Their tag hints at what they want to declare, so use it to guess their move." },
-  { target: ".shape-tray", title: "Shape your dice", text: "Spend mana to reroll your rune die or pick the face of your form die. You gain 1 mana every turn, so it is fine to save it for a better moment." },
-  { target: ".state-ring", title: "Declare a state", text: "Break beats Flow, Flow beats Bind, Bind beats Break. The +2 badge marks the state your form wants. Tap a state on the ring to declare it; tap it again within a moment to take it back.", waitFor: "submit" },
-  { target: ".ring-slot", title: "The round resolves", text: "After each round the ring shows who won the clash and how much damage landed. Win the clash while declaring your form's state and you get +2. Now finish the Shade!", waitFor: "round", action: "Let's go" }
+// The state that beats each one: Bind beats Break, Break beats Flow, Flow beats Bind.
+export const COUNTER = { Break: "Bind", Flow: "Break", Bind: "Flow" };
+
+// What to try during the class lesson, and where on the screen it is. The rule itself comes from the server.
+const CLASS_LESSON = {
+  Flamecaller: { target: ".shape-tray", text: "Your reroll costs 1 HP instead of mana. Try it now." },
+  Frostwarden: { target: ".player-hud .shield-badge", text: "Shield you raise and do not use stays on your plate for the next turn." },
+  Fateweaver: { target: ".shape-tray", text: "Try the −1 and +1 buttons to shift your D8 one face for free." },
+  Gravebound: { target: ".player-hud .hp-bar", text: "Watch your health: once it is at half or less, your spells hit harder." }
+};
+
+// The tutorial is a scripted duel that teaches one idea per round, in this order. The server's tutorial Shade
+// declares so each round's situation really comes up: an even first clash, a won clash in round 2, a Shade that
+// plays its form's state in round 3, and so on. A round's cards appear once its dice have settled, and the last
+// card of each round waits for the player to declare. Titles and text may be functions of the table (see coachTable).
+export const TUTORIAL_LESSONS = [
+  { turn: 1, name: "Your dice", cards: [
+    { target: null, title: "Six rounds, six lessons", text: () => "This training duel teaches one idea each round. First, your dice. Both mages roll in the open at the start of every turn." },
+    { target: ".rune-card.mine .rune-card-dice", title: "Your rune die", text: (t) => `The D6 rolled ${t.mine.rune}${t.runeEffect ? `: ${t.runeEffect}` : ""}. Your rune sets how strong the spell is.` },
+    { target: ".rune-card.mine .rune-card-form", title: "Your form die", text: (t) => `The D8 rolled ${t.mine.form}${t.formBlurb ? `: ${t.formBlurb}` : ""}. The tag shows the state this form wants: ${t.myCommit}.` },
+    { target: ".state-ring", title: "Declare", text: (t) => `Tap ${t.myCommit} on the ring to declare it. Tap it again within a moment to take it back.`, waitFor: "submit" }
+  ] },
+  { turn: 2, name: "The triangle", cards: [
+    { target: ".ring-slot", title: "Break, Flow, Bind", text: () => "Last round you both declared the same state, so there was no clash. Now the triangle: Break beats Flow, Flow beats Bind, and Bind beats Break." },
+    { target: ".state-ring", title: "The +2", text: (t) => `Win the clash with the state your form wants and you gain +2 damage and +2 shield, and the loser's spell loses 1. Your ${t.mine.form} wants ${t.myCommit}, marked +2 on the ring. Declare it.`, waitFor: "submit" }
+  ] },
+  { turn: 3, name: "Reading the Shade", cards: [
+    { target: ".rune-card.theirs", title: "Read the Shade", text: (t) => `The Shade's dice are on the table too. Its ${t.theirs.form} wants ${t.theirCommit}, and mages like to chase their +2. Under its dice you can see what it played before.` },
+    { target: ".state-ring", title: "Counter it", text: (t) => `What beats ${t.theirCommit}? ${t.counter}. Declare ${t.counter}: winning the clash matters more than your own +2.`, waitFor: "submit" }
+  ] },
+  { turn: 4, name: "Shaping with mana", cards: [
+    { target: ".player-hud .mana-pool", title: "Mana", text: (t) => `You have ${t.mana} mana. You gain 1 after every round, up to ${t.manaCap}.` },
+    { target: ".shape-tray", title: "Shape your dice", text: (t) => `${t.rerollText} Or pick your D8 face for ${t.pickCost} mana, so it wants the state you plan to declare. The Shade sees whatever you shape. Try picking a form, then declare its state.`, waitFor: "submit" }
+  ] },
+  { turn: 5, name: "Your class", cards: [
+    { target: (t) => t.classTarget, title: (t) => `Your class: ${t.className}`, text: (t) => `${t.coreRule} ${t.guide}` },
+    { target: ".state-ring", title: "Use your rule", text: (t) => `${t.classTry} The Shade reads its own dice again: it shows ${t.theirCommit}. Declare when you are ready.`, waitFor: "submit" }
+  ] },
+  { turn: 6, name: "Talismans", cards: [
+    { target: ".rune-card.mine .duel-talisman", title: (t) => t.talisman ? `Talisman: ${t.talisman.name}` : "Talismans", text: (t) => `A talisman bends one rule. ${t.talisman ? `${t.talisman.name}: ${t.talisman.effect} ${t.talisman.drawback || ""} This one is lent to you for the lesson.` : "Equip one from your Character screen."}` },
+    { target: ".state-ring", title: "Use it", text: (t) => t.canUseTalisman ? "Press Use on your talisman, then declare any state." : t.talisman && t.talisman.chargesLeft === 0 ? "You have already spent it this duel: most talismans have only a charge or two, so pick your moment. Declare any state." : "You are short of mana to use it this turn, which is a lesson too: save mana for the turn that matters. Declare any state.", waitFor: "submit" }
+  ] },
+  { turn: 7, name: "Finish the duel", cards: [
+    { target: null, title: "That is the whole game", text: () => "Dice, the triangle, reading, shaping, your class and talismans. Now finish the Shade. You can open the Codex any time from the pause menu (Ⅱ), the Home screen or the Arena.", action: "Let's go" }
+  ] }
 ];
 
-export function Coach({ step, total, target, title, text, action, waiting, onNext, onSkip }) {
+export const TUTORIAL_CARDS = TUTORIAL_LESSONS.flatMap((lesson, index) => lesson.cards.map((card) => ({ ...card, turn: lesson.turn, lesson: lesson.name, lessonNumber: index + 1 })));
+export const TUTORIAL_LESSON_COUNT = TUTORIAL_LESSONS.length - 1;
+// The first card for a turn, so a tutorial that is resumed (or played ahead of the coach) catches up.
+export const tutorialCardFor = (turn) => TUTORIAL_CARDS.findIndex((card) => card.turn >= turn);
+const resolveText = (value, table) => (typeof value === "function" ? value(table) : value);
+
+export function Coach({ eyebrow, target, title, text, action, waiting, onNext, onSkip }) {
   const [rect, setRect] = useState(null);
   const [cardHeight, setCardHeight] = useState(220);
   const cardRef = useRef(null);
@@ -135,7 +180,7 @@ export function Coach({ step, total, target, title, text, action, waiting, onNex
   return <div className="coach" role="dialog" aria-live="polite" aria-label="Tutorial">
     {hole ? <div className="coach-hole" style={hole} /> : <div className="coach-dim" />}
     <div className="coach-card" ref={cardRef} style={cardStyle}>
-      <span className="eyebrow">TUTORIAL · {step} / {total}</span>
+      <span className="eyebrow">{eyebrow}</span>
       <h3>{title}</h3>
       <p>{text}</p>
       <div className="coach-actions">
@@ -224,7 +269,8 @@ export function CombatScreen(props) {
 
 function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onShape, onTalisman, onRefresh, onGiveUp, onClaimWin, onHome, onLeague, onRematch, onAskRematch, onFindCasual, onLoadRounds, onTutorialEnd, onGauntlet }) {
   const tutorial = combat.practice === "tutorial";
-  const [coachStep, setCoachStep] = useState(tutorial ? 0 : -1);
+  const [coachStep, setCoachStep] = useState(tutorial ? tutorialCardFor(combat.turn) : -1);
+  const [codexOpen, setCodexOpen] = useState(false);
   const tutorialEnded = useRef(false);
   const [state, setState] = useState("");
   const [submitted, setSubmitted] = useState(Boolean(combat.waitingForOpponent));
@@ -429,13 +475,14 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
   }
 
   const settling = Object.values(modes).some((mode) => mode !== "rest");
-  // Tutorial steps that wait for the player move on by themselves.
-  const coach = coachStep >= 0 && coachStep < TUTORIAL_STEPS.length ? TUTORIAL_STEPS[coachStep] : null;
+  // The tutorial coach: cards belong to a round. A card that waits for a declaration moves on by itself, and if the
+  // duel has moved past a card's round (the player declared early), the coach skips ahead to the current round.
+  const coach = coachStep >= 0 && coachStep < TUTORIAL_CARDS.length ? TUTORIAL_CARDS[coachStep] : null;
   useEffect(() => {
-    if (!coach) return;
+    if (!coach || playing.current) return;
+    if (shown.turn > coach.turn) { const next = tutorialCardFor(shown.turn); setCoachStep(next); return; }
     if (coach.waitFor === "submit" && submitted) setCoachStep((n) => n + 1);
-  }, [coach, state, submitted]);
-  const roundDone = coach?.waitFor === "round" && shown.turn >= 2 && !playing.current && !submitted;
+  }, [coach, submitted, shown.turn, modes]);
   useEffect(() => {
     if (tutorial && shown.status === "finished" && !playing.current) endTutorial(true);
   }, [tutorial, shown.status, playing.current]);
@@ -456,6 +503,24 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
   const tags = (dice) => [dice?.rerolled && "↻", dice?.picked && "★", dice?.shifted && "⇅"].filter(Boolean).join(" ");
   const caption = (dice) => dice?.rune ? `${dice.rune} · ${dice.form}${tags(dice) ? ` ${tags(dice)}` : ""}` : "Rolling…";
   const stateList = RING_ORDER.filter((name) => states.includes(name));
+  // What the coach's text reads from the table. Rune effects and class guides come from the codex data.
+  const coachTable = () => {
+    const codexClass = (content?.codex?.classes || []).find((item) => item.name === combat.myClass);
+    const rune = (content?.codex?.runes || []).find((item) => item.name === mine?.rune);
+    const talisman = shown.myTalisman;
+    const lesson = CLASS_LESSON[combat.myClass] || { target: ".combat-class-badge", text: "" };
+    const rule = combat.myCoreRule || codexClass?.coreRule || "";
+    return {
+      mine: mine || {}, theirs: theirs || {}, myCommit, theirCommit, counter: COUNTER[theirCommit] || "",
+      runeEffect: rune?.effect, formBlurb: formInfo(mine?.form)?.blurb,
+      mana: myMana, manaCap, pickCost,
+      rerollText: isFlamecaller ? "Flamecallers reroll their rune for 1 HP instead of mana." : `Reroll your rune for ${rerollCost} mana.`,
+      className: combat.myClass, coreRule: rule && !/[.!]$/.test(rule) ? `${rule}.` : rule, guide: codexClass?.guide || "",
+      classTarget: lesson.target, classTry: lesson.text,
+      talisman, canUseTalisman: Boolean(talisman?.active && talisman.chargesLeft > 0 && myMana >= (talisman.manaCost || 0))
+    };
+  };
+  const coachShown = coach && !finished && shown.turn === coach.turn && !playing.current && !settling;
   // One line that sums up the table, replacing the old reading panel.
   const hint = finished ? ""
     : playing.current ? "The round resolves…"
@@ -468,7 +533,7 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
   // Keys 1, 2 and 3 declare Break, Flow and Bind.
   useEffect(() => {
     const onKey = (event) => {
-      if (event.target instanceof HTMLInputElement || paused || formOpen) return;
+      if (event.target instanceof HTMLInputElement || paused || formOpen || codexOpen) return;
       const index = ["1", "2", "3"].indexOf(event.key);
       if (index >= 0 && stateList[index] && !finished) choose(stateList[index]);
     };
@@ -579,7 +644,7 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
       {finished ? <div className={`duel-finished ${shown.draw ? "is-draw" : shown.winner === "me" ? "is-win" : "is-loss"}`}>
         <span className="duel-finished-tag">{combat.mode === "gauntlet" ? "Shade Gauntlet" : combat.practice ? "Practice duel" : combat.mode === "friend" ? "Friend duel" : combat.mode === "casual" ? "Casual duel" : combat.mode === "draft" ? "Draft duel" : combat.mode === "trial" ? `Rune Trial · ${combat.trial?.name || "weekly rules"}` : "Ranked duel"}</span>
         <h3>{shown.draw ? "Draw" : shown.winner === "me" ? "Victory!" : "Defeat"}</h3>
-        <p>{tutorial ? "Tutorial complete. You are ready for the arena." : combat.mode === "gauntlet" ? (shown.winner === "me" ? "Floor cleared. Your HP carries on, with a little healing, to the next floor." : "The Gauntlet run is over. Rewards from cleared floors are yours to keep.") : combat.practice ? "Practice duel against the Shade. Nothing in your league or quests has changed." : combat.mode === "friend" ? "Friend duel. Nothing in your league, rating or coins has changed." : combat.mode === "casual" ? "Casual duel. No league points or rating change." : combat.mode === "draft" ? "Draft duel. No league points or rating change." : combat.mode === "trial" ? "Rune Trial. No league points or rating change; your first trial wins each week pay bonus coins." : shown.draw ? "Both mages fell together. No league points change." : "The duel is over. Here is what it changed."}</p>
+        <p>{tutorial ? "Tutorial complete. You are ready for the arena. The Codex on the Home screen has every rule if you need a reminder." : combat.mode === "gauntlet" ? (shown.winner === "me" ? "Floor cleared. Your HP carries on, with a little healing, to the next floor." : "The Gauntlet run is over. Rewards from cleared floors are yours to keep.") : combat.practice ? "Practice duel against the Shade. Nothing in your league or quests has changed." : combat.mode === "friend" ? "Friend duel. Nothing in your league, rating or coins has changed." : combat.mode === "casual" ? "Casual duel. No league points or rating change." : combat.mode === "draft" ? "Draft duel. No league points or rating change." : combat.mode === "trial" ? "Rune Trial. No league points or rating change; your first trial wins each week pay bonus coins." : shown.draw ? "Both mages fell together. No league points change." : "The duel is over. Here is what it changed."}</p>
         <ResultSummary combat={combat} onLoadRounds={onLoadRounds} />
         <div className="actions"><button onClick={onHome}>Return home</button>{combat.mode === "gauntlet" ? <button className="secondary" onClick={onGauntlet}>{shown.winner === "me" ? "Back to the Gauntlet" : "View the Gauntlet"}</button> : combat.practice ? <button className="secondary" onClick={() => onRematch?.(combat.practice === "tutorial" ? "easy" : combat.practice)}>{combat.practice === "tutorial" ? "Practice more" : "Duel again"}</button> : combat.mode && combat.mode !== "ranked" ? <RematchActions combat={combat} onAskRematch={onAskRematch} onFindCasual={onFindCasual} /> : <button className="secondary" onClick={onLeague}>View ranks</button>}</div>
         {!combat.practice && combat.rematch?.available && combat.rematch.theirs && !combat.rematch.mine && <p className="rematch-note">{combat.opponent} wants a rematch.</p>}
@@ -593,15 +658,21 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
         </div>
       </div>
     </div>}
-    {coach && !finished && (coach.waitFor !== "round" || roundDone || coachStep === TUTORIAL_STEPS.length - 1) && <Coach
-      step={coachStep + 1} total={TUTORIAL_STEPS.length} target={coach.target} title={coach.title} text={coach.text} action={coach.action}
-      waiting={coach.waitFor === "submit" ? "Tap a state on the ring" : coach.waitFor === "round" && !roundDone ? "Waiting for the round…" : ""}
-      onNext={() => setCoachStep((n) => (n + 1 >= TUTORIAL_STEPS.length ? -1 : n + 1))}
-      onSkip={() => endTutorial(false)} />}
+    {coachShown && (() => {
+      const table = coachTable();
+      return <Coach
+        eyebrow={coach.lessonNumber <= TUTORIAL_LESSON_COUNT ? `LESSON ${coach.lessonNumber} / ${TUTORIAL_LESSON_COUNT} · ${coach.lesson.toUpperCase()}` : "TUTORIAL"}
+        target={resolveText(coach.target, table)} title={resolveText(coach.title, table)} text={resolveText(coach.text, table)} action={coach.action}
+        waiting={coach.waitFor === "submit" ? "Declare a state on the ring" : ""}
+        onNext={() => setCoachStep((n) => (n + 1 >= TUTORIAL_CARDS.length ? -1 : n + 1))}
+        onSkip={() => endTutorial(false)} />;
+    })()}
     {paused && <div className="pause-overlay" role="dialog" aria-modal="true" aria-label="Pause menu"><div className="pause-menu"><span className="eyebrow">RUNE DUEL</span><h2>Paused</h2>
       {confirmLeave
         ? <><p className="muted">{combat.mode === "gauntlet" ? "Forfeiting ends your Gauntlet run. You keep the rewards from floors already cleared." : combat.practice ? "This is only practice. Ending it changes nothing in your league." : `Forfeiting counts as a loss and gives ${combat.opponent} the win.`}</p><button className="danger" onClick={() => { setConfirmLeave(false); setPaused(false); onGiveUp(); }}>Yes, forfeit</button><button className="secondary" onClick={() => setConfirmLeave(false)}>Back</button></>
-        : <><p className="muted">{combat.practice ? "You can step away and continue this practice duel from the home screen." : `You can step away and continue this duel from the home screen. If you are gone for more than ${awayClaimSeconds} seconds, your opponent may claim the win.`}</p><button onClick={() => setPaused(false)}>Resume battle</button><button className="secondary" onClick={onHome}>Step away</button><button className="secondary" onClick={() => setConfirmLeave(true)}>Forfeit match</button></>}
+        : <><p className="muted">{combat.practice ? "You can step away and continue this practice duel from the home screen." : `You can step away and continue this duel from the home screen. If you are gone for more than ${awayClaimSeconds} seconds, your opponent may claim the win.`}</p><button onClick={() => setPaused(false)}>Resume battle</button><button className="secondary" onClick={() => { setPaused(false); setCodexOpen(true); }}>Codex</button><button className="secondary" onClick={onHome}>Step away</button><button className="secondary" onClick={() => setConfirmLeave(true)}>Forfeit match</button></>}
     </div></div>}
+    {/* The codex replaces the pause menu while it is open, and closing it returns there. */}
+    {codexOpen && <CodexPanel content={content} onClose={() => { setCodexOpen(false); setPaused(true); }} />}
   </section>;
 }

@@ -1,6 +1,7 @@
 namespace RuneReign.Domain;
 
 public sealed record CombatAction(string Rune, string Form, string State, int D8Adjustment = 0);
+public sealed record RuneValues(int Damage, int Shield, int Heal, int SelfDamage);
 public sealed record CombatRoll(string Rune, string Form, string State);
 public sealed record CombatPlayerState(int Hp = 30, int Shield = 0, int Mana = 0, bool Stunned = false);
 // Equipment bonuses, already capped by the server. Focus only changes starting mana, so it is not here.
@@ -205,28 +206,45 @@ public static class CombatEngine
         }, incoming - absorbed);
     }
 
-    private static (int Damage, int Shield, int Heal, int SelfDamage, int ManaSpent) Calculate(string className, CombatAction action, int hp, int mana, CombatBonuses bonus)
+    // What a rune does on its own, before the form, class and gear change it. The codex shows these numbers.
+    public static RuneValues GetRuneValues(string rune)
     {
-        var damage = 0;
-        var shield = 0;
-        var heal = 0;
-        var selfDamage = 0;
-        var manaSpent = 0;
-        var rune = action.Rune;
-        damage = rune switch
+        var damage = rune switch
         {
             "Kenaz" => 4, "Sowilo" => 4, "Nauthiz" => 3, "Thurisaz" => 6, "Hagalaz" => 7, "Dagaz" => 8,
             "Isa" => 3, "Uruz" => 5, "Perthro" => 2, "Ansuz" => 3, "Tiwaz" => 4, "Gebo" => 3, "Fehu" => 2,
             "Eihwaz" => 4, "Jera" => 2, "Ingwaz" => 3, "Raidho" => 2, "Ehwaz" => 2, "Wunjo" => 4, _ => 0
         };
-        if (rune == "Sowilo") heal = 2;
-        if (rune == "Eihwaz") heal = 1;
-        if (rune == "Thurisaz") selfDamage = 1;
-        if (rune == "Hagalaz") selfDamage = 2;
-        if (rune == "Dagaz") selfDamage = 2;
-        if (rune == "Algiz") shield = 5;
-        if (rune == "Othala") { shield = 3; heal = 2; }
-        if (rune == "Berkano") heal = 4;
+        var (shield, heal, selfDamage) = rune switch
+        {
+            "Sowilo" => (0, 2, 0),
+            "Eihwaz" => (0, 1, 0),
+            "Thurisaz" => (0, 0, 1),
+            "Hagalaz" or "Dagaz" => (0, 0, 2),
+            "Algiz" => (5, 0, 0),
+            "Othala" => (3, 2, 0),
+            "Berkano" => (0, 4, 0),
+            _ => (0, 0, 0)
+        };
+        return new RuneValues(damage, shield, heal, selfDamage);
+    }
+
+    // The rune's numbers in words, for example "4 damage, heal 2".
+    public static string DescribeRune(string rune)
+    {
+        var v = GetRuneValues(rune);
+        var parts = new List<string>();
+        if (v.Damage > 0) parts.Add($"{v.Damage} damage");
+        if (v.Shield > 0) parts.Add($"{v.Shield} shield");
+        if (v.Heal > 0) parts.Add($"heal {v.Heal}");
+        if (v.SelfDamage > 0) parts.Add($"{v.SelfDamage} recoil");
+        return parts.Count > 0 ? string.Join(", ", parts) : "no effect on its own";
+    }
+
+    private static (int Damage, int Shield, int Heal, int SelfDamage, int ManaSpent) Calculate(string className, CombatAction action, int hp, int mana, CombatBonuses bonus)
+    {
+        var (damage, shield, heal, selfDamage) = GetRuneValues(action.Rune);
+        var manaSpent = 0;
         if (action.Form == "Bolt") damage += 2;
         if (action.Form == "Wave") damage = Math.Max(1, damage - 1);
         if (action.Form == "Ward") { shield += Math.Max(damage, 2); damage = 0; }
