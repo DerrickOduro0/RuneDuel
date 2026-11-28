@@ -66,6 +66,27 @@ public sealed class TurnSweeper(IServiceScopeFactory scopeFactory, GameEvents ev
             }
         }
 
+        // Draft ban phases whose time ran out: pick the missing bans and start the duel, so nobody waits for a slow poll.
+        var banCutoff = DateTime.UtcNow.AddSeconds(-server.AcceptGraceSeconds);
+        List<Guid> bansDue;
+        await using (var scope = scopeFactory.CreateAsyncScope())
+        {
+            bansDue = await scope.ServiceProvider.GetRequiredService<RuneDbContext>().CombatMatches
+                .Where(x => x.CompletedAtUtc == null && x.BanDeadlineUtc != null && x.BanDeadlineUtc < banCutoff)
+                .Select(x => x.Id).ToListAsync(cancel);
+        }
+        foreach (var matchId in bansDue)
+        {
+            using var _ = await MatchLocks.Acquire(matchId, cancel);
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<RuneDbContext>();
+            var match = await db.CombatMatches.FindAsync([matchId], cancel);
+            if (match is null || match.CompletedAtUtc is not null || Drafts.Banning(match, server)) continue;
+            await db.SaveChangesAsync(cancel);
+            moved++;
+            await events.Combat(match);
+        }
+
         await using (var scope = scopeFactory.CreateAsyncScope())
         {
             var players = await ResolveExpiredPendingMatches(scope.ServiceProvider.GetRequiredService<RuneDbContext>(), server);

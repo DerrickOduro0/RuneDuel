@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using RuneReign.Api;
 using RuneReign.Domain;
 using Xunit;
 
@@ -109,6 +111,8 @@ public sealed class DraftApiTests(ApiFactory api) : IAsyncLifetime
         var frost = CombatEngine.GetRunes("Frostwarden");
         await ApiFactory.Ok(await Ban(a, matchId, flame[1]));
         await ApiFactory.Ok(await Ban(b, matchId, frost[3]));
+        // Deep health pools, so unlucky dice cannot end the duel before the used-rune rule has cycled.
+        await api.Db(async db => { var m = await db.CombatMatches.SingleAsync(x => x.Id == matchId); m.HpA = 500; m.HpB = 500; });
 
         // Play turns until the duel ends, checking the dice on the table each turn. Five runes per die means the
         // used-rune rule cycles more than once over these turns, which is where a die could run out of faces.
@@ -169,6 +173,25 @@ public sealed class DraftApiTests(ApiFactory api) : IAsyncLifetime
             Assert.Equal(int.Parse(settings["CasualWinCoins"]), coinsOfB);
             Assert.Equal(int.Parse(settings["CasualLossCoins"]), coinsOfA);
             Assert.True(pa.Coins >= coinsA + coinsOfA && pb.Coins >= coinsB + coinsOfB);
+        });
+    }
+    [Fact]
+    public async Task ServerClosesAnExpiredBanPhaseWithoutAnyoneAsking()
+    {
+        var (_, _, matchId) = await DraftMatch();
+        await api.Db(async db => (await db.CombatMatches.SingleAsync(x => x.Id == matchId)).BanDeadlineUtc = DateTime.UtcNow.AddMinutes(-1));
+
+        // The sweep the server runs every few seconds; called directly so the test does not wait on its clock.
+        await TurnSweeper.SweepOnce(api.Services.GetRequiredService<IServiceScopeFactory>(), api.Services.GetRequiredService<GameEvents>());
+
+        await api.Db(async db =>
+        {
+            var match = await db.CombatMatches.AsNoTracking().SingleAsync(x => x.Id == matchId);
+            Assert.Null(match.BanDeadlineUtc);
+            Assert.NotNull(match.BannedRuneA);
+            Assert.NotNull(match.BannedRuneB);
+            Assert.NotNull(match.RuneA);
+            Assert.NotNull(match.TurnStartedUtc);
         });
     }
 }
