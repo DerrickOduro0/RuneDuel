@@ -339,6 +339,9 @@ namespace RuneReign.Api.Migrations
                     b.Property<int>("TalismanUsesB")
                         .HasColumnType("integer");
 
+                    b.Property<string>("TrialKey")
+                        .HasColumnType("text");
+
                     b.Property<int>("Turn")
                         .HasColumnType("integer");
 

@@ -7,7 +7,7 @@ using static RuneReign.Api.Duels;
 
 namespace RuneReign.Api;
 
-// The ranked and casual queue: joining, polling, accepting a found match, leaving.
+// The ranked, casual and Rune Trial queue: joining, polling, accepting a found match, leaving.
 public static class MatchmakingEndpoints
 {
     public static void MapMatchmakingEndpoints(this WebApplication app)
@@ -15,7 +15,7 @@ public static class MatchmakingEndpoints
         app.MapPost("/api/v1/matchmaking/queue", async (ClaimsPrincipal user, RuneDbContext db, GameRules r, ServerSettings server, QueueRequest? request) =>
         {
             var mode = (request?.Mode ?? DuelMode.Ranked).ToLowerInvariant();
-            if (!DuelMode.IsQueueMode(mode)) return ApiError("invalid_mode", "Choose ranked or casual.", 400);
+            if (!DuelMode.IsQueueMode(mode)) return ApiError("invalid_mode", "Choose ranked, casual or trial.", 400);
             var player = await CurrentPlayer(user, db);
             if (player is null || player.ClassName is null) return ApiError("class_required", "Choose a class before matchmaking.", 400);
             if (await ActiveMatch(db, player.Id, server) is not null)

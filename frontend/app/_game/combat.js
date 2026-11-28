@@ -70,13 +70,14 @@ export const MAX_HP = 30;
 
 export const MAX_SHIELD = 8;
 
-export function ResourceHud({ side, name, hp, shield, mana, manaCap = 5 }) {
-  const hpPct = Math.max(0, Math.min(100, hp / MAX_HP * 100));
-  return <div className={`combat-health-hud hud-plate ${side}-hud ${hp <= MAX_HP / 3 ? "is-low" : ""}`}>
+// maxHp: lower in a Glass Mages trial, so the bar still starts full.
+export function ResourceHud({ side, name, hp, shield, mana, manaCap = 5, maxHp = MAX_HP }) {
+  const hpPct = Math.max(0, Math.min(100, hp / maxHp * 100));
+  return <div className={`combat-health-hud hud-plate ${side}-hud ${hp <= maxHp / 3 ? "is-low" : ""}`}>
     <strong className="hud-name">{name}</strong>
-    <div className="hp-bar" role="meter" aria-label="Health" aria-valuemin={0} aria-valuemax={MAX_HP} aria-valuenow={hp}>
+    <div className="hp-bar" role="meter" aria-label="Health" aria-valuemin={0} aria-valuemax={maxHp} aria-valuenow={hp}>
       <i className="hp-fill" style={{ width: `${hpPct}%` }} />
-      <span className="hp-text">{hp} <small>/ {MAX_HP}</small></span>
+      <span className="hp-text">{hp} <small>/ {maxHp}</small></span>
     </div>
     <div className="hud-pools">
       <div className="mana-pool" role="meter" aria-label="Mana" aria-valuemin={0} aria-valuemax={manaCap} aria-valuenow={mana}>
@@ -174,7 +175,7 @@ export function RematchActions({ combat, onAskRematch, onFindCasual }) {
   const r = combat.rematch;
   const name = combat.opponent;
   if (r?.matchId) return <button disabled>Starting rematch…</button>;
-  if (!r?.available) return combat.mode === "casual" ? <button className="secondary" onClick={onFindCasual}>Find another</button> : null;
+  if (!r?.available) return combat.mode === "casual" || combat.mode === "trial" ? <button className="secondary" onClick={onFindCasual}>Find another</button> : null;
   if (r.mine) return <button className="secondary" disabled>Waiting for {name}…</button>;
   if (r.theirs) return <button className="rematch-ready" onClick={onAskRematch}>Accept rematch</button>;
   return <button className="secondary" onClick={onAskRematch}>Rematch</button>;
@@ -454,12 +455,13 @@ export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onS
       <div className="duel-bar">
         <button className="hud-icon pause-button" onClick={() => setPaused(true)} aria-label="Pause combat">Ⅱ</button>
         <div className="duel-title"><span className="eyebrow">{combat.practice ? `PRACTICE · ${combat.practice.toUpperCase()} SHADE` : "RUNE DUEL"}</span><strong>{shown.status === "finished" ? "Duel finished" : `Turn ${shown.turn}`}</strong>
+          {combat.trial && <span className="trial-badge" title={combat.trial.description}><b>{combat.trial.name}</b> {combat.trial.rule}</span>}
           {!finished && combat.status !== "finished" && typeof combat.turnSecondsLeft === "number" && <TurnTimer secondsLeft={combat.turnSecondsLeft} total={combat.turnSeconds} turn={combat.turn} done={submitted} />}</div>
         <div className="duel-actions"><span className="combat-class-badge">{combat.myClass}</span><button className="hud-icon" onClick={onLeague} aria-label="View league">♜</button></div>
       </div>
       <div className="duel-plates">
-        <ResourceHud side="player" name={`${shown.playerName} · ${shown.myClass}`} hp={shown.myHp} shield={shown.myShield} mana={shown.myMana} manaCap={manaCap} />
-        <ResourceHud side="opponent" name={`${shown.opponent} · ${shown.opponentClass}`} hp={shown.opponentHp} shield={shown.opponentShield} mana={shown.opponentMana} manaCap={manaCap} />
+        <ResourceHud side="player" name={`${shown.playerName} · ${shown.myClass}`} hp={shown.myHp} shield={shown.myShield} mana={shown.myMana} manaCap={manaCap} maxHp={combat.trial?.maxHp} />
+        <ResourceHud side="opponent" name={`${shown.opponent} · ${shown.opponentClass}`} hp={shown.opponentHp} shield={shown.opponentShield} mana={shown.opponentMana} manaCap={manaCap} maxHp={combat.trial?.maxHp} />
       </div>
     </header>
 
@@ -547,9 +549,9 @@ export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onS
 
     <footer className="duel-controls">
       {finished ? <div className={`duel-finished ${shown.draw ? "is-draw" : shown.winner === "me" ? "is-win" : "is-loss"}`}>
-        <span className="duel-finished-tag">{combat.practice ? "Practice duel" : combat.mode === "friend" ? "Friend duel" : combat.mode === "casual" ? "Casual duel" : "Ranked duel"}</span>
+        <span className="duel-finished-tag">{combat.practice ? "Practice duel" : combat.mode === "friend" ? "Friend duel" : combat.mode === "casual" ? "Casual duel" : combat.mode === "trial" ? `Rune Trial · ${combat.trial?.name || "weekly rules"}` : "Ranked duel"}</span>
         <h3>{shown.draw ? "Draw" : shown.winner === "me" ? "Victory!" : "Defeat"}</h3>
-        <p>{tutorial ? "Tutorial complete. You are ready for the arena." : combat.practice ? "Practice duel against the Shade. Nothing in your league or quests has changed." : combat.mode === "friend" ? "Friend duel. Nothing in your league, rating or coins has changed." : combat.mode === "casual" ? "Casual duel. No league points or rating change." : shown.draw ? "Both mages fell together. No league points change." : "The duel is over. Here is what it changed."}</p>
+        <p>{tutorial ? "Tutorial complete. You are ready for the arena." : combat.practice ? "Practice duel against the Shade. Nothing in your league or quests has changed." : combat.mode === "friend" ? "Friend duel. Nothing in your league, rating or coins has changed." : combat.mode === "casual" ? "Casual duel. No league points or rating change." : combat.mode === "trial" ? "Rune Trial. No league points or rating change; your first trial wins each week pay bonus coins." : shown.draw ? "Both mages fell together. No league points change." : "The duel is over. Here is what it changed."}</p>
         <ResultSummary combat={combat} onLoadRounds={onLoadRounds} />
         <div className="actions"><button onClick={onHome}>Return home</button>{combat.practice ? <button className="secondary" onClick={() => onRematch?.(combat.practice === "tutorial" ? "easy" : combat.practice)}>{combat.practice === "tutorial" ? "Practice more" : "Duel again"}</button> : combat.mode && combat.mode !== "ranked" ? <RematchActions combat={combat} onAskRematch={onAskRematch} onFindCasual={onFindCasual} /> : <button className="secondary" onClick={onLeague}>View ranks</button>}</div>
         {!combat.practice && combat.rematch?.available && combat.rematch.theirs && !combat.rematch.mine && <p className="rematch-note">{combat.opponent} wants a rematch.</p>}

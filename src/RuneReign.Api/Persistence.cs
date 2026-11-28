@@ -58,7 +58,9 @@ public static class DuelMode
     public const string Ranked = "ranked";
     public const string Casual = "casual";
     public const string Friend = "friend";
-    public static bool IsQueueMode(string? value) => value is Ranked or Casual;
+    // Weekly Rune Trial: casual stakes, with this week's rule set (see TrialSupport).
+    public const string Trial = "trial";
+    public static bool IsQueueMode(string? value) => value is Ranked or Casual or Trial;
 }
 
 // A private invitation. The host shares the code; whoever enters it first starts a duel with the host.
@@ -136,6 +138,8 @@ public sealed class CombatMatch
     public string? TalismanFiredB { get; set; }
     // "ranked", "casual" or "friend". Only ranked duels change league points and rating.
     public string Mode { get; set; } = DuelMode.Ranked;
+    // The Weekly Rune Trial this duel is played under, fixed when it starts so it survives the weekly rotation. Null outside trials.
+    public string? TrialKey { get; set; }
     // Rematch requests after the duel ends (casual and friend duels only), and the duel they started.
     public bool RematchA { get; set; }
     public bool RematchB { get; set; }

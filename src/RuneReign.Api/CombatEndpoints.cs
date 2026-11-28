@@ -180,9 +180,12 @@ public static class CombatEndpoints
                         if (mana < manaCost) return ApiError("not_enough_mana", $"Rerolling your rune costs {manaCost} mana.", 400);
                         if (isA) match.ManaA -= manaCost; else match.ManaB -= manaCost;
                     }
-                    // A free reroll from a talisman is spent here.
-                    var (talismanAfter, _) = Talismans.SpendReroll(match.Talisman(isA));
-                    match.SetTalisman(isA, talismanAfter);
+                    // A free reroll from a talisman is spent here, unless a Wild Runes trial already made it free.
+                    if (!TrialSupport.FreeReroll(match))
+                    {
+                        var (talismanAfter, _) = Talismans.SpendReroll(match.Talisman(isA));
+                        match.SetTalisman(isA, talismanAfter);
+                    }
                     // A reroll always lands on a different rune.
                     var current = (isA ? match.RuneA : match.RuneB)!;
                     var used = ParseRunes(isA ? match.UsedRunesA : match.UsedRunesB).Append(current).ToList();

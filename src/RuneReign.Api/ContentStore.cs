@@ -33,6 +33,9 @@ public static class ContentStore
     private const string CasualTag = "PvP · No points";
     private const string CasualText = "Duel a real mage with nothing at stake. No league points or rating change, but you still earn coins and quest progress.";
     private const string FriendTag = "Private · No points";
+    private const string TrialTag = "PvP · Weekly rules";
+    // {TrialName} and {TrialRule} are filled with this week's trial when the content is read.
+    private const string TrialText = "This week: {TrialName}. {TrialRule} No league points; pays like casual, with bonus coins for your first {TrialBonusWins} trial wins each week.";
     private const string FriendText = "Create a code and send it to a rival, or enter theirs. No points, rating or coins change hands.";
 
     public static GameRules ReadSeedRules(string path) =>
@@ -78,7 +81,7 @@ public static class ContentStore
             ("WheelSummary", "The Wheel turns on the 1st of each month. The top 3 leagues fall 3 tiers; every other league falls 1.", "Shown on the Ranks screen.")
         };
         var existingKeys = db.GameSettings.Select(x => x.Key).ToHashSet();
-        foreach (var (key, value, description) in settings.Concat(Progression.SettingRows).Where(x => !existingKeys.Contains(x.Key)))
+        foreach (var (key, value, description) in settings.Concat(Progression.SettingRows).Concat(TrialSupport.SettingRows).Where(x => !existingKeys.Contains(x.Key)))
             db.GameSettings.Add(new GameSetting { Key = key, Value = value, Description = description });
 
         if (!db.GameClasses.Any())
@@ -175,6 +178,10 @@ public static class ContentStore
                 new EquipmentSlot { Key = "charm", Name = "Charm", SortOrder = 5 },
                 new EquipmentSlot { Key = "frame", Name = "Dice frame", SortOrder = 6 });
         }
+
+        // The Weekly Rune Trial arrived after the other modes; add it to databases seeded before it existed.
+        if (db.ArenaModes.Find(TrialSupport.ArenaKey) is null)
+            db.ArenaModes.Add(new ArenaMode { Key = TrialSupport.ArenaKey, Title = "Rune Trial", Tag = TrialTag, Icon = "rune", IsLive = true, SortOrder = 2, Description = TrialText });
 
         // Casual and Friend Challenge used to be placeholders; open them in older databases.
         foreach (var (key, tag, text) in new[] { ("casual", CasualTag, CasualText), ("friend", FriendTag, FriendText) })
@@ -355,6 +362,10 @@ public static class ContentStore
     public static async Task<object> BuildContent(RuneDbContext db, GameRules rules, ServerSettings server)
     {
         var tokens = Tokens(rules);
+        var trial = TrialSupport.Current(DateTime.UtcNow);
+        tokens["TrialName"] = trial.Name;
+        tokens["TrialRule"] = trial.Rule;
+        tokens["TrialBonusWins"] = TrialSupport.BonusWins.ToString();
         var forms = await db.SpellForms.AsNoTracking().OrderBy(x => x.Face).ToListAsync();
         var states = await db.CombatStates.AsNoTracking().OrderBy(x => x.SortOrder).ToListAsync();
         var tips = await db.GameTips.AsNoTracking().OrderBy(x => x.SortOrder).ToListAsync();
@@ -371,6 +382,8 @@ public static class ContentStore
             talismans = await db.Talismans.AsNoTracking().Where(x => x.Enabled).OrderBy(x => x.SortOrder).Select(x => new { x.Key, x.Name, x.Icon, x.Effect, x.Drawback, x.Rarity, x.PriceCoins, x.Ranked }).ToListAsync(),
             slots = await db.EquipmentSlots.AsNoTracking().OrderBy(x => x.SortOrder).Select(x => new { x.Key, x.Name }).ToListAsync(),
             arenaModes = modes.Select(x => new { x.Key, x.Title, x.Tag, description = Fill(x.Description, tokens), x.Icon, live = x.IsLive }),
+            // This week's Rune Trial, for the Arena card and its rotation countdown.
+            trial = TrialSupport.Dto(trial, DateTime.UtcNow),
             rules = new
             {
                 rules.WinPoints,

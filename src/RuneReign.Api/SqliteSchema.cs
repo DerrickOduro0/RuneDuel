@@ -115,6 +115,7 @@ public static class SqliteSchema
             ["TalismanFiredA"] = "TEXT NULL",
             ["TalismanFiredB"] = "TEXT NULL"
         });
+        AddMissingColumns(connection, "CombatMatches", new Dictionary<string, string> { ["TrialKey"] = "TEXT NULL" });
         AddMissingColumns(connection, "MatchQueue", new Dictionary<string, string>
         {
             ["LastHeartbeatUtc"] = "TEXT NULL",

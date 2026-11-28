@@ -14,7 +14,7 @@ public static class Duels
     {
         var (_, gearA) = await Equipment.Totals(db, a.Id);
         var (_, gearB) = await Equipment.Totals(db, b.Id);
-        return new CombatMatch
+        var match = new CombatMatch
         {
             Id = Guid.NewGuid(), PlayerAId = a.Id, PlayerBId = b.Id,
             ClassA = a.ClassName!, ClassB = b.ClassName!,
@@ -23,6 +23,7 @@ public static class Duels
             ManaB = Math.Min(CombatEngine.ManaCap, CombatEngine.StartMana + gearB[3]),
             Mode = mode
         }.WithTalismans(await EquippedTalisman(db, a.Id, mode), await EquippedTalisman(db, b.Id, mode));
+        return mode == DuelMode.Trial ? match.WithTrial(TrialSupport.Current(DateTime.UtcNow)) : match;
     }
 
     // The talisman a player brings into a duel: enabled, and allowed in ranked when the duel is ranked.
@@ -102,12 +103,18 @@ public static class Duels
         // so two accounts cannot farm each other.
         if (!match.ResultsApplied && match.Mode != DuelMode.Ranked)
         {
-            if (match.Mode == DuelMode.Casual)
+            if (match.Mode is DuelMode.Casual or DuelMode.Trial)
             {
                 var playerA = await db.Players.FindAsync(match.PlayerAId);
                 var playerB = await db.Players.FindAsync(match.PlayerBId);
                 match.CoinsA = winnerId == match.PlayerAId ? server.CasualWinCoins : server.CasualLossCoins;
                 match.CoinsB = winnerId == match.PlayerBId ? server.CasualWinCoins : server.CasualLossCoins;
+                // Rune Trials pay like casual, plus a bonus for each of the first few trial wins of the week.
+                if (match.Mode == DuelMode.Trial && winnerId is Guid trialWinner)
+                {
+                    var bonus = await TrialSupport.WinBonus(db, match, trialWinner);
+                    if (trialWinner == match.PlayerAId) match.CoinsA += bonus; else match.CoinsB += bonus;
+                }
                 if (playerA is not null) playerA.Coins += match.CoinsA;
                 if (playerB is not null) playerB.Coins += match.CoinsB;
             }
@@ -220,7 +227,7 @@ public static class Duels
         var talB = match.Talisman(false);
         var result = CombatEngine.Resolve(match.ClassA, a, new CombatPlayerState(match.HpA, match.ShieldA, match.ManaA), match.ClassB, b, new CombatPlayerState(match.HpB, match.ShieldB, match.ManaB),
             Equipment.ToBonuses(Equipment.Decode(match.BonusesA)), Equipment.ToBonuses(Equipment.Decode(match.BonusesB)),
-            Talismans.RoundEffects(talA), Talismans.RoundEffects(talB));
+            Talismans.RoundEffects(talA), Talismans.RoundEffects(talB), TrialSupport.RoundEffects(match));
         match.HpA = result.PlayerA.Hp; match.ShieldA = result.PlayerA.Shield; match.ManaA = result.PlayerA.Mana;
         match.HpB = result.PlayerB.Hp; match.ShieldB = result.PlayerB.Shield; match.ManaB = result.PlayerB.Mana;
         // Talismans that react to the round: Iron Seal, Ember Coal, Second Wind. Twin Mark counts as fired when it was active.
@@ -343,7 +350,7 @@ public static class Duels
     // Insight from gear makes rerolls cheaper. Flamecallers pay HP instead of mana.
     public static (int Mana, int Hp) RerollCost(CombatMatch match, bool isA)
     {
-        if (Talismans.RerollIsFree(match.Talisman(isA))) return (0, 0);
+        if (Talismans.RerollIsFree(match.Talisman(isA)) || TrialSupport.FreeReroll(match)) return (0, 0);
         var insight = Equipment.Decode(isA ? match.BonusesA : match.BonusesB)[Equipment.Insight];
         var flamecaller = (isA ? match.ClassA : match.ClassB) == "Flamecaller";
         return flamecaller ? (0, Math.Max(0, 1 - insight)) : (Math.Max(0, CombatEngine.RerollManaCost - insight), 0);
@@ -510,6 +517,7 @@ public static class Duels
             opponentGear = Equipment.StatsObject(Equipment.Decode(isA ? match.BonusesB : match.BonusesA)),
             practice = match.ShadeDifficulty,
             mode = match.Mode,
+            trial = WeeklyTrials.Find(match.TrialKey) is { } trialRule ? TrialSupport.Dto(trialRule, DateTime.UtcNow) : null,
             rematch = RematchDto(match, isA, server),
             myDice = DiceDto(myClass, isA ? match.RuneA : match.RuneB, isA ? match.FormA : match.FormB, isA ? match.PendingRerollA : match.PendingRerollB, isA ? match.PendingFormA : match.PendingFormB, isA ? match.PendingD8AdjustmentA : match.PendingD8AdjustmentB),
             opponentDice = DiceDto(opponentClass, isA ? match.RuneB : match.RuneA, isA ? match.FormB : match.FormA, isA ? match.PendingRerollB : match.PendingRerollA, isA ? match.PendingFormB : match.PendingFormA, isA ? match.PendingD8AdjustmentB : match.PendingD8AdjustmentA),
