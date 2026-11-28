@@ -51,6 +51,9 @@ builder.Services.AddAuthorization();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddHostedService<WheelWorker>();
+// Web push notifications: queued by the game and sent in the background (see Push.cs).
+builder.Services.AddSingleton<IPushSender, WebPushSender>();
+builder.Services.AddHostedService<PushWorker>();
 // Limits how fast one address can try to log in or make accounts, so passwords cannot be guessed at speed.
 builder.Services.AddRateLimiter(options =>
 {
@@ -80,6 +83,7 @@ app.MapGet("/api/v1/status", () => Results.Ok(Maintenance.Status()));
 app.MapGet("/", () => Results.Text("Rune Duel game server is running. Play the game on the front-end site.", "text/plain"));
 app.UseRateLimiter();
 app.UseAuthentication();
+app.Use(Push.TrackVisibility);
 app.UseMaintenance();
 app.UseAuthorization();
 if (connection is not null)
@@ -122,6 +126,7 @@ app.MapCombatEndpoints();
 app.MapMatchHistoryEndpoints();
 app.MapChallengeEndpoints();
 app.MapTestEndpoints();
+app.MapPushEndpoints();
 
 app.Run();
 

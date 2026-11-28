@@ -190,6 +190,7 @@ public static class FriendEndpoints
             open.InviteeId = playerId;
             open.ExpiresAtUtc = DateTime.UtcNow.AddMinutes(server.ChallengeMinutes);
             await db.SaveChangesAsync();
+            Push.ChallengeInvite(friend.Id, me.Username);
             return Results.Ok(new
             {
                 status = "open", matchId = (Guid?)null, code = open.Code,

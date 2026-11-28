@@ -351,6 +351,11 @@ public sealed class PlayerSettings
     public bool DamageNumbers { get; set; } = true;
     public bool DiceAnimation { get; set; } = true;
     public bool CompactHud { get; set; }
+    // Notification switches, stored as opt-outs so every kind starts on (see PushSettings).
+    public bool NoTurnPush { get; set; }
+    public bool NoMatchPush { get; set; }
+    public bool NoChallengePush { get; set; }
+    public bool NoTimerPush { get; set; }
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
@@ -453,6 +458,7 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
     public DbSet<ForgeRecipe> ForgeRecipes => Set<ForgeRecipe>();
     public DbSet<MaterialDefinition> Materials => Set<MaterialDefinition>();
     public DbSet<PlayerMaterial> PlayerMaterials => Set<PlayerMaterial>();
+    public DbSet<PushSubscriptionRow> PushSubscriptions => Set<PushSubscriptionRow>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -539,5 +545,11 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
         builder.Entity<UploadedFile>().HasKey(x => x.Name);
         builder.Entity<UploadedFile>().Property(x => x.Name).HasMaxLength(128);
         builder.Entity<UploadedFile>().Property(x => x.ContentType).HasMaxLength(32);
+        builder.Entity<PushSubscriptionRow>().ToTable("PushSubscriptions");
+        builder.Entity<PushSubscriptionRow>().HasIndex(x => x.Endpoint).IsUnique();
+        builder.Entity<PushSubscriptionRow>().HasIndex(x => x.PlayerId);
+        builder.Entity<PushSubscriptionRow>().Property(x => x.Endpoint).HasMaxLength(1000);
+        builder.Entity<PushSubscriptionRow>().Property(x => x.P256dh).HasMaxLength(200);
+        builder.Entity<PushSubscriptionRow>().Property(x => x.Auth).HasMaxLength(100);
     }
 }

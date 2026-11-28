@@ -4,7 +4,8 @@ using RuneReign.Domain;
 
 namespace RuneReign.Api;
 
-public sealed record SaveSettingsRequest(bool? ReduceMotion, bool? DamageNumbers, bool? DiceAnimation, bool? CompactHud);
+public sealed record SaveSettingsRequest(bool? ReduceMotion, bool? DamageNumbers, bool? DiceAnimation, bool? CompactHud,
+    bool? PushTurn = null, bool? PushMatchFound = null, bool? PushChallenge = null, bool? PushTimer = null);
 
 // Everything the realm pages show (wallet, relics, shop, quests, rewards, letters, story) lives in the database.
 public static class RealmEndpoints
@@ -36,6 +37,10 @@ public static class RealmEndpoints
             if (request.DamageNumbers is bool damageNumbers) row.DamageNumbers = damageNumbers;
             if (request.DiceAnimation is bool diceAnimation) row.DiceAnimation = diceAnimation;
             if (request.CompactHud is bool compactHud) row.CompactHud = compactHud;
+            if (request.PushTurn is bool pushTurn) row.NoTurnPush = !pushTurn;
+            if (request.PushMatchFound is bool pushMatch) row.NoMatchPush = !pushMatch;
+            if (request.PushChallenge is bool pushChallenge) row.NoChallengePush = !pushChallenge;
+            if (request.PushTimer is bool pushTimer) row.NoTimerPush = !pushTimer;
             row.UpdatedAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(row));
@@ -309,7 +314,8 @@ public static class RealmEndpoints
         string.Join(" + ", new[] { o.RewardCoins > 0 ? $"{o.RewardCoins} coins" : null, o.RewardGems > 0 ? $"{o.RewardGems} gems" : null }.Where(x => x is not null));
 
     private static PlayerSettingsDto ToDto(PlayerSettings? row) =>
-        row is null ? new PlayerSettingsDto(false, true, true, false) : new PlayerSettingsDto(row.ReduceMotion, row.DamageNumbers, row.DiceAnimation, row.CompactHud);
+        row is null ? new PlayerSettingsDto(false, true, true, false) : new PlayerSettingsDto(row.ReduceMotion, row.DamageNumbers, row.DiceAnimation, row.CompactHud,
+            !row.NoTurnPush, !row.NoMatchPush, !row.NoChallengePush, !row.NoTimerPush);
 
     private static async Task<Player?> CurrentPlayer(ClaimsPrincipal user, RuneDbContext db) =>
         Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) && await db.Players.FindAsync(id) is { Banned: false } player ? player : null;

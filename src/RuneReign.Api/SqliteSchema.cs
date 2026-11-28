@@ -115,6 +115,11 @@ public static class SqliteSchema
             ["TalismanFiredA"] = "TEXT NULL",
             ["TalismanFiredB"] = "TEXT NULL"
         });
+        AddMissingColumns(connection, "PlayerSettings", new Dictionary<string, string>
+        {
+            ["NoTurnPush"] = "INTEGER NOT NULL DEFAULT 0", ["NoMatchPush"] = "INTEGER NOT NULL DEFAULT 0",
+            ["NoChallengePush"] = "INTEGER NOT NULL DEFAULT 0", ["NoTimerPush"] = "INTEGER NOT NULL DEFAULT 0"
+        });
         AddMissingColumns(connection, "MatchQueue", new Dictionary<string, string>
         {
             ["LastHeartbeatUtc"] = "TEXT NULL",

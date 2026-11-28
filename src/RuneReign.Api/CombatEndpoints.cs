@@ -140,6 +140,7 @@ public static class CombatEndpoints
             if (!forfeited && !await ResolveRoundIfReady(db, match, rules, server))
                 return ApiError("invalid_roll", "The server generated an invalid combat roll.", 500);
             await db.SaveChangesAsync();
+            Push.YourTurn(match, player.Id, player.Username);
             return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
         }).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
 
