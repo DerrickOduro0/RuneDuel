@@ -84,6 +84,7 @@ export function WorldRail({ onNavigate }) {
     <button onClick={() => onNavigate("rankings")}><span><Ico name="trophy" size={40} /></span>Rankings</button>
     <button onClick={() => onNavigate("friends")}><span><Ico name="friends" size={40} />{friendBadge > 0 && <b className="rail-badge">{friendBadge}</b>}</span>Friends</button>
     <button onClick={() => onNavigate("forge")}><span><Ico name="anvil" size={40} /></span>Forge</button>
+    <button onClick={() => onNavigate("codex")}><span><Ico name="book" size={40} /></span>Codex</button>
   </aside>;
 }
 

@@ -78,7 +78,7 @@ public static class ContentStore
             ("WheelSummary", "The Wheel turns on the 1st of each month. The top 3 leagues fall 3 tiers; every other league falls 1.", "Shown on the Ranks screen.")
         };
         var existingKeys = db.GameSettings.Select(x => x.Key).ToHashSet();
-        foreach (var (key, value, description) in settings.Concat(Progression.SettingRows).Where(x => !existingKeys.Contains(x.Key)))
+        foreach (var (key, value, description) in settings.Concat(Progression.SettingRows).Concat(CodexSettingRows).Where(x => !existingKeys.Contains(x.Key)))
             db.GameSettings.Add(new GameSetting { Key = key, Value = value, Description = description });
 
         if (!db.GameClasses.Any())
@@ -275,6 +275,33 @@ public static class ContentStore
         db.SaveChanges();
     }
 
+    // The codex: the rules reference players can open at any time. Titles are headings; the text is stored
+    // as game settings (keys starting "Codex.") so the admin can edit it. {Name} tokens are filled in.
+    public static readonly (string Key, string Title, string Text)[] CodexSections =
+    [
+        ("Codex.Dice", "Reading your dice", "Each turn both mages roll two dice in the open. The rune die (D6) shows one of your class's six runes and sets the spell's strength: damage, shield or healing. The form die (D8) sets what the spell does, and its tag shows the state it wants. A rune you have played will not come up again until you have played all six."),
+        ("Codex.Triangle", "The triangle", "Once the dice are shaped, both mages secretly declare Break, Flow or Bind. Break beats Flow, Flow beats Bind, Bind beats Break. The losing spell deals 1 less damage. If the winner declared the state their form wants, they gain +2 damage and +2 shield, and a winning Bind also deals 2 recoil to the loser. Declare the same state and there is no clash: both spells land as rolled."),
+        ("Codex.Reading", "Reading your opponent", "Your opponent's dice are on the table too. The tag on their form shows the state it wants, and most mages chase their +2. Their last three states are shown under their dice. Declare the state that beats what they are likely to play, and remember they are reading you the same way."),
+        ("Codex.Mana", "Mana and shaping", "You start a duel with {StartMana} mana and gain 1 after every round, up to {ManaCap}. Before you declare you may shape your dice: reroll your rune for {RerollManaCost} mana (once a turn, always a different rune) or choose your D8 face for {FormPickCost} mana. Your opponent sees everything you shape. Saving mana for the turn that matters is often the strongest play."),
+        ("Codex.Health", "Health and shields", "Every mage starts with {MaxHp} health. Shields block damage before health and protect you in the same turn you raise them, up to {MaxShield}. Unused shield fades at the end of the turn, unless you are a Frostwarden. Wave goes straight through shields."),
+        ("Codex.Talismans", "Talismans", "A talisman bends one rule. Equip one before a duel. Some trigger on their own; others have a Use button while you shape your dice and a few charges per duel. Most have a drawback. Your opponent can see your talisman, so play around theirs."),
+        ("Codex.League", "Leagues", "Ranked duels move you through {LeagueCount} leagues, from {BottomLeague} up to {TopLeague}. A win earns {WinPoints} points and a loss costs {LossPointsAbs}. Your first {DoubleWinCount} wins each season count double. Every {PointsPerLeague} points takes you up a league, and dropping below 0 takes you down one. Your first {ProtectedBracketMatches} matches are against other new mages where possible."),
+        ("Codex.Wheel", "The Wheel", "The Wheel turns at the start of each month. The highest mage with at least {MinimumChampionMatches} matches that season is crowned champion and enters the Hall of Fame. Then everyone falls: the top 3 leagues drop 3 tiers, every other league drops 1, and points start again from 0.")
+    ];
+
+    // How each class plays, shown in the codex and in the tutorial's class lesson. Keys are "Codex.Class.<Name>".
+    public static readonly (string ClassName, string Text)[] CodexClassGuides =
+    [
+        ("Flamecaller", "The hardest hitter, and its biggest runes burn you too. Rerolls cost 1 HP instead of mana, so you can reroll every turn and keep your mana for choosing your D8. Mind your health."),
+        ("Frostwarden", "Raise shields with Algiz, Othala or Ward and keep whatever you do not use, up to {MaxShield}. Build a wall early, then trade blows while it soaks up the damage. Wave ignores your shield, so watch for it."),
+        ("Fateweaver", "Once a turn, shift your D8 one face up or down for free. Use it to reach the form whose state you want to declare. A face you chose with mana cannot be shifted."),
+        ("Gravebound", "Last Stand: at {HalfHp} HP or less, every spell gets +2 damage. Play safe early, take a few hits, then turn the duel around when it counts.")
+    ];
+
+    public static IEnumerable<(string Key, string Value, string Description)> CodexSettingRows =>
+        CodexSections.Select(x => (x.Key, x.Text, $"Codex: {x.Title}. Tokens such as {{ManaCap}} are filled in."))
+            .Concat(CodexClassGuides.Select(x => ($"Codex.Class.{x.ClassName}", x.Text, $"Codex: how a {x.ClassName} plays. Also shown in the tutorial.")));
+
     public static Dictionary<string, string> ReadSettings(RuneDbContext db) =>
         db.GameSettings.AsNoTracking().ToDictionary(x => x.Key, x => x.Value);
 
@@ -342,7 +369,15 @@ public static class ContentStore
         ["MinimumChampionMatches"] = rules.MinimumChampionMatches.ToString(),
         ["FormPickCost"] = CombatEngine.FormPickCost.ToString(),
         ["ManaCap"] = CombatEngine.ManaCap.ToString(),
-        ["StartMana"] = CombatEngine.StartMana.ToString()
+        ["StartMana"] = CombatEngine.StartMana.ToString(),
+        ["RerollManaCost"] = CombatEngine.RerollManaCost.ToString(),
+        ["PointsPerLeague"] = rules.PointsPerLeague.ToString(),
+        ["LeagueCount"] = rules.Leagues.Count.ToString(),
+        ["TopLeague"] = rules.Leagues.OrderBy(x => x.Number).FirstOrDefault()?.Name ?? "",
+        ["BottomLeague"] = rules.Leagues.OrderBy(x => x.Number).LastOrDefault()?.Name ?? "",
+        ["MaxHp"] = "30",
+        ["HalfHp"] = "15",
+        ["MaxShield"] = "8"
     };
 
     public static string Fill(string text, Dictionary<string, string> tokens)
@@ -359,6 +394,8 @@ public static class ContentStore
         var states = await db.CombatStates.AsNoTracking().OrderBy(x => x.SortOrder).ToListAsync();
         var tips = await db.GameTips.AsNoTracking().OrderBy(x => x.SortOrder).ToListAsync();
         var modes = await db.ArenaModes.AsNoTracking().OrderBy(x => x.SortOrder).ToListAsync();
+        var codexText = await db.GameSettings.AsNoTracking().Where(x => x.Key.StartsWith("Codex.")).ToDictionaryAsync(x => x.Key, x => x.Value);
+        string Codex(string key, string fallback) => Fill(codexText.TryGetValue(key, out var text) && !string.IsNullOrWhiteSpace(text) ? text : fallback, tokens);
         return new
         {
             season = new { number = server.SeasonNumber, title = server.SeasonTitle },
@@ -388,7 +425,22 @@ public static class ContentStore
                 maxHp = 30,
                 CombatEngine.StartMana,
                 CombatEngine.ManaCap,
-                CombatEngine.FormPickCost
+                CombatEngine.FormPickCost,
+                CombatEngine.RerollManaCost,
+                maxShield = 8
+            },
+            // Everything the codex screen shows. Runes carry their class and their numbers from the combat engine.
+            codex = new
+            {
+                sections = CodexSections.Select(x => new { key = x.Key[(x.Key.IndexOf('.') + 1)..].ToLowerInvariant(), x.Title, text = Codex(x.Key, x.Text) }),
+                runes = rules.Classes.SelectMany(c => c.Runes.Select(r => new { r.Name, r.Symbol, r.Meaning, className = c.Name, effect = CombatEngine.DescribeRune(r.Name) })),
+                classes = rules.Classes.Select(c => new
+                {
+                    c.Name,
+                    c.Playstyle,
+                    c.CoreRule,
+                    guide = Codex($"Codex.Class.{c.Name}", CodexClassGuides.FirstOrDefault(g => g.ClassName == c.Name).Text ?? "")
+                })
             },
             settingsDefaults = new PlayerSettingsDto(false, true, true, false)
         };

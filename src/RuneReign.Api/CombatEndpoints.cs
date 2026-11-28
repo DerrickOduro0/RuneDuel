@@ -47,7 +47,7 @@ public static class CombatEndpoints
                 LastSeenB = now,
                 ShadeDifficulty = difficulty,
                 LastLog = "The Shade rises from the mist. Read the dice, then declare your state."
-            }.WithTalismans(difficulty == ShadeBot.Tutorial ? null : await EquippedTalisman(db, player.Id, "practice"), null);
+            }.WithTalismans(difficulty == ShadeBot.Tutorial ? ShadeBot.TutorialTalisman : await EquippedTalisman(db, player.Id, "practice"), null);
             RollTurnDice(match);
             db.CombatMatches.Add(match);
             await db.SaveChangesAsync();
@@ -131,7 +131,10 @@ public static class CombatEndpoints
             if (isA) match.PendingA = request.State; else match.PendingB = request.State;
 
             if (match.ShadeDifficulty is not null && match.PendingB is null)
-                match.PendingB = ShadeBot.Declare(match.ShadeDifficulty, match.FormB!, match.FormA!, History(match.StatesA), Random.Shared);
+                // The tutorial Shade follows a script so each round's lesson comes up.
+                match.PendingB = match.ShadeDifficulty == ShadeBot.Tutorial
+                    ? ShadeBot.DeclareTutorial(match.Turn, match.FormB!, match.FormA!, request.State, History(match.StatesA), Random.Shared)
+                    : ShadeBot.Declare(match.ShadeDifficulty, match.FormB!, match.FormA!, History(match.StatesA), Random.Shared);
 
             if (isA) match.MissedTurnsA = 0; else match.MissedTurnsB = 0;
 

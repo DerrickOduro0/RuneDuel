@@ -4,7 +4,7 @@ public sealed record ShadeShaping(string? PickForm);
 
 // The computer opponent for practice duels. Both players' dice are rolled in the open at the
 // start of each turn, so the Shade reads the board the same way a player does.
-public static class ShadeBot
+public static partial class ShadeBot
 {
     public const string Easy = "easy";
     public const string Hard = "hard";

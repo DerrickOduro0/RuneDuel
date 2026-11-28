@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { announceToken, checkStatus, profileOpeners, request, screens, setFriendState, useMaintenanceState } from "./_game/api";
 import { ArenaScreen, MatchFoundOverlay, SearchScreen } from "./_game/arena";
+import { CodexPanel } from "./_game/codex";
 import { CombatScreen } from "./_game/combat";
 import { ProfilePanel } from "./_game/profile";
 import { RankScreen } from "./_game/ranks";
@@ -24,6 +25,7 @@ export default function Home() {
   const pollRef = useRef(null);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [codexOpen, setCodexOpen] = useState(false);
   const [matchNotice, setMatchNotice] = useState("");
   const lastMatchStatus = useRef("idle");
   // Game content (classes, runes, forms, tips, arena modes, rules) comes from the server's database.
@@ -679,6 +681,8 @@ export default function Home() {
 
   function openRealm(page) {
     if (page === "settings") { setSettingsOpen(true); return; }
+    // The codex opens over whatever screen the player is on.
+    if (page === "codex") { if (!content) loadContent(); setCodexOpen(true); return; }
     if (page === "arena") { openArena(); return; }
     if (page === "rankings") { openLeague(); return; }
     if (page === "inventory" || page === "build") {
@@ -741,6 +745,7 @@ export default function Home() {
       {screen === screens.combat && combat && <CombatScreen key={combat.matchId} settings={settings} content={content} combat={combat} onSubmit={submitCombatAction} onShape={shapeDice} onTalisman={useTalisman} onRefresh={refreshCombat} onGiveUp={giveUpCombat} onClaimWin={claimWin} onRematch={startShade} onAskRematch={requestRematch} onFindCasual={() => findMatch("casual")} onLoadRounds={loadMatchDetail} onTutorialEnd={finishTutorial} onHome={() => { setScreen(screens.home); }} onLeague={openLeague} />}
       {screen === screens.league && profile && <RankScreen league={league} content={content} profile={profile} loadHistory={loadHistory} loadRounds={loadMatchDetail} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
       {screen === screens.realm && profile && <RealmPage page={realmPage} content={content} profile={profile} classes={classes} league={league} realm={realm} busy={realmBusy} notice={realmNotice} onAction={realmAction} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} onLeague={openLeague} token={token} challenge={challenge} onChallengeFriend={challengeFriend} onCancelChallenge={cancelChallenge} onAnswerInvite={answerInvite} onFriendsChanged={refreshFriends} />}
+      {codexOpen && <CodexPanel content={content} onClose={() => setCodexOpen(false)} />}
       {settingsOpen && profile && <SettingsModal profile={profile} settings={settings} defaults={content?.settingsDefaults} onChange={updateSettings} onClose={() => setSettingsOpen(false)} onLogout={() => { setSettingsOpen(false); logout(); }} />}
     </main>
   );
