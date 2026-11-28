@@ -202,7 +202,7 @@ export function TurnTimer({ secondsLeft, total, turn, done }) {
   </span>;
 }
 
-export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onShape, onTalisman, onRefresh, onGiveUp, onClaimWin, onHome, onLeague, onRematch, onAskRematch, onFindCasual, onLoadRounds, onTutorialEnd }) {
+export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onShape, onTalisman, onRefresh, onGiveUp, onClaimWin, onHome, onLeague, onRematch, onAskRematch, onFindCasual, onLoadRounds, onTutorialEnd, onGauntlet }) {
   const tutorial = combat.practice === "tutorial";
   const [coachStep, setCoachStep] = useState(tutorial ? 0 : -1);
   const tutorialEnded = useRef(false);
@@ -460,7 +460,7 @@ export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onS
     <header className="duel-top">
       <div className="duel-bar">
         <button className="hud-icon pause-button" onClick={() => setPaused(true)} aria-label="Pause combat">Ⅱ</button>
-        <div className="duel-title"><span className="eyebrow">{combat.practice ? `PRACTICE · ${combat.practice.toUpperCase()} SHADE` : "RUNE DUEL"}</span><strong>{shown.status === "finished" ? "Duel finished" : `Turn ${shown.turn}`}</strong>
+        <div className="duel-title"><span className="eyebrow">{combat.mode === "gauntlet" ? `SHADE GAUNTLET · ${combat.practice.toUpperCase()} SHADE` : combat.practice ? `PRACTICE · ${combat.practice.toUpperCase()} SHADE` : "RUNE DUEL"}</span><strong>{shown.status === "finished" ? "Duel finished" : `Turn ${shown.turn}`}</strong>
           {!finished && combat.status !== "finished" && typeof combat.turnSecondsLeft === "number" && <TurnTimer secondsLeft={combat.turnSecondsLeft} total={combat.turnSeconds} turn={combat.turn} done={submitted} />}</div>
         <div className="duel-actions"><span className="combat-class-badge">{combat.myClass}</span><button className="hud-icon" onClick={onLeague} aria-label="View league">♜</button></div>
       </div>
@@ -554,11 +554,11 @@ export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onS
 
     <footer className="duel-controls">
       {finished ? <div className={`duel-finished ${shown.draw ? "is-draw" : shown.winner === "me" ? "is-win" : "is-loss"}`}>
-        <span className="duel-finished-tag">{combat.practice ? "Practice duel" : combat.mode === "friend" ? "Friend duel" : combat.mode === "casual" ? "Casual duel" : "Ranked duel"}</span>
+        <span className="duel-finished-tag">{combat.mode === "gauntlet" ? "Shade Gauntlet" : combat.practice ? "Practice duel" : combat.mode === "friend" ? "Friend duel" : combat.mode === "casual" ? "Casual duel" : "Ranked duel"}</span>
         <h3>{shown.draw ? "Draw" : shown.winner === "me" ? "Victory!" : "Defeat"}</h3>
-        <p>{tutorial ? "Tutorial complete. You are ready for the arena." : combat.practice ? "Practice duel against the Shade. Nothing in your league or quests has changed." : combat.mode === "friend" ? "Friend duel. Nothing in your league, rating or coins has changed." : combat.mode === "casual" ? "Casual duel. No league points or rating change." : shown.draw ? "Both mages fell together. No league points change." : "The duel is over. Here is what it changed."}</p>
+        <p>{tutorial ? "Tutorial complete. You are ready for the arena." : combat.mode === "gauntlet" ? (shown.winner === "me" ? "Floor cleared. Your HP carries on, with a little healing, to the next floor." : "The Gauntlet run is over. Rewards from cleared floors are yours to keep.") : combat.practice ? "Practice duel against the Shade. Nothing in your league or quests has changed." : combat.mode === "friend" ? "Friend duel. Nothing in your league, rating or coins has changed." : combat.mode === "casual" ? "Casual duel. No league points or rating change." : shown.draw ? "Both mages fell together. No league points change." : "The duel is over. Here is what it changed."}</p>
         <ResultSummary combat={combat} onLoadRounds={onLoadRounds} />
-        <div className="actions"><button onClick={onHome}>Return home</button>{combat.practice ? <button className="secondary" onClick={() => onRematch?.(combat.practice === "tutorial" ? "easy" : combat.practice)}>{combat.practice === "tutorial" ? "Practice more" : "Duel again"}</button> : combat.mode && combat.mode !== "ranked" ? <RematchActions combat={combat} onAskRematch={onAskRematch} onFindCasual={onFindCasual} /> : <button className="secondary" onClick={onLeague}>View ranks</button>}</div>
+        <div className="actions"><button onClick={onHome}>Return home</button>{combat.mode === "gauntlet" ? <button className="secondary" onClick={onGauntlet}>{shown.winner === "me" ? "Back to the Gauntlet" : "View the Gauntlet"}</button> : combat.practice ? <button className="secondary" onClick={() => onRematch?.(combat.practice === "tutorial" ? "easy" : combat.practice)}>{combat.practice === "tutorial" ? "Practice more" : "Duel again"}</button> : combat.mode && combat.mode !== "ranked" ? <RematchActions combat={combat} onAskRematch={onAskRematch} onFindCasual={onFindCasual} /> : <button className="secondary" onClick={onLeague}>View ranks</button>}</div>
         {!combat.practice && combat.rematch?.available && combat.rematch.theirs && !combat.rematch.mine && <p className="rematch-note">{combat.opponent} wants a rematch.</p>}
       </div> : null}
     </footer>
@@ -577,7 +577,7 @@ export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onS
       onSkip={() => endTutorial(false)} />}
     {paused && <div className="pause-overlay" role="dialog" aria-modal="true" aria-label="Pause menu"><div className="pause-menu"><span className="eyebrow">RUNE DUEL</span><h2>Paused</h2>
       {confirmLeave
-        ? <><p className="muted">{combat.practice ? "This is only practice. Ending it changes nothing in your league." : `Forfeiting counts as a loss and gives ${combat.opponent} the win.`}</p><button className="danger" onClick={() => { setConfirmLeave(false); setPaused(false); onGiveUp(); }}>Yes, forfeit</button><button className="secondary" onClick={() => setConfirmLeave(false)}>Back</button></>
+        ? <><p className="muted">{combat.mode === "gauntlet" ? "Forfeiting ends your Gauntlet run. You keep the rewards from floors already cleared." : combat.practice ? "This is only practice. Ending it changes nothing in your league." : `Forfeiting counts as a loss and gives ${combat.opponent} the win.`}</p><button className="danger" onClick={() => { setConfirmLeave(false); setPaused(false); onGiveUp(); }}>Yes, forfeit</button><button className="secondary" onClick={() => setConfirmLeave(false)}>Back</button></>
         : <><p className="muted">{combat.practice ? "You can step away and continue this practice duel from the home screen." : `You can step away and continue this duel from the home screen. If you are gone for more than ${awayClaimSeconds} seconds, your opponent may claim the win.`}</p><button onClick={() => setPaused(false)}>Resume battle</button><button className="secondary" onClick={onHome}>Step away</button><button className="secondary" onClick={() => setConfirmLeave(true)}>Forfeit match</button></>}
     </div></div>}
   </section>;

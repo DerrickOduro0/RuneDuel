@@ -140,6 +140,7 @@ app.MapForgeEndpoints();
 app.MapAccountEndpoints();
 app.MapMatchmakingEndpoints();
 app.MapCombatEndpoints();
+app.MapGauntletEndpoints();
 app.MapMatchHistoryEndpoints();
 app.MapChallengeEndpoints();
 app.MapTestEndpoints();

@@ -188,6 +188,10 @@ public static class ContentStore
             }
         }
 
+        // The Shade Gauntlet arrived after the first modes, so add it to databases seeded before it existed.
+        if (db.ArenaModes.Find(GauntletMode.Key) is null && db.ArenaModes.Local.All(x => x.Key != GauntletMode.Key))
+            db.ArenaModes.Add(GauntletMode);
+
         // Duel the Shade used to be a placeholder; open it in databases seeded before it existed.
         var shadeMode = db.ArenaModes.Find("shade");
         if (shadeMode is not null && !shadeMode.IsLive && shadeMode.Tag == "Coming soon")
@@ -354,6 +358,12 @@ public static class ContentStore
             text = text.Replace("{" + key + "}", value);
         return text;
     }
+
+    private static ArenaMode GauntletMode => new()
+    {
+        Key = "gauntlet", Title = "Shade Gauntlet", Tag = "PvE ladder · No points", Icon = "crown", IsLive = true, SortOrder = 4,
+        Description = "Climb eight floors of ever harder Shades. Your HP carries between floors; each floor cleared pays coins and Forge materials. One loss ends the run."
+    };
 
     public static async Task<object> BuildContent(RuneDbContext db, GameRules rules, ServerSettings server)
     {

@@ -97,7 +97,7 @@ export function ResultSummary({ combat, onLoadRounds }) {
       {result.drops?.length > 0 && <div><dt>Materials</dt><dd className="is-forge result-drops">{result.drops.map((d) => <span key={d.key} className={`drop-chip rarity-${d.rarity}`} title={d.name}><i>{d.icon}</i>{d.name} ×{d.count}</span>)}</dd></div>}
       <div><dt>Turns</dt><dd>{result.turns}</dd></div>
     </dl>}
-    {result && combat.practice && result.xp > 0 && <dl className="result-rows"><div><dt>Experience</dt><dd className="is-xp">+{result.xp} XP</dd></div>{result.drops?.length > 0 && <div><dt>Materials</dt><dd className="is-forge result-drops">{result.drops.map((d) => <span key={d.key} className={`drop-chip rarity-${d.rarity}`} title={d.name}><i>{d.icon}</i>{d.name} ×{d.count}</span>)}</dd></div>}</dl>}
+    {result && combat.practice && (result.xp > 0 || result.coins > 0) && <dl className="result-rows">{result.coins > 0 && <div><dt>Coins</dt><dd className="is-up">+{result.coins}</dd></div>}<div><dt>Experience</dt><dd className="is-xp">+{result.xp} XP</dd></div>{result.drops?.length > 0 && <div><dt>Materials</dt><dd className="is-forge result-drops">{result.drops.map((d) => <span key={d.key} className={`drop-chip rarity-${d.rarity}`} title={d.name}><i>{d.icon}</i>{d.name} ×{d.count}</span>)}</dd></div>}</dl>}
     {result?.levelUp && <p className="result-levelup"><b>Level {result.levelUp.level}!</b> +{result.levelUp.coins} coins{result.levelUp.gems ? ` · +${result.levelUp.gems} gems` : ""}</p>}
     {result?.leagueChange > 0 && <p className="result-promo">Promoted! You climbed {result.leagueChange} league{result.leagueChange > 1 ? "s" : ""}.</p>}
     {result?.leagueChange < 0 && <p className="result-demo">You dropped a league. Win your way back.</p>}

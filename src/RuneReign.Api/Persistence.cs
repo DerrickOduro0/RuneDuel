@@ -58,6 +58,8 @@ public static class DuelMode
     public const string Ranked = "ranked";
     public const string Casual = "casual";
     public const string Friend = "friend";
+    // A Shade duel on a floor of the Shade Gauntlet. Like practice, it never touches league points or rating.
+    public const string Gauntlet = "gauntlet";
     public static bool IsQueueMode(string? value) => value is Ranked or Casual;
 }
 
@@ -277,6 +279,34 @@ public sealed class GameTip
     public int SortOrder { get; set; }
 }
 
+// One climb of the Shade Gauntlet. A player has at most one active run. Floor is the floor being fought
+// (or next to fight); Hp is what the player carries into it. Rewards already paid are kept on the run for display.
+public sealed class GauntletRun
+{
+    public Guid Id { get; set; }
+    public Guid PlayerId { get; set; }
+    // "active", "lost", "won" (cleared every floor) or "abandoned".
+    public string Status { get; set; } = GauntletStatus.Active;
+    public int Floor { get; set; } = 1;
+    public int FloorsCleared { get; set; }
+    public int Hp { get; set; } = 30;
+    // The latest floor duel and the floor it was fought on. It is settled once the run moves past that floor or ends.
+    public Guid? MatchId { get; set; }
+    public int MatchFloor { get; set; }
+    public int CoinsEarned { get; set; }
+    public string MaterialsEarned { get; set; } = "";
+    public DateTime StartedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? EndedAtUtc { get; set; }
+}
+
+public static class GauntletStatus
+{
+    public const string Active = "active";
+    public const string Lost = "lost";
+    public const string Won = "won";
+    public const string Abandoned = "abandoned";
+}
+
 public sealed class ArenaMode
 {
     public required string Key { get; set; }
@@ -470,6 +500,7 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
     public DbSet<ForgeRecipe> ForgeRecipes => Set<ForgeRecipe>();
     public DbSet<MaterialDefinition> Materials => Set<MaterialDefinition>();
     public DbSet<PlayerMaterial> PlayerMaterials => Set<PlayerMaterial>();
+    public DbSet<GauntletRun> GauntletRuns => Set<GauntletRun>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -558,5 +589,9 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
         builder.Entity<UploadedFile>().HasKey(x => x.Name);
         builder.Entity<UploadedFile>().Property(x => x.Name).HasMaxLength(128);
         builder.Entity<UploadedFile>().Property(x => x.ContentType).HasMaxLength(32);
+        builder.Entity<GauntletRun>().HasIndex(x => new { x.PlayerId, x.Status });
+        builder.Entity<GauntletRun>().HasIndex(x => x.MatchId);
+        builder.Entity<GauntletRun>().Property(x => x.Status).HasMaxLength(16);
+        builder.Entity<GauntletRun>().Property(x => x.MaterialsEarned).HasMaxLength(400);
     }
 }
