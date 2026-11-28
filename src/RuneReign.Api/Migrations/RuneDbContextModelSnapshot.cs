@@ -228,6 +228,18 @@ namespace RuneReign.Api.Migrations
                     b.Property<int>("ManaB")
                         .HasColumnType("integer");
 
+                    b.Property<int>("MasteryLevelUpA")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MasteryLevelUpB")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MasteryXpA")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MasteryXpB")
+                        .HasColumnType("integer");
+
                     b.Property<int>("MissedTurnsA")
                         .HasColumnType("integer");
 
@@ -1139,6 +1151,27 @@ namespace RuneReign.Api.Migrations
                     b.ToTable("PlayerItems");
                 });
 
+            modelBuilder.Entity("RuneReign.Api.PlayerMastery", b =>
+                {
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ClassName")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("FrameKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Xp")
+                        .HasColumnType("integer");
+
+                    b.HasKey("PlayerId", "ClassName");
+
+                    b.ToTable("PlayerMasteries");
+                });
+
             modelBuilder.Entity("RuneReign.Api.PlayerMaterial", b =>
                 {
                     b.Property<Guid>("PlayerId")
@@ -1242,6 +1275,42 @@ namespace RuneReign.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("PlayerTalismans");
+                });
+
+            modelBuilder.Entity("RuneReign.Api.SeasonReward", b =>
+                {
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Season")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("BadgeKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Coins")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Gems")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("League")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Matches")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("PaidAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.HasKey("PlayerId", "Season");
+
+                    b.HasIndex("Season");
+
+                    b.ToTable("SeasonRewards");
                 });
 
             modelBuilder.Entity("RuneReign.Api.SpellForm", b =>

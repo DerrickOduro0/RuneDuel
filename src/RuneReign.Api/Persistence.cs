@@ -178,6 +178,11 @@ public sealed class CombatMatch
     public int XpB { get; set; }
     public int LevelUpA { get; set; }
     public int LevelUpB { get; set; }
+    // Class mastery XP and the mastery level reached (0 if none), kept for the results screen.
+    public int MasteryXpA { get; set; }
+    public int MasteryXpB { get; set; }
+    public int MasteryLevelUpA { get; set; }
+    public int MasteryLevelUpB { get; set; }
     // Crafting materials each player got for this duel ("iron-ore:3,bone-shard:2").
     public string DropsA { get; set; } = "";
     public string DropsB { get; set; } = "";
@@ -473,6 +478,29 @@ public sealed class PlayerMessage
     public DateTime? ReadAtUtc { get; set; }
 }
 
+// Mastery XP a player has earned with one class. One row per player and class, made on their first duel with it.
+public sealed class PlayerMastery
+{
+    public Guid PlayerId { get; set; }
+    public string ClassName { get; set; } = "";
+    public int Xp { get; set; }
+    // Set when the class reaches max mastery. Only stored and shown for now; cosmetics come later.
+    public string? FrameKey { get; set; }
+}
+
+// What one player was paid when a season ended. The (player, season) key is what stops the Wheel paying twice.
+public sealed class SeasonReward
+{
+    public Guid PlayerId { get; set; }
+    public string Season { get; set; } = "";
+    public int League { get; set; }
+    public int Matches { get; set; }
+    public int Coins { get; set; }
+    public int Gems { get; set; }
+    public string BadgeKey { get; set; } = "";
+    public DateTime PaidAtUtc { get; set; } = DateTime.UtcNow;
+}
+
 // A picture uploaded from the admin page. Kept in the database so it survives redeploys on hosts with no lasting disk.
 public sealed class UploadedFile
 {
@@ -515,6 +543,8 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
     public DbSet<MaterialDefinition> Materials => Set<MaterialDefinition>();
     public DbSet<PlayerMaterial> PlayerMaterials => Set<PlayerMaterial>();
     public DbSet<GauntletRun> GauntletRuns => Set<GauntletRun>();
+    public DbSet<PlayerMastery> PlayerMasteries => Set<PlayerMastery>();
+    public DbSet<SeasonReward> SeasonRewards => Set<SeasonReward>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -607,5 +637,12 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
         builder.Entity<GauntletRun>().HasIndex(x => x.MatchId);
         builder.Entity<GauntletRun>().Property(x => x.Status).HasMaxLength(16);
         builder.Entity<GauntletRun>().Property(x => x.MaterialsEarned).HasMaxLength(400);
+        builder.Entity<PlayerMastery>().HasKey(x => new { x.PlayerId, x.ClassName });
+        builder.Entity<PlayerMastery>().Property(x => x.ClassName).HasMaxLength(64);
+        builder.Entity<PlayerMastery>().Property(x => x.FrameKey).HasMaxLength(64);
+        builder.Entity<SeasonReward>().HasKey(x => new { x.PlayerId, x.Season });
+        builder.Entity<SeasonReward>().Property(x => x.Season).HasMaxLength(16);
+        builder.Entity<SeasonReward>().Property(x => x.BadgeKey).HasMaxLength(64);
+        builder.Entity<SeasonReward>().HasIndex(x => x.Season);
     }
 }

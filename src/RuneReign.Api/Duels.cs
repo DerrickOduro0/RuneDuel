@@ -183,6 +183,12 @@ public static class Duels
             var drops = Materials.DuelDrops(match, id, winnerId, newLevel > 0 ? newLevel - levelBefore : 0);
             await Materials.Give(db, id, drops);
             if (isA) match.DropsA = Materials.Format(drops); else match.DropsB = Materials.Format(drops);
+            // Class mastery for the class this player brought, from PvP only.
+            if (Mastery.Counts(match))
+            {
+                var (masteryXp, masteryLevel) = await Mastery.Award(db, player, isA ? match.ClassA : match.ClassB, winnerId);
+                if (isA) { match.MasteryXpA = masteryXp; match.MasteryLevelUpA = masteryLevel; } else { match.MasteryXpB = masteryXp; match.MasteryLevelUpB = masteryLevel; }
+            }
             if (match.ShadeDifficulty is null && match.Mode != DuelMode.Friend && winnerId is not null)
             {
                 if (winnerId == id) { player.WinStreak++; player.BestWinStreak = Math.Max(player.BestWinStreak, player.WinStreak); }
@@ -551,6 +557,8 @@ public static class Duels
                 xp = isA ? match.XpA : match.XpB,
                 drops = Materials.DescribeCached(Materials.Parse(isA ? match.DropsA : match.DropsB)),
                 levelUp = LevelUpDto(isA ? match.LevelUpA : match.LevelUpB, isA ? match.XpA : match.XpB),
+                masteryXp = isA ? match.MasteryXpA : match.MasteryXpB,
+                masteryLevelUp = (isA ? match.MasteryLevelUpA : match.MasteryLevelUpB) is > 0 and var ml ? Mastery.LevelReward(myClass, ml) : null,
                 turns = Math.Max(1, match.Turn - 1)
             },
             opponentAway = match.CompletedAtUtc is null && awaySeconds >= server.AwayNoticeSeconds,

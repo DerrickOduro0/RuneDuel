@@ -232,6 +232,7 @@ public static class RealmEndpoints
         {
             notice,
             wallet = new { coins = player.Coins, gems = player.Gems },
+            mastery = await Mastery.Overview(db, player, LiveConfig.Rules),
             inventory = owned
                 .Join(items, o => o.ItemKey, i => i.Key, (o, i) => new { Item = i, o.Equipped })
                 .OrderBy(x => x.Item.SortOrder)

@@ -28,6 +28,7 @@ public static class LiveConfig
         Rules = ContentStore.LoadRules(db, seed);
         Server = ContentStore.LoadServerSettings(db);
         Progression.Load(ContentStore.ReadSettings(db));
+        Mastery.Load(ContentStore.ReadSettings(db));
         Maintenance.Load(ContentStore.ReadSettings(db));
         TrialSupport.Load(ContentStore.ReadSettings(db));
         TalismanCatalog.Load(db);
