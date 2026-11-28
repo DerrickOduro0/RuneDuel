@@ -269,6 +269,9 @@ app.MapPost("/api/v1/matchmaking/accept", async (ClaimsPrincipal user, RuneDbCon
     await ResolveExpiredPendingMatches(db, server);
     var entry = await db.MatchQueue.FirstOrDefaultAsync(x => x.PlayerId == player.Id && x.Matched && x.CombatMatchId != null);
     var combat = entry?.CombatMatchId is Guid combatId ? await db.CombatMatches.FindAsync(combatId) : null;
+    // Both players often accept at the same moment; take turns and read the match again so neither acceptance is lost.
+    using var matchLock = combat is null ? null : await MatchLocks.Acquire(combat.Id);
+    if (combat is not null) await db.Entry(combat).ReloadAsync();
     if (combat is null || combat.AcceptDeadlineUtc is null)
         return ApiError("no_pending_match", "There is no match waiting for you to accept.", 409);
     if (combat.PlayerAId == player.Id) combat.AcceptedA = true; else combat.AcceptedB = true;
@@ -458,7 +461,7 @@ app.MapGet("/api/v1/combat/{matchId:guid}", async (Guid matchId, ClaimsPrincipal
         await db.SaveChangesAsync();
     }
     return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
-}).RequireAuthorization();
+}).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
 
 app.MapPost("/api/v1/combat/{matchId:guid}/action", async (CombatActionRequest request, Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server) =>
 {
@@ -532,7 +535,7 @@ app.MapPost("/api/v1/combat/{matchId:guid}/action", async (CombatActionRequest r
     }
     await db.SaveChangesAsync();
     return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
-}).RequireAuthorization();
+}).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
 
 // Shape your dice before declaring. Everything here is visible to the opponent.
 app.MapPost("/api/v1/combat/{matchId:guid}/shape", async (ShapeDiceRequest request, Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server) =>
@@ -607,7 +610,7 @@ app.MapPost("/api/v1/combat/{matchId:guid}/shape", async (ShapeDiceRequest reque
     }
     await db.SaveChangesAsync();
     return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
-}).RequireAuthorization();
+}).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
 
 // Use an active talisman during shaping (Mirror Shard, Gambler's Coin, Patient Stone, Twin Mark).
 app.MapPost("/api/v1/combat/{matchId:guid}/talisman", async (Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server) =>
@@ -660,7 +663,7 @@ app.MapPost("/api/v1/combat/{matchId:guid}/talisman", async (Guid matchId, Claim
     match.SetTalisman(isA, tal.With(Talismans.FlagUsed) with { Uses = tal.Uses + 1 });
     await db.SaveChangesAsync();
     return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
-}).RequireAuthorization();
+}).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
 
 app.MapPost("/api/v1/combat/{matchId:guid}/give-up", async (Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server) =>
 {
@@ -673,7 +676,7 @@ app.MapPost("/api/v1/combat/{matchId:guid}/give-up", async (Guid matchId, Claims
 
     await FinishByForfeit(db, match, player.Id, rules, server, $"{player.Username} forfeited the duel.");
     return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
-}).RequireAuthorization();
+}).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
 
 // When the opponent has left the duel for long enough, the player who stayed can take the win.
 app.MapPost("/api/v1/combat/{matchId:guid}/claim-win", async (Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server) =>
@@ -693,7 +696,7 @@ app.MapPost("/api/v1/combat/{matchId:guid}/claim-win", async (Guid matchId, Clai
     MarkSeen(match, player.Id);
     await FinishByForfeit(db, match, opponentId, rules, server, $"{opponentName} left the duel and forfeited.");
     return Results.Ok(CombatDto(match, player.Id, player.Username, opponentName, rules, server));
-}).RequireAuthorization();
+}).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
 
 app.MapPost("/api/v1/test/results", async (TestResultRequest request, ClaimsPrincipal user, RuneDbContext db, GameRules r, IWebHostEnvironment env) =>
 {
@@ -820,7 +823,7 @@ app.MapPost("/api/v1/combat/{matchId:guid}/rematch", async (Guid matchId, Claims
         await db.SaveChangesAsync();
     }
     return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
-}).RequireAuthorization();
+}).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
 
 app.Run();
 
