@@ -2566,6 +2566,27 @@ function RematchActions({ combat, onAskRematch, onFindCasual }) {
   return <button className="secondary" onClick={onAskRematch}>Rematch</button>;
 }
 
+// Seconds left to declare this turn. Counts down locally between polls and follows the server when they differ.
+function TurnTimer({ secondsLeft, total, turn, done }) {
+  const endsAt = useRef(0);
+  const [left, setLeft] = useState(secondsLeft);
+  useEffect(() => {
+    const next = Date.now() + secondsLeft * 1000;
+    if (Math.abs(next - endsAt.current) > 1500) endsAt.current = next;
+    setLeft(Math.max(0, Math.ceil((endsAt.current - Date.now()) / 1000)));
+  }, [secondsLeft, turn]);
+  useEffect(() => {
+    const id = setInterval(() => setLeft(Math.max(0, Math.ceil((endsAt.current - Date.now()) / 1000))), 250);
+    return () => clearInterval(id);
+  }, []);
+  const share = total > 0 ? Math.min(1, left / total) : 0;
+  const low = !done && left <= 10;
+  return <span className={`turn-timer${low ? " is-low" : ""}${done ? " is-done" : ""}`} role="timer" aria-label={done ? `Waiting for your opponent, ${left} seconds left` : `${left} seconds left to declare`}>
+    <span className="turn-timer-text">{done ? "Waiting" : left > 0 ? "Declare" : "Time"} · {left}s</span>
+    <span className="turn-timer-track" aria-hidden="true"><i style={{ width: `${share * 100}%` }} /></span>
+  </span>;
+}
+
 function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onShape, onTalisman, onRefresh, onGiveUp, onClaimWin, onHome, onLeague, onRematch, onAskRematch, onFindCasual, onLoadRounds, onTutorialEnd }) {
   const tutorial = combat.practice === "tutorial";
   const [coachStep, setCoachStep] = useState(tutorial ? 0 : -1);
@@ -2818,7 +2839,8 @@ function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, 
     <header className="duel-top">
       <div className="duel-bar">
         <button className="hud-icon pause-button" onClick={() => setPaused(true)} aria-label="Pause combat">Ⅱ</button>
-        <div className="duel-title"><span className="eyebrow">{combat.practice ? `PRACTICE · ${combat.practice.toUpperCase()} SHADE` : "RUNE DUEL"}</span><strong>{shown.status === "finished" ? "Duel finished" : `Turn ${shown.turn}`}</strong></div>
+        <div className="duel-title"><span className="eyebrow">{combat.practice ? `PRACTICE · ${combat.practice.toUpperCase()} SHADE` : "RUNE DUEL"}</span><strong>{shown.status === "finished" ? "Duel finished" : `Turn ${shown.turn}`}</strong>
+          {!finished && combat.status !== "finished" && typeof combat.turnSecondsLeft === "number" && <TurnTimer secondsLeft={combat.turnSecondsLeft} total={combat.turnSeconds} turn={combat.turn} done={submitted} />}</div>
         <div className="duel-actions"><span className="combat-class-badge">{combat.myClass}</span><button className="hud-icon" onClick={onLeague} aria-label="View league">♜</button></div>
       </div>
       <div className="duel-plates">
@@ -2897,6 +2919,11 @@ function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, 
       </div>
     </div>
 
+    {!finished && combat.status !== "finished" && combat.myMissedTurns > 0 && combat.missedTurnsForfeit > 0 && !combat.opponentAway
+      ? <div className="duel-log away-log" role="status">
+          <span><strong>The timer ran out, so a state was picked for you.</strong> {combat.missedTurnsForfeit - combat.myMissedTurns > 0 ? `Miss ${combat.missedTurnsForfeit - combat.myMissedTurns} more ${combat.missedTurnsForfeit - combat.myMissedTurns === 1 ? "turn" : "turns"} in a row and you forfeit.` : ""}</span>
+        </div>
+      : null}
     {!finished && combat.status !== "finished" && combat.opponentAway
       ? <div className="duel-log away-log" role="status">
           <span><strong>{combat.opponent} has left the duel.</strong> {combat.claimWinInSeconds > 0 ? `You can claim the win in ${combat.claimWinInSeconds}s if they do not return.` : "Claim the win, or keep waiting."}</span>

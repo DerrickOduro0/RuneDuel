@@ -458,6 +458,7 @@ app.MapGet("/api/v1/combat/{matchId:guid}", async (Guid matchId, ClaimsPrincipal
     {
         EnsureDice(match);
         MarkSeen(match, player.Id);
+        await ApplyTurnTimer(db, match, rules, server);
         await db.SaveChangesAsync();
     }
     return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
@@ -482,57 +483,12 @@ app.MapPost("/api/v1/combat/{matchId:guid}/action", async (CombatActionRequest r
     if (match.ShadeDifficulty is not null && match.PendingB is null)
         match.PendingB = ShadeBot.Declare(match.ShadeDifficulty, match.FormB!, match.FormA!, History(match.StatesA), Random.Shared);
 
-    if (match.PendingA is not null && match.PendingB is not null)
-    {
-        var a = new CombatAction(match.RuneA!, match.FormA!, match.PendingA, match.PendingD8AdjustmentA);
-        var b = new CombatAction(match.RuneB!, match.FormB!, match.PendingB, match.PendingD8AdjustmentB);
-        if (!CombatEngine.IsValidAction(match.ClassA, a) || !CombatEngine.IsValidAction(match.ClassB, b))
-            return ApiError("invalid_roll", "The server generated an invalid combat roll.", 500);
-        var talA = match.Talisman(true);
-        var talB = match.Talisman(false);
-        var result = CombatEngine.Resolve(match.ClassA, a, new CombatPlayerState(match.HpA, match.ShieldA, match.ManaA), match.ClassB, b, new CombatPlayerState(match.HpB, match.ShieldB, match.ManaB),
-            Equipment.ToBonuses(Equipment.Decode(match.BonusesA)), Equipment.ToBonuses(Equipment.Decode(match.BonusesB)),
-            Talismans.RoundEffects(talA), Talismans.RoundEffects(talB));
-        match.HpA = result.PlayerA.Hp; match.ShieldA = result.PlayerA.Shield; match.ManaA = result.PlayerA.Mana;
-        match.HpB = result.PlayerB.Hp; match.ShieldB = result.PlayerB.Shield; match.ManaB = result.PlayerB.Mana;
-        // Talismans that react to the round: Iron Seal, Ember Coal, Second Wind. Twin Mark counts as fired when it was active.
-        var clashA = result.ClashWinner is null ? 0 : result.ClashWinner == 0 ? 1 : -1;
-        var (nextTalA, manaA2, firedA) = Talismans.AfterRound(talA, clashA, result.BonusBlockedByA, match.HpA, match.ManaA);
-        var (nextTalB, manaB2, firedB) = Talismans.AfterRound(talB, -clashA, result.BonusBlockedByB, match.HpB, match.ManaB);
-        match.ManaA = manaA2; match.ManaB = manaB2;
-        // Twin Mark only shows as fired when it actually earned the bonus (its side won the clash).
-        match.TalismanFiredA = firedA || (talA.Has(Talismans.FlagTwin) && clashA > 0) ? talA.Key : null;
-        match.TalismanFiredB = firedB || (talB.Has(Talismans.FlagTwin) && clashA < 0) ? talB.Key : null;
-        match.SetTalisman(true, nextTalA);
-        match.SetTalisman(false, nextTalB);
-        match.UsedRunesA = AddUsedRune(match.UsedRunesA, a.Rune);
-        match.UsedRunesB = AddUsedRune(match.UsedRunesB, b.Rune);
-        match.LastRollA = JsonSerializer.Serialize(new { a.Rune, Symbol = CombatEngine.GetRuneSymbol(a.Rune), a.Form, a.State, a.D8Adjustment, Picked = match.PendingFormA is not null });
-        match.LastRollB = JsonSerializer.Serialize(new { b.Rune, Symbol = CombatEngine.GetRuneSymbol(b.Rune), b.Form, b.State, b.D8Adjustment, Picked = match.PendingFormB is not null });
-        db.CombatRounds.Add(new CombatRound
-        {
-            Id = Guid.NewGuid(), MatchId = match.Id, Turn = match.Turn,
-            RuneA = a.Rune, FormA = a.Form, StateA = a.State,
-            RuneB = b.Rune, FormB = b.Form, StateB = b.State,
-            HpA = result.PlayerA.Hp, HpB = result.PlayerB.Hp, Log = result.Log
-        });
-        match.StatesA = AddHistory(match.StatesA, a.State);
-        match.StatesB = AddHistory(match.StatesB, b.State);
-        match.LastLog = result.Log; match.Turn++;
-        match.PendingA = null; match.PendingB = null;
-        if (result.Winner is not null || result.IsDraw)
-        {
-            match.WinnerId = result.Winner is null ? null : result.Winner == "A" ? match.PlayerAId : match.PlayerBId;
-            match.IsDraw = result.IsDraw;
-            match.CompletedAtUtc = DateTime.UtcNow;
-            await ApplyResult(db, match, match.WinnerId, rules, server);
-        }
-        else
-        {
-            // The next turn's dice hit the table straight away.
-            RollTurnDice(match);
-        }
-    }
+    if (isA) match.MissedTurnsA = 0; else match.MissedTurnsB = 0;
+
+    // A late answer still counts. If the turn has run out, the opponent who has not declared gets a random state.
+    var forfeited = await ApplyTurnTimer(db, match, rules, server);
+    if (!forfeited && !await ResolveRoundIfReady(db, match, rules, server))
+        return ApiError("invalid_roll", "The server generated an invalid combat roll.", 500);
     await db.SaveChangesAsync();
     return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
 }).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
@@ -1024,8 +980,99 @@ static async Task CloseDeadMatches(RuneDbContext db, ServerSettings server)
 }
 
 // Rolls both players' dice for a new turn and clears last turn's shaping.
+// Resolves the round once both states are in. Returns false only if the server rolled dice that break the rules.
+static async Task<bool> ResolveRoundIfReady(RuneDbContext db, CombatMatch match, GameRules rules, ServerSettings server)
+{
+    if (match.PendingA is null || match.PendingB is null) return true;
+    var a = new CombatAction(match.RuneA!, match.FormA!, match.PendingA, match.PendingD8AdjustmentA);
+    var b = new CombatAction(match.RuneB!, match.FormB!, match.PendingB, match.PendingD8AdjustmentB);
+    if (!CombatEngine.IsValidAction(match.ClassA, a) || !CombatEngine.IsValidAction(match.ClassB, b))
+        return false;
+    var talA = match.Talisman(true);
+    var talB = match.Talisman(false);
+    var result = CombatEngine.Resolve(match.ClassA, a, new CombatPlayerState(match.HpA, match.ShieldA, match.ManaA), match.ClassB, b, new CombatPlayerState(match.HpB, match.ShieldB, match.ManaB),
+        Equipment.ToBonuses(Equipment.Decode(match.BonusesA)), Equipment.ToBonuses(Equipment.Decode(match.BonusesB)),
+        Talismans.RoundEffects(talA), Talismans.RoundEffects(talB));
+    match.HpA = result.PlayerA.Hp; match.ShieldA = result.PlayerA.Shield; match.ManaA = result.PlayerA.Mana;
+    match.HpB = result.PlayerB.Hp; match.ShieldB = result.PlayerB.Shield; match.ManaB = result.PlayerB.Mana;
+    // Talismans that react to the round: Iron Seal, Ember Coal, Second Wind. Twin Mark counts as fired when it was active.
+    var clashA = result.ClashWinner is null ? 0 : result.ClashWinner == 0 ? 1 : -1;
+    var (nextTalA, manaA2, firedA) = Talismans.AfterRound(talA, clashA, result.BonusBlockedByA, match.HpA, match.ManaA);
+    var (nextTalB, manaB2, firedB) = Talismans.AfterRound(talB, -clashA, result.BonusBlockedByB, match.HpB, match.ManaB);
+    match.ManaA = manaA2; match.ManaB = manaB2;
+    // Twin Mark only shows as fired when it actually earned the bonus (its side won the clash).
+    match.TalismanFiredA = firedA || (talA.Has(Talismans.FlagTwin) && clashA > 0) ? talA.Key : null;
+    match.TalismanFiredB = firedB || (talB.Has(Talismans.FlagTwin) && clashA < 0) ? talB.Key : null;
+    match.SetTalisman(true, nextTalA);
+    match.SetTalisman(false, nextTalB);
+    match.UsedRunesA = AddUsedRune(match.UsedRunesA, a.Rune);
+    match.UsedRunesB = AddUsedRune(match.UsedRunesB, b.Rune);
+    match.LastRollA = JsonSerializer.Serialize(new { a.Rune, Symbol = CombatEngine.GetRuneSymbol(a.Rune), a.Form, a.State, a.D8Adjustment, Picked = match.PendingFormA is not null });
+    match.LastRollB = JsonSerializer.Serialize(new { b.Rune, Symbol = CombatEngine.GetRuneSymbol(b.Rune), b.Form, b.State, b.D8Adjustment, Picked = match.PendingFormB is not null });
+    db.CombatRounds.Add(new CombatRound
+    {
+        Id = Guid.NewGuid(), MatchId = match.Id, Turn = match.Turn,
+        RuneA = a.Rune, FormA = a.Form, StateA = a.State,
+        RuneB = b.Rune, FormB = b.Form, StateB = b.State,
+        HpA = result.PlayerA.Hp, HpB = result.PlayerB.Hp, Log = result.Log
+    });
+    match.StatesA = AddHistory(match.StatesA, a.State);
+    match.StatesB = AddHistory(match.StatesB, b.State);
+    match.LastLog = result.Log; match.Turn++;
+    match.PendingA = null; match.PendingB = null;
+    if (result.Winner is not null || result.IsDraw)
+    {
+        match.WinnerId = result.Winner is null ? null : result.Winner == "A" ? match.PlayerAId : match.PlayerBId;
+        match.IsDraw = result.IsDraw;
+        match.CompletedAtUtc = DateTime.UtcNow;
+        await ApplyResult(db, match, match.WinnerId, rules, server);
+    }
+    else
+    {
+        // The next turn's dice hit the table straight away.
+        RollTurnDice(match);
+    }
+    return true;
+}
+
+// The turn timer for PvP duels. Once a turn has run past TurnSeconds, any player who has not declared gets a random
+// state and the round resolves. Letting the timer run out MissedTurnsForfeit turns in a row loses the duel.
+// Returns true when the duel ended by that forfeit. Practice duels against the Shade have no timer.
+static async Task<bool> ApplyTurnTimer(RuneDbContext db, CombatMatch match, GameRules rules, ServerSettings server)
+{
+    if (TurnSecondsLeft(match, server) is not 0) return false;
+    var forfeitA = match.PendingA is null && match.MissedTurnsA + 1 >= Forfeits(server);
+    var forfeitB = match.PendingB is null && match.MissedTurnsB + 1 >= Forfeits(server);
+    // If both players have gone quiet, keep playing for them and let the abandoned-duel sweep close it.
+    if (forfeitA != forfeitB)
+    {
+        var loserId = forfeitA ? match.PlayerAId : match.PlayerBId;
+        var loserName = (await db.Players.FindAsync(loserId))?.Username ?? "Your opponent";
+        await FinishByForfeit(db, match, loserId, rules, server, $"{loserName} let the timer run out {Forfeits(server)} turns in a row and forfeited.");
+        return true;
+    }
+    string[] states = ["Break", "Flow", "Bind"];
+    if (match.PendingA is null) { match.PendingA = states[Random.Shared.Next(3)]; match.MissedTurnsA++; }
+    if (match.PendingB is null) { match.PendingB = states[Random.Shared.Next(3)]; match.MissedTurnsB++; }
+    await ResolveRoundIfReady(db, match, rules, server);
+    return false;
+}
+
+static int Forfeits(ServerSettings server) => server.MissedTurnsForfeit <= 0 ? int.MaxValue : server.MissedTurnsForfeit;
+
+// Seconds left to declare this turn, or null when no timer runs (practice, timer off, duel not started or over).
+// The grace period covers slow connections, so a click on the last second still lands.
+static int? TurnSecondsLeft(CombatMatch match, ServerSettings server)
+{
+    if (server.TurnSeconds <= 0 || match.ShadeDifficulty is not null || match.CompletedAtUtc is not null || match.AcceptDeadlineUtc is not null || match.TurnStartedUtc is null)
+        return null;
+    var left = (match.TurnStartedUtc.Value.AddSeconds(server.TurnSeconds + server.AcceptGraceSeconds) - DateTime.UtcNow).TotalSeconds;
+    return (int)Math.Max(0, Math.Ceiling(left));
+}
+
 static void RollTurnDice(CombatMatch match)
 {
+    match.TurnStartedUtc = DateTime.UtcNow;
     match.RuneA = CombatEngine.RollRune(match.ClassA, ParseRunes(match.UsedRunesA), Random.Shared);
     match.FormA = CombatEngine.RollForm(Random.Shared);
     match.RuneB = CombatEngine.RollRune(match.ClassB, ParseRunes(match.UsedRunesB), Random.Shared);
@@ -1251,6 +1298,9 @@ static void EnsureSqliteSchema(RuneDbContext db)
         ["PendingRerollB"] = "INTEGER NOT NULL DEFAULT 0",
         ["PendingFormA"] = "TEXT NULL",
         ["PendingFormB"] = "TEXT NULL",
+        ["TurnStartedUtc"] = "TEXT NULL",
+        ["MissedTurnsA"] = "INTEGER NOT NULL DEFAULT 0",
+        ["MissedTurnsB"] = "INTEGER NOT NULL DEFAULT 0",
         ["AcceptedA"] = "INTEGER NOT NULL DEFAULT 0",
         ["AcceptedB"] = "INTEGER NOT NULL DEFAULT 0",
         ["AcceptDeadlineUtc"] = "TEXT NULL",
@@ -1404,7 +1454,12 @@ static object CombatDto(CombatMatch match, Guid playerId, string playerName, str
         },
         opponentAway = match.CompletedAtUtc is null && awaySeconds >= server.AwayNoticeSeconds,
         opponentAwaySeconds = awaySeconds,
-        claimWinInSeconds = Math.Max(0, server.AwayClaimSeconds - awaySeconds)
+        claimWinInSeconds = Math.Max(0, server.AwayClaimSeconds - awaySeconds),
+        turnSeconds = server.TurnSeconds,
+        // Shown without the grace period, so a click on the last second shown still lands.
+        turnSecondsLeft = TurnSecondsLeft(match, server) is int left ? Math.Max(0, left - server.AcceptGraceSeconds) : (int?)null,
+        myMissedTurns = isA ? match.MissedTurnsA : match.MissedTurnsB,
+        missedTurnsForfeit = server.MissedTurnsForfeit
     };
 }
 

@@ -380,6 +380,11 @@ h1,h2,h3{font-family:var(--r-ui);font-weight:700;letter-spacing:-.01em}
 .duel .duel-tip{border-radius:999px!important;padding-left:8px!important;padding-right:16px!important}
 .duel .health-track,.duel .hp-bar{border-radius:8px!important}
 .duel .duel-title strong,.duel .duel-turn{font-family:var(--r-display)!important;letter-spacing:.12em}
+.duel .turn-timer{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:4px;font:700 11px/1 var(--r-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--r-mute);font-variant-numeric:tabular-nums}
+.duel .turn-timer-track{display:block;width:96px;height:3px;border-radius:3px;background:var(--r-line-2);overflow:hidden}
+.duel .turn-timer-track i{display:block;height:100%;background:var(--r-gold);transition:width .25s linear}
+.duel .turn-timer.is-low{color:var(--r-red)}.duel .turn-timer.is-low .turn-timer-track i{background:var(--r-red)}
+.duel .turn-timer.is-done .turn-timer-track i{background:var(--r-faint)}
 .duel button.secondary{border-radius:10px!important}
 @media (max-width:700px){
   .world-topbar.is-menu .world-currencies>div b{display:none!important}

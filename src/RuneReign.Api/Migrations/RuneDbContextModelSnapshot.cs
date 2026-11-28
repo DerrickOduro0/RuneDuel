@@ -219,6 +219,12 @@ namespace RuneReign.Api.Migrations
                     b.Property<int>("ManaB")
                         .HasColumnType("integer");
 
+                    b.Property<int>("MissedTurnsA")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MissedTurnsB")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Mode")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -335,6 +341,9 @@ namespace RuneReign.Api.Migrations
 
                     b.Property<int>("Turn")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("TurnStartedUtc")
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("UsedRunesA")
                         .IsRequired()

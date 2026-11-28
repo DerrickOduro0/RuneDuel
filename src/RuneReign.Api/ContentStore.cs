@@ -23,7 +23,9 @@ public sealed record ServerSettings(
     int CasualWinCoins,
     int CasualLossCoins,
     int ChallengeMinutes,
-    int RematchSeconds);
+    int RematchSeconds,
+    int TurnSeconds,
+    int MissedTurnsForfeit);
 
 // Owns the game content tables: seeds them on first start and reads them back for the API.
 public static class ContentStore
@@ -66,6 +68,8 @@ public static class ContentStore
             ("CasualLossCoins", "10", "Coins for finishing a casual duel you lost."),
             ("ChallengeMinutes", "10", "How long a friend challenge code stays open."),
             ("RematchSeconds", "120", "How long after a casual or friend duel either player can ask for a rematch."),
+            ("TurnSeconds", "45", "Seconds each player has to declare a state in a PvP duel before one is picked at random. 0 turns the timer off."),
+            ("MissedTurnsForfeit", "3", "Turns in a row a player can let the timer run out before they forfeit. 0 never forfeits."),
             ("AbandonedMatchMinutes", "20", "A duel neither player has looked at for this many minutes is closed with no result."),
             ("SeasonNumber", "I", "Season number shown in the header."),
             ("SeasonTitle", "The Awakening", "Season title shown in the header."),
@@ -323,7 +327,9 @@ public static class ContentStore
             Get("CasualWinCoins", 30),
             Get("CasualLossCoins", 10),
             Get("ChallengeMinutes", 10),
-            Get("RematchSeconds", 120));
+            Get("RematchSeconds", 120),
+            Math.Max(0, Get("TurnSeconds", 45)),
+            Math.Max(0, Get("MissedTurnsForfeit", 3)));
     }
 
     // Values that content text can refer to as {Name}.
@@ -376,6 +382,8 @@ public static class ContentStore
                 server.AcceptWindowSeconds,
                 server.AwayNoticeSeconds,
                 server.AwayClaimSeconds,
+                server.TurnSeconds,
+                server.MissedTurnsForfeit,
                 wheelSummary = server.WheelSummary,
                 maxHp = 30,
                 CombatEngine.StartMana,

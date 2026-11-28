@@ -112,6 +112,11 @@ public sealed class CombatMatch
     // The last time each player's client looked at the duel, used to spot a player who has left.
     public DateTime? LastSeenA { get; set; }
     public DateTime? LastSeenB { get; set; }
+    // When this turn's dice were rolled. A player who has not declared by then plus TurnSeconds gets a random state.
+    public DateTime? TurnStartedUtc { get; set; }
+    // Turns in a row each player let the timer run out. Reaching MissedTurnsForfeit loses the duel.
+    public int MissedTurnsA { get; set; }
+    public int MissedTurnsB { get; set; }
     // Each player's capped equipment bonuses, fixed when the duel was made: "power,guard,vigor,focus,grit".
     public string BonusesA { get; set; } = "";
     public string BonusesB { get; set; } = "";
