@@ -48,7 +48,9 @@ public static class SqliteSchema
         {
             ["XpA"] = "INTEGER NOT NULL DEFAULT 0", ["XpB"] = "INTEGER NOT NULL DEFAULT 0",
             ["LevelUpA"] = "INTEGER NOT NULL DEFAULT 0", ["LevelUpB"] = "INTEGER NOT NULL DEFAULT 0",
-            ["DropsA"] = "TEXT NOT NULL DEFAULT ''", ["DropsB"] = "TEXT NOT NULL DEFAULT ''"
+            ["DropsA"] = "TEXT NOT NULL DEFAULT ''", ["DropsB"] = "TEXT NOT NULL DEFAULT ''",
+            ["MasteryXpA"] = "INTEGER NOT NULL DEFAULT 0", ["MasteryXpB"] = "INTEGER NOT NULL DEFAULT 0",
+            ["MasteryLevelUpA"] = "INTEGER NOT NULL DEFAULT 0", ["MasteryLevelUpB"] = "INTEGER NOT NULL DEFAULT 0"
         });
         AddMissingColumns(connection, "ForgeRecipes", new Dictionary<string, string> { ["Ingredients"] = "TEXT NOT NULL DEFAULT ''" });
         AddMissingColumns(connection, "FriendChallenges", new Dictionary<string, string> { ["InviteeId"] = "TEXT NULL" });

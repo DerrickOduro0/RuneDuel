@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ForgePanel } from "./forge";
+import { MasteryList } from "./mastery";
 import { FriendsPanel } from "./friends";
 import { ClassPortrait, Ico, ItemCard, MageFigure, SLOT_GLYPH, SlotTile, emptyCells, itemArt, talismanArt, useItemTip } from "./ui";
 import { WorldBottomNav, WorldTopbar } from "./world";
@@ -200,6 +201,7 @@ export function BuildScreen({ profile, content, realm, busy, notice, onAction, o
               <button role="tab" aria-selected={tab === "bag"} className={tab === "bag" ? "is-on" : ""} onClick={() => setTab("bag")}>Backpack</button>
               <button role="tab" aria-selected={tab === "talismans"} className={tab === "talismans" ? "is-on" : ""} onClick={() => setTab("talismans")}>Talismans</button>
               <button role="tab" aria-selected={tab === "attributes"} className={tab === "attributes" ? "is-on" : ""} onClick={() => setTab("attributes")}>Attributes</button>
+              <button role="tab" aria-selected={tab === "mastery"} className={tab === "mastery" ? "is-on" : ""} onClick={() => setTab("mastery")}>Mastery</button>
             </div>
             {tab === "bag" && <span className="inv-count">{inventory.filter((item) => !item.equipped).length} items</span>}
           </header>
@@ -241,7 +243,12 @@ export function BuildScreen({ profile, content, realm, busy, notice, onAction, o
             })}
           </div>}
 
-          {tab !== "attributes" && <div className="inv-detail">
+          {tab === "mastery" && <div className="bag-attributes">
+            {realm.mastery ? <MasteryList mastery={realm.mastery} /> : <p className="muted inv-note">Mastery is not available on this server yet.</p>}
+            <p className="muted inv-note">Ranked, casual and friend duels with a class raise its mastery. Wins count more; the Shade does not count.</p>
+          </div>}
+
+          {tab !== "attributes" && tab !== "mastery" && <div className="inv-detail">
             {selItem && <ItemCard art={itemArt(selItem)} name={selItem.name} rarity={selItem.rarity} typeLine={slotName[selItem.kind] || selItem.kind} stats={selItem.stats} attributes={attributes} description={selItem.description}>
               {!Object.values(selItem.stats || {}).some(Boolean) && <p className="item-card-desc">Cosmetic. No attribute bonus.</p>}
               <div className="item-card-actions">{selItem.equipped

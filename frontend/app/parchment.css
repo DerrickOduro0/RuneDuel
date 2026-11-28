@@ -1476,3 +1476,14 @@ button.world-player:focus-visible{outline:2px solid #6c8cff;outline-offset:2px}
 .forge-cost li::before,.forge-cost li::after{content:none!important;display:none!important}
 .forge-cost{align-items:flex-start!important;align-content:flex-start!important;height:auto!important;flex:0 0 auto!important}
 .forge-card{align-content:start}
+
+/* Class mastery rows (profile panel and Character screen) reuse the attribute rows */
+.mastery-list{display:grid}
+.mastery-level{font-weight:800}
+.mastery-row.is-locked{opacity:.55}
+.mastery-list.is-compact .attr-row{border-bottom-color:#ffffff10}
+.mastery-list.is-compact .attr-head b{color:#fff}.mastery-list.is-compact small{color:#9aa5b1}
+.profile-title{color:#e6c46b}
+.profile-badges{display:flex;flex-wrap:wrap;gap:6px}
+.season-badge{padding:4px 10px;border-radius:999px;background:#e6c46b22;color:#e6c46b;font-size:.78rem;font-weight:700}
+.result-mastery{background:#e6c46b1f;color:#e6c46b}

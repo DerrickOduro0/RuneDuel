@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { WorldBottomNav, WorldTopbar } from "./world";
+import { MasteryLevelUp } from "./mastery";
 
 /* ---------- Ranks ---------- */
 export function RankScreen({ league, content, profile, loadHistory, loadRounds, onBack, onNavigate, onLogout }) {
@@ -93,11 +94,13 @@ export function ResultSummary({ combat, onLoadRounds }) {
       </>}
       {combat.mode !== "friend" && <div><dt>Coins</dt><dd className="is-up">+{result.coins}</dd></div>}
       <div><dt>Experience</dt><dd className="is-xp">+{result.xp ?? 0} XP</dd></div>
+      {result.masteryXp > 0 && <div><dt>Mastery</dt><dd className="is-xp">+{result.masteryXp} {combat.myClass} XP</dd></div>}
       {result.drops?.length > 0 && <div><dt>Materials</dt><dd className="is-forge result-drops">{result.drops.map((d) => <span key={d.key} className={`drop-chip rarity-${d.rarity}`} title={d.name}><i>{d.icon}</i>{d.name} ×{d.count}</span>)}</dd></div>}
       <div><dt>Turns</dt><dd>{result.turns}</dd></div>
     </dl>}
     {result && combat.practice && result.xp > 0 && <dl className="result-rows"><div><dt>Experience</dt><dd className="is-xp">+{result.xp} XP</dd></div>{result.drops?.length > 0 && <div><dt>Materials</dt><dd className="is-forge result-drops">{result.drops.map((d) => <span key={d.key} className={`drop-chip rarity-${d.rarity}`} title={d.name}><i>{d.icon}</i>{d.name} ×{d.count}</span>)}</dd></div>}</dl>}
     {result?.levelUp && <p className="result-levelup"><b>Level {result.levelUp.level}!</b> +{result.levelUp.coins} coins{result.levelUp.gems ? ` · +${result.levelUp.gems} gems` : ""}</p>}
+    <MasteryLevelUp levelUp={result?.masteryLevelUp} />
     {result?.leagueChange > 0 && <p className="result-promo">Promoted! You climbed {result.leagueChange} league{result.leagueChange > 1 ? "s" : ""}.</p>}
     {result?.leagueChange < 0 && <p className="result-demo">You dropped a league. Win your way back.</p>}
     <button type="button" className="secondary result-rounds-toggle" onClick={toggle} aria-expanded={open}>{open ? "Hide rounds" : "Round by round"}</button>

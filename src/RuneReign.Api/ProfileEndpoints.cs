@@ -158,6 +158,8 @@ public static class ProfileEndpoints
             itemsOwned = await db.PlayerItems.CountAsync(x => x.PlayerId == p.Id),
             talismansOwned = await db.PlayerTalismans.CountAsync(x => x.PlayerId == p.Id),
             equippedTalisman = talismanName,
+            mastery = await Mastery.Overview(db, p, rules),
+            seasonBadges = await Mastery.Badges(db, p.Id),
             wallet = self ? new { coins = p.Coins, gems = p.Gems, materials = await db.PlayerMaterials.Where(x => x.PlayerId == p.Id).SumAsync(x => x.Count) } : null,
             versus
         };
