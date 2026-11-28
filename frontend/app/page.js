@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { announceToken, checkStatus, profileOpeners, request, screens, setFriendState, useMaintenanceState } from "./_game/api";
 import { ArenaScreen, MatchFoundOverlay, SearchScreen } from "./_game/arena";
 import { CombatScreen } from "./_game/combat";
+import { pollEvery, setLiveToken, stopLive, useLiveChange } from "./_game/live";
 import { ProfilePanel } from "./_game/profile";
 import { RankScreen } from "./_game/ranks";
 import { BuildScreen, RealmPage } from "./_game/realm";
@@ -98,7 +99,8 @@ export default function Home() {
   }
   function pollChallenge() {
     clearInterval(challengePollRef.current);
-    challengePollRef.current = setInterval(() => checkChallenge().catch(() => {}), 1500);
+    // A push says when a friend takes the code, so with the live connection this is only a slow safety net.
+    challengePollRef.current = pollEvery(() => checkChallenge().catch(() => {}), 1500, 10000);
   }
   useEffect(() => {
     if (!token || screen !== screens.arena) return;
@@ -227,6 +229,17 @@ export default function Home() {
   }, [loadProfile]);
 
   useEffect(() => () => clearInterval(pollRef.current), []);
+
+  // The live connection follows the login: opened on sign-in, given each refreshed token, closed on sign-out.
+  useEffect(() => { setLiveToken(token); }, [token]);
+  useEffect(() => () => stopLive(), []);
+  // Pushes for the search and friend codes. The duel screen listens for its own.
+  useLiveChange((change) => {
+    if (!token) return;
+    const resync = change.kind === "resync";
+    if ((change.kind === "matchmaking" || resync) && screen === screens.match) refreshMatch().catch(showError);
+    if ((change.kind === "challenge" || (resync && challenge)) && screen !== screens.combat) checkChallenge().catch(() => {});
+  });
 
   // Swap the login for a fresh one shortly after opening the game and every few hours, so an active player stays signed in.
   const signedIn = Boolean(token);
@@ -360,7 +373,9 @@ export default function Home() {
 
   function startMatchPolling(currentToken = token) {
     clearInterval(pollRef.current);
-    pollRef.current = setInterval(() => refreshMatch(currentToken).catch(showError), 800);
+    // Each check is also the search's heartbeat, and the server drops a searcher it has not heard from for
+    // QueueTimeoutSeconds (15), so even with the live connection the search checks in every 5 s.
+    pollRef.current = pollEvery(() => refreshMatch(currentToken).catch(showError), 800, 5000);
   }
 
   function openArena() {
