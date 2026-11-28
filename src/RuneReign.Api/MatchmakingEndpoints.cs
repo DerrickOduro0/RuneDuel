@@ -15,7 +15,7 @@ public static class MatchmakingEndpoints
         app.MapPost("/api/v1/matchmaking/queue", async (ClaimsPrincipal user, RuneDbContext db, GameRules r, ServerSettings server, QueueRequest? request) =>
         {
             var mode = (request?.Mode ?? DuelMode.Ranked).ToLowerInvariant();
-            if (!DuelMode.IsQueueMode(mode)) return ApiError("invalid_mode", "Choose ranked or casual.", 400);
+            if (!DuelMode.IsQueueMode(mode)) return ApiError("invalid_mode", "Choose ranked, casual or draft.", 400);
             var player = await CurrentPlayer(user, db);
             if (player is null || player.ClassName is null) return ApiError("class_required", "Choose a class before matchmaking.", 400);
             if (await ActiveMatch(db, player.Id, server) is not null)
@@ -98,7 +98,8 @@ public static class MatchmakingEndpoints
             if (combat.AcceptedA && combat.AcceptedB)
             {
                 combat.AcceptDeadlineUtc = null;
-                RollTurnDice(combat);
+                // Draft opens its ban phase here; other modes roll turn 1.
+                Drafts.BeginDuel(combat);
                 combat.CreatedAtUtc = DateTime.UtcNow;
             }
             await db.SaveChangesAsync();

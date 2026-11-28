@@ -113,7 +113,7 @@ public static class Materials
                 else if (roll < 0.75) Add("rune-tablet", 1);
             }
         }
-        else if (match.Mode == DuelMode.Casual)
+        else if (DuelMode.PaysLikeCasual(match.Mode))
         {
             Add(rng.NextDouble() < 0.5 ? "iron-ore" : "ash-thread", won ? 2 : 1);
             if (won) Add("ash-thread", 1);

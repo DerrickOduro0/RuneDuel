@@ -537,6 +537,18 @@ export default function Home() {
     }
   }
 
+  // Draft mode: ban one of the opponent's runes before turn 1.
+  async function banRune(rune) {
+    try {
+      setCombat(await request(`/combat/${combat.matchId}/ban`, { method: "POST", body: JSON.stringify({ rune }) }, token));
+      return true;
+    } catch (value) {
+      showError(value);
+      await refreshCombat();
+      return false;
+    }
+  }
+
   async function useTalisman() {
     try {
       setCombat(await request(`/combat/${combat.matchId}/talisman`, { method: "POST" }, token));
@@ -738,7 +750,7 @@ export default function Home() {
         {match.status === "found" && <MatchFoundOverlay match={match} error={error} onAccept={acceptMatch} onDecline={cancelMatch} />}
         {matchNotice && <div className="toast" role="status">{matchNotice}</div>}
       </>}
-      {screen === screens.combat && combat && <CombatScreen key={combat.matchId} settings={settings} content={content} combat={combat} onSubmit={submitCombatAction} onShape={shapeDice} onTalisman={useTalisman} onRefresh={refreshCombat} onGiveUp={giveUpCombat} onClaimWin={claimWin} onRematch={startShade} onAskRematch={requestRematch} onFindCasual={() => findMatch("casual")} onLoadRounds={loadMatchDetail} onTutorialEnd={finishTutorial} onHome={() => { setScreen(screens.home); }} onLeague={openLeague} />}
+      {screen === screens.combat && combat && <CombatScreen key={combat.matchId} settings={settings} content={content} combat={combat} onSubmit={submitCombatAction} onShape={shapeDice} onTalisman={useTalisman} onRefresh={refreshCombat} onGiveUp={giveUpCombat} onClaimWin={claimWin} onRematch={startShade} onAskRematch={requestRematch} onFindCasual={() => findMatch(combat.mode === "draft" ? "draft" : "casual")} onBan={banRune} onLoadRounds={loadMatchDetail} onTutorialEnd={finishTutorial} onHome={() => { setScreen(screens.home); }} onLeague={openLeague} />}
       {screen === screens.league && profile && <RankScreen league={league} content={content} profile={profile} loadHistory={loadHistory} loadRounds={loadMatchDetail} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
       {screen === screens.realm && profile && <RealmPage page={realmPage} content={content} profile={profile} classes={classes} league={league} realm={realm} busy={realmBusy} notice={realmNotice} onAction={realmAction} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} onLeague={openLeague} token={token} challenge={challenge} onChallengeFriend={challengeFriend} onCancelChallenge={cancelChallenge} onAnswerInvite={answerInvite} onFriendsChanged={refreshFriends} />}
       {settingsOpen && profile && <SettingsModal profile={profile} settings={settings} defaults={content?.settingsDefaults} onChange={updateSettings} onClose={() => setSettingsOpen(false)} onLogout={() => { setSettingsOpen(false); logout(); }} />}

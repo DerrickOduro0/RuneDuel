@@ -176,6 +176,10 @@ public static class ContentStore
                 new EquipmentSlot { Key = "frame", Name = "Dice frame", SortOrder = 6 });
         }
 
+        // Draft came after the other modes; add it to databases seeded before it existed.
+        if (db.ArenaModes.Find("draft") is null)
+            db.ArenaModes.Add(new ArenaMode { Key = "draft", Title = "Draft Duel", Tag = "PvP · Bans · No points", Icon = "scroll", IsLive = true, SortOrder = 4, Description = "Before the first roll, each mage bans one rune from the other's die for the whole duel. No league points or rating change; pays like a casual duel." });
+
         // Casual and Friend Challenge used to be placeholders; open them in older databases.
         foreach (var (key, tag, text) in new[] { ("casual", CasualTag, CasualText), ("friend", FriendTag, FriendText) })
         {

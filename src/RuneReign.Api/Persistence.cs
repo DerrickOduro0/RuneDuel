@@ -58,7 +58,11 @@ public static class DuelMode
     public const string Ranked = "ranked";
     public const string Casual = "casual";
     public const string Friend = "friend";
-    public static bool IsQueueMode(string? value) => value is Ranked or Casual;
+    // Casual rules and pay, plus a ban phase before turn 1 where each player removes one rune from the opponent's die.
+    public const string Draft = "draft";
+    public static bool IsQueueMode(string? value) => value is Ranked or Casual or Draft;
+    // Modes that pay coins but never touch league points or rating.
+    public static bool PaysLikeCasual(string? value) => value is Casual or Draft;
 }
 
 // A private invitation. The host shares the code; whoever enters it first starts a duel with the host.
@@ -119,6 +123,12 @@ public sealed class CombatMatch
     // Turns in a row each player let the timer run out. Reaching MissedTurnsForfeit loses the duel.
     public int MissedTurnsA { get; set; }
     public int MissedTurnsB { get; set; }
+    // Draft mode: set while both players pick a ban, null once the bans are in and turn 1 is rolled.
+    public DateTime? BanDeadlineUtc { get; set; }
+    // The rune removed from each player's die for the whole duel. BannedRuneA was chosen by B, BannedRuneB by A.
+    // Null while that ban has not been picked yet (and always, outside Draft).
+    public string? BannedRuneA { get; set; }
+    public string? BannedRuneB { get; set; }
     // Each player's capped equipment bonuses, fixed when the duel was made: "power,guard,vigor,focus,grit".
     public string BonusesA { get; set; } = "";
     public string BonusesB { get; set; } = "";
