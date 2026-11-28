@@ -32,7 +32,7 @@ export function ArenaScreen({ profile, content, contentError, onRetryContent, on
                 ? <div className="arena-shade-actions"><button className="secondary" onClick={() => onShade("tutorial")} disabled={Boolean(duel)} title="A guided first duel">Tutorial</button><button className="secondary" onClick={() => onShade("easy")} disabled={Boolean(duel)}>Easy</button><button onClick={() => onShade("hard")} disabled={Boolean(duel)}>Hard</button></div>
                 : mode.key === "friend"
                   ? <FriendChallengeActions challenge={challenge} busy={Boolean(duel)} onCreate={onCreateChallenge} onCancel={onCancelChallenge} onJoin={onJoinChallenge} />
-                  : <button className={mode.key === "casual" ? "arena-find is-casual secondary" : "arena-find"} onClick={() => onFind(mode.key === "casual" ? "casual" : "ranked")} disabled={Boolean(duel)} title={duel ? "Finish or end your current duel first" : undefined}>{mode.key === "casual" ? "Find casual" : "Find opponent"}</button>}
+                  : <button className={mode.key === "casual" || mode.key === "draft" ? "arena-find is-casual secondary" : "arena-find"} onClick={() => onFind(mode.key === "casual" || mode.key === "draft" ? mode.key : "ranked")} disabled={Boolean(duel)} title={duel ? "Finish or end your current duel first" : undefined}>{mode.key === "casual" ? "Find casual" : mode.key === "draft" ? "Find draft" : "Find opponent"}</button>}
           </article>)}
         </div>
         <aside className="arena-standing" aria-label="Your standing">
@@ -66,15 +66,17 @@ export function SearchScreen({ match, tips, onCancel, onShade, profile, onNaviga
     return () => clearInterval(timer);
   }, []);
   const found = match.status === "found";
-  const casual = match.mode === "casual";
+  // Draft is casual with a ban phase: no points, so the same shorter wait before offering the Shade.
+  const casual = match.mode === "casual" || match.mode === "draft";
+  const modeLabel = match.mode === "draft" ? "DRAFT" : casual ? "CASUAL" : "RANKED";
   // Offer a practice duel when the wait gets long: sooner in casual, later in ranked where a fair match is worth waiting for.
   const others = typeof match.othersSearching === "number" ? match.othersSearching : null;
   const offerShade = !found && elapsed >= (casual ? 20 : 45) && Boolean(onShade);
   const quiet = others === 0 ? "No one else is searching right now." : others ? `${others} other ${others === 1 ? "mage is" : "mages are"} searching, but none close to your rank yet.` : "The search is taking a while.";
   return <section className="search-screen menu-world" aria-live="polite">
-    {profile && <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} title="Finding a duel" eyebrow={casual ? "CASUAL" : "RANKED"} onBack={onCancel} />}
+    {profile && <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} title="Finding a duel" eyebrow={modeLabel} onBack={onCancel} />}
     <div className="search-card">
-      <span className="eyebrow">{casual ? "CASUAL DUEL · NO POINTS" : "RANKED DUEL"}</span>
+      <span className="eyebrow">{casual ? `${modeLabel} DUEL · NO POINTS` : "RANKED DUEL"}</span>
       <h2>{found ? "Opponent found" : "Searching for a worthy opponent"}</h2>
       <div className="search-sigil" aria-hidden="true">
         <i className="ring ring-a" /><i className="ring ring-b" /><i className="ring ring-c" />

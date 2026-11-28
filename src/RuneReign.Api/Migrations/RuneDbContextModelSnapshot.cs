@@ -134,6 +134,15 @@ namespace RuneReign.Api.Migrations
                     b.Property<bool>("AcceptedB")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("BanDeadlineUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("BannedRuneA")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BannedRuneB")
+                        .HasColumnType("text");
+
                     b.Property<string>("BonusesA")
                         .IsRequired()
                         .HasColumnType("text");

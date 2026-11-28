@@ -77,11 +77,17 @@ public static class CombatEngine
     // Roll first, then decide: the dice are rolled at the start of each turn, in the open.
     public const int RerollManaCost = 1;
 
-    public static string RollRune(string className, IReadOnlyCollection<string>? excludedRunes, Random random)
+    // Excluded runes (already used, or the face being rerolled) are a preference: if they cover every face, they are
+    // ignored. Banned runes (Draft mode) are a hard rule: they never roll, even then. A die keeps at least one face
+    // because a player can only be banned from one rune.
+    public static string RollRune(string className, IReadOnlyCollection<string>? excludedRunes, Random random, IReadOnlyCollection<string>? bannedRunes = null)
     {
         var excluded = excludedRunes ?? [];
-        var runes = GetRunes(className).Where(rune => !excluded.Contains(rune)).ToArray();
-        if (runes.Length == 0) runes = GetRunes(className).ToArray();
+        var banned = bannedRunes ?? [];
+        var allowed = GetRunes(className).Where(rune => !banned.Contains(rune)).ToArray();
+        if (allowed.Length == 0) allowed = GetRunes(className).ToArray();
+        var runes = allowed.Where(rune => !excluded.Contains(rune)).ToArray();
+        if (runes.Length == 0) runes = allowed;
         return runes[random.Next(runes.Length)];
     }
 

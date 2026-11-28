@@ -42,7 +42,7 @@ public static class Duels
         var now = DateTime.UtcNow;
         match.AcceptedA = true; match.AcceptedB = true;
         match.LastSeenA = now; match.LastSeenB = now; match.CreatedAtUtc = now;
-        RollTurnDice(match);
+        Drafts.BeginDuel(match);
         db.CombatMatches.Add(match);
         return match;
     }
@@ -107,7 +107,7 @@ public static class Duels
         // so two accounts cannot farm each other.
         if (!match.ResultsApplied && match.Mode != DuelMode.Ranked)
         {
-            if (match.Mode == DuelMode.Casual)
+            if (DuelMode.PaysLikeCasual(match.Mode))
             {
                 var playerA = await db.Players.FindAsync(match.PlayerAId);
                 var playerB = await db.Players.FindAsync(match.PlayerBId);
@@ -238,8 +238,8 @@ public static class Duels
         match.TalismanFiredB = firedB || (talB.Has(Talismans.FlagTwin) && clashA < 0) ? talB.Key : null;
         match.SetTalisman(true, nextTalA);
         match.SetTalisman(false, nextTalB);
-        match.UsedRunesA = AddUsedRune(match.UsedRunesA, a.Rune);
-        match.UsedRunesB = AddUsedRune(match.UsedRunesB, b.Rune);
+        match.UsedRunesA = AddUsedRune(match.UsedRunesA, a.Rune, Drafts.BannedFrom(match, true));
+        match.UsedRunesB = AddUsedRune(match.UsedRunesB, b.Rune, Drafts.BannedFrom(match, false));
         match.LastRollA = JsonSerializer.Serialize(new { a.Rune, Symbol = CombatEngine.GetRuneSymbol(a.Rune), a.Form, a.State, a.D8Adjustment, Picked = match.PendingFormA is not null });
         match.LastRollB = JsonSerializer.Serialize(new { b.Rune, Symbol = CombatEngine.GetRuneSymbol(b.Rune), b.Form, b.State, b.D8Adjustment, Picked = match.PendingFormB is not null });
         db.CombatRounds.Add(new CombatRound
@@ -303,7 +303,7 @@ public static class Duels
     // The grace period covers slow connections, so a click on the last second still lands.
     public static int? TurnSecondsLeft(CombatMatch match, ServerSettings server)
     {
-        if (server.TurnSeconds <= 0 || match.ShadeDifficulty is not null || match.CompletedAtUtc is not null || match.AcceptDeadlineUtc is not null || match.TurnStartedUtc is null)
+        if (server.TurnSeconds <= 0 || match.ShadeDifficulty is not null || match.CompletedAtUtc is not null || match.AcceptDeadlineUtc is not null || match.BanDeadlineUtc is not null || match.TurnStartedUtc is null)
             return null;
         var left = (match.TurnStartedUtc.Value.AddSeconds(server.TurnSeconds + server.AcceptGraceSeconds) - DateTime.UtcNow).TotalSeconds;
         return (int)Math.Max(0, Math.Ceiling(left));
@@ -312,9 +312,9 @@ public static class Duels
     public static void RollTurnDice(CombatMatch match)
     {
         match.TurnStartedUtc = DateTime.UtcNow;
-        match.RuneA = CombatEngine.RollRune(match.ClassA, ParseRunes(match.UsedRunesA), Random.Shared);
+        match.RuneA = CombatEngine.RollRune(match.ClassA, ParseRunes(match.UsedRunesA), Random.Shared, Drafts.BannedFrom(match, true));
         match.FormA = CombatEngine.RollForm(Random.Shared);
-        match.RuneB = CombatEngine.RollRune(match.ClassB, ParseRunes(match.UsedRunesB), Random.Shared);
+        match.RuneB = CombatEngine.RollRune(match.ClassB, ParseRunes(match.UsedRunesB), Random.Shared, Drafts.BannedFrom(match, false));
         match.FormB = CombatEngine.RollForm(Random.Shared);
         match.PendingRerollA = false; match.PendingRerollB = false;
         match.PendingD8AdjustmentA = 0; match.PendingD8AdjustmentB = 0;
@@ -337,7 +337,7 @@ public static class Duels
     // Duels that began before dice were rolled up front get their first roll here.
     public static void EnsureDice(CombatMatch match)
     {
-        if (match.CompletedAtUtc is null && match.AcceptDeadlineUtc is null && (match.RuneA is null || match.FormA is null || match.RuneB is null || match.FormB is null))
+        if (match.CompletedAtUtc is null && match.AcceptDeadlineUtc is null && match.BanDeadlineUtc is null && (match.RuneA is null || match.FormA is null || match.RuneB is null || match.FormB is null))
             RollTurnDice(match);
     }
 
@@ -552,7 +552,8 @@ public static class Duels
             // Shown without the grace period, so a click on the last second shown still lands.
             turnSecondsLeft = TurnSecondsLeft(match, server) is int left ? Math.Max(0, left - server.AcceptGraceSeconds) : (int?)null,
             myMissedTurns = isA ? match.MissedTurnsA : match.MissedTurnsB,
-            missedTurnsForfeit = server.MissedTurnsForfeit
+            missedTurnsForfeit = server.MissedTurnsForfeit,
+            draft = Drafts.Dto(match, isA, server)
         };
     }
 
@@ -570,12 +571,14 @@ public static class Duels
         return value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
-    public static string AddUsedRune(string value, string rune)
+    // Once every face that can still roll has been used, the die starts fresh. Banned faces (Draft) count as spent,
+    // so with one ban the die resets after five runes instead of running out of faces.
+    public static string AddUsedRune(string value, string rune, IReadOnlyCollection<string>? banned = null)
     {
         var used = ParseRunes(value).ToHashSet(StringComparer.Ordinal);
         used.Add(rune);
-        var runes = used.ToArray();
-        return runes.Length >= 6 ? "" : string.Join(",", runes);
+        var spent = used.Union(banned ?? []).Count();
+        return spent >= 6 ? "" : string.Join(",", used);
     }
 
     // Pairs two searching players if it can. Returns the new (not yet accepted) duel, or null when nobody was paired.

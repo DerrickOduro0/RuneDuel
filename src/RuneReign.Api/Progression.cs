@@ -85,7 +85,7 @@ public static class Progression
         if (match.ShadeDifficulty is not null)
             return !won ? 0 : match.ShadeDifficulty is "hard" or "master" ? s.XpPracticeHardWin : match.ShadeDifficulty == "easy" ? s.XpPracticeEasyWin : 0;
         if (match.Mode == DuelMode.Friend) return s.XpFriendDuel;
-        var (win, loss) = match.Mode == DuelMode.Casual ? (s.XpCasualWin, s.XpCasualLoss) : (s.XpRankedWin, s.XpRankedLoss);
+        var (win, loss) = DuelMode.PaysLikeCasual(match.Mode) ? (s.XpCasualWin, s.XpCasualLoss) : (s.XpRankedWin, s.XpRankedLoss);
         return draw ? (win + loss) / 2 : won ? win : loss;
     }
 }
