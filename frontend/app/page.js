@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { announceToken, checkStatus, profileOpeners, request, screens, setFriendState, useMaintenanceState } from "./_game/api";
 import { ArenaScreen, MatchFoundOverlay, SearchScreen } from "./_game/arena";
 import { CombatScreen } from "./_game/combat";
+import { GauntletScreen } from "./_game/gauntlet";
 import { ProfilePanel } from "./_game/profile";
 import { RankScreen } from "./_game/ranks";
 import { BuildScreen, RealmPage } from "./_game/realm";
@@ -35,6 +36,10 @@ export default function Home() {
   // An open friend challenge code this player is hosting: { status, code, expiresInSeconds }.
   const [challenge, setChallenge] = useState(null);
   const challengePollRef = useRef(null);
+  // The Shade Gauntlet's floors, run and record, loaded when its screen opens.
+  const [gauntlet, setGauntlet] = useState(null);
+  const [gauntletError, setGauntletError] = useState("");
+  const [gauntletBusy, setGauntletBusy] = useState(false);
 
   const [contentError, setContentError] = useState("");
   const loadContent = useCallback(async () => {
@@ -194,6 +199,10 @@ export default function Home() {
       }
       if (savedScreen === screens.arena) {
         setScreen(screens.arena);
+        return;
+      }
+      if (savedScreen === screens.gauntlet) {
+        await openGauntlet(storedToken);
         return;
       }
       if (savedScreen === screens.build) {
@@ -610,6 +619,41 @@ export default function Home() {
     }
   }
 
+  // The Shade Gauntlet: a ladder of Shade duels. Each action returns the duel to open, if there is one.
+  async function loadGauntlet(currentToken = token) {
+    try {
+      setGauntlet(await request("/gauntlet", {}, currentToken));
+      setGauntletError("");
+    } catch (value) {
+      setGauntletError(value.message || "Could not load the Gauntlet.");
+    }
+  }
+
+  async function openGauntlet(currentToken = token) {
+    setError("");
+    setScreen(screens.gauntlet);
+    refreshActive(currentToken);
+    await loadGauntlet(currentToken);
+  }
+
+  async function gauntletAction(path) {
+    setGauntletBusy(true);
+    setError("");
+    try {
+      const data = await request(`/gauntlet/${path}`, { method: "POST" }, token);
+      if (data.matchId) { await openCombat(data.matchId); return; }
+      setGauntlet(data);
+      await refreshActive();
+      await refreshProfile();
+    } catch (value) {
+      if (value.status === 409) await refreshActive();
+      setGauntletError(value.message || "The Gauntlet could not do that.");
+      await loadGauntlet();
+    } finally {
+      setGauntletBusy(false);
+    }
+  }
+
   async function continueDuel() {
     if (!activeDuel) return;
     await openCombat(activeDuel.matchId);
@@ -732,13 +776,14 @@ export default function Home() {
       {screen === screens.classes && <ClassSelection classes={classes} loading={loading} onChoose={chooseClass} />}
       {screen === screens.home && profile && <HomeScreen profile={profile} duel={activeDuel} onTutorial={() => startShade("tutorial")} onSkipTutorial={() => finishTutorial(false)} onContinue={continueDuel} onForfeit={forfeitDuel} notice={matchNotice} onLogout={logout} onMatch={openArena} onLeague={openLeague} onResult={recordResult} onWheel={turnWheel} onNavigate={openRealm} />}
       {screen === screens.build && profile && <BuildScreen profile={profile} content={content} realm={realm} busy={realmBusy} notice={realmNotice} onAction={realmAction} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
-      {screen === screens.arena && profile && <ArenaScreen profile={profile} content={content} contentError={contentError} onRetryContent={loadContent} duel={activeDuel} onContinue={continueDuel} onForfeit={forfeitDuel} notice={matchNotice} onBack={() => setScreen(screens.home)} onFind={findMatch} onShade={startShade} challenge={challenge} onCreateChallenge={createChallenge} onCancelChallenge={cancelChallenge} onJoinChallenge={joinChallenge} onNavigate={openRealm} onLogout={logout} />}
+      {screen === screens.arena && profile && <ArenaScreen profile={profile} content={content} contentError={contentError} onRetryContent={loadContent} duel={activeDuel} onContinue={continueDuel} onForfeit={forfeitDuel} notice={matchNotice} onBack={() => setScreen(screens.home)} onFind={findMatch} onShade={startShade} onGauntlet={() => openGauntlet()} challenge={challenge} onCreateChallenge={createChallenge} onCancelChallenge={cancelChallenge} onJoinChallenge={joinChallenge} onNavigate={openRealm} onLogout={logout} />}
+      {screen === screens.gauntlet && profile && <GauntletScreen profile={profile} gauntlet={gauntlet} error={gauntletError} busy={gauntletBusy} duel={activeDuel} onStart={() => gauntletAction("start")} onContinue={() => gauntletAction("continue")} onAbandon={() => gauntletAction("abandon")} onRetry={() => loadGauntlet()} onBack={openArena} onHome={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
       {screen === screens.match && <>
         <SearchScreen match={match} tips={content?.tips || []} onCancel={cancelMatch} onShade={shadeFromSearch} profile={profile} onNavigate={openRealm} onLogout={logout} />
         {match.status === "found" && <MatchFoundOverlay match={match} error={error} onAccept={acceptMatch} onDecline={cancelMatch} />}
         {matchNotice && <div className="toast" role="status">{matchNotice}</div>}
       </>}
-      {screen === screens.combat && combat && <CombatScreen key={combat.matchId} settings={settings} content={content} combat={combat} onSubmit={submitCombatAction} onShape={shapeDice} onTalisman={useTalisman} onRefresh={refreshCombat} onGiveUp={giveUpCombat} onClaimWin={claimWin} onRematch={startShade} onAskRematch={requestRematch} onFindCasual={() => findMatch("casual")} onLoadRounds={loadMatchDetail} onTutorialEnd={finishTutorial} onHome={() => { setScreen(screens.home); }} onLeague={openLeague} />}
+      {screen === screens.combat && combat && <CombatScreen key={combat.matchId} settings={settings} content={content} combat={combat} onSubmit={submitCombatAction} onShape={shapeDice} onTalisman={useTalisman} onRefresh={refreshCombat} onGiveUp={giveUpCombat} onClaimWin={claimWin} onRematch={startShade} onAskRematch={requestRematch} onFindCasual={() => findMatch("casual")} onLoadRounds={loadMatchDetail} onTutorialEnd={finishTutorial} onGauntlet={() => openGauntlet()} onHome={() => { setScreen(screens.home); }} onLeague={openLeague} />}
       {screen === screens.league && profile && <RankScreen league={league} content={content} profile={profile} loadHistory={loadHistory} loadRounds={loadMatchDetail} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
       {screen === screens.realm && profile && <RealmPage page={realmPage} content={content} profile={profile} classes={classes} league={league} realm={realm} busy={realmBusy} notice={realmNotice} onAction={realmAction} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} onLeague={openLeague} token={token} challenge={challenge} onChallengeFriend={challengeFriend} onCancelChallenge={cancelChallenge} onAnswerInvite={answerInvite} onFriendsChanged={refreshFriends} />}
       {settingsOpen && profile && <SettingsModal profile={profile} settings={settings} defaults={content?.settingsDefaults} onChange={updateSettings} onClose={() => setSettingsOpen(false)} onLogout={() => { setSettingsOpen(false); logout(); }} />}

@@ -83,7 +83,7 @@ public static class Progression
         var won = winnerId == playerId;
         var draw = winnerId is null;
         if (match.ShadeDifficulty is not null)
-            return !won ? 0 : match.ShadeDifficulty == "hard" ? s.XpPracticeHardWin : match.ShadeDifficulty == "easy" ? s.XpPracticeEasyWin : 0;
+            return !won ? 0 : match.ShadeDifficulty is "hard" or "master" ? s.XpPracticeHardWin : match.ShadeDifficulty == "easy" ? s.XpPracticeEasyWin : 0;
         if (match.Mode == DuelMode.Friend) return s.XpFriendDuel;
         var (win, loss) = match.Mode == DuelMode.Casual ? (s.XpCasualWin, s.XpCasualLoss) : (s.XpRankedWin, s.XpRankedLoss);
         return draw ? (win + loss) / 2 : won ? win : loss;

@@ -95,7 +95,12 @@ public static class Duels
     // Records a finished duel once: league points for a win or loss, a match for both players, and new skill ratings.
     public static async Task ApplyResult(RuneDbContext db, CombatMatch match, Guid? winnerId, GameRules rules, ServerSettings server)
     {
-        if (!match.ResultsApplied) await ApplyProgress(db, match, winnerId);
+        if (!match.ResultsApplied)
+        {
+            await ApplyProgress(db, match, winnerId);
+            // A Shade Gauntlet floor: pays the floor's rewards, or ends the run.
+            if (match.Mode == DuelMode.Gauntlet) await GauntletEndpoints.Settle(db, match, winnerId);
+        }
         // Practice duels against the Shade are never recorded.
         if (match.ShadeDifficulty is not null) match.ResultsApplied = true;
         // Casual and friend duels: no league points, rating or season matches. Casual pays a few coins; friend duels pay nothing,
@@ -313,7 +318,7 @@ public static class Duels
         if (match.ShadeDifficulty is not null)
         {
             // The Shade shapes its dice in the open, before the player declares.
-            var shaping = ShadeBot.Shape(match.ShadeDifficulty, match.FormB, match.ManaB, match.HpB, match.HpA);
+            var shaping = ShadeBot.Shape(match.ShadeDifficulty, match.FormB, match.ManaB, match.HpB, match.HpA, match.FormA, History(match.StatesA), History(match.StatesB));
             if (shaping.PickForm is not null)
             {
                 match.FormB = shaping.PickForm;
@@ -386,6 +391,7 @@ public static class Duels
 
     public static async Task<string> OpponentName(RuneDbContext db, CombatMatch match, Guid playerId)
     {
+        if (match.Mode == DuelMode.Gauntlet) return await GauntletEndpoints.OpponentName(db, match);
         if (match.ShadeDifficulty is not null) return match.ShadeDifficulty switch
         {
             ShadeBot.Hard => "The Shade (Hard)",

@@ -131,7 +131,7 @@ public static class CombatEndpoints
             if (isA) match.PendingA = request.State; else match.PendingB = request.State;
 
             if (match.ShadeDifficulty is not null && match.PendingB is null)
-                match.PendingB = ShadeBot.Declare(match.ShadeDifficulty, match.FormB!, match.FormA!, History(match.StatesA), Random.Shared);
+                match.PendingB = ShadeBot.Declare(match.ShadeDifficulty, match.FormB!, match.FormA!, History(match.StatesA), Random.Shared, History(match.StatesB));
 
             if (isA) match.MissedTurnsA = 0; else match.MissedTurnsB = 0;
 

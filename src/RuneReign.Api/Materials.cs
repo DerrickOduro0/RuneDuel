@@ -96,7 +96,9 @@ public static class Materials
         void Add(string key, int count) { if (count > 0) drops.Add(new(key, count)); }
         var rng = Random.Shared;
 
-        if (match.ShadeDifficulty is not null)
+        // Gauntlet floors pay their own fixed rewards (GauntletEndpoints.Settle), not the practice drops.
+        if (match.Mode == DuelMode.Gauntlet) { }
+        else if (match.ShadeDifficulty is not null)
         {
             if (won && match.ShadeDifficulty == "hard") { Add("mana-dew", 2); if (rng.NextDouble() < 0.5) Add("shade-silk", 1); }
             else if (won && match.ShadeDifficulty == "easy") Add("mana-dew", 1);
