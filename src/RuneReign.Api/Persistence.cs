@@ -58,7 +58,15 @@ public static class DuelMode
     public const string Ranked = "ranked";
     public const string Casual = "casual";
     public const string Friend = "friend";
-    public static bool IsQueueMode(string? value) => value is Ranked or Casual;
+    // Casual rules and pay, plus a ban phase before turn 1 where each player removes one rune from the opponent's die.
+    public const string Draft = "draft";
+    // Weekly Rune Trial: casual stakes, with this week's rule set (see TrialSupport).
+    public const string Trial = "trial";
+    // A Shade duel on a floor of the Shade Gauntlet. Like practice, it never touches league points or rating.
+    public const string Gauntlet = "gauntlet";
+    public static bool IsQueueMode(string? value) => value is Ranked or Casual or Draft or Trial;
+    // Modes that pay coins but never touch league points or rating.
+    public static bool PaysLikeCasual(string? value) => value is Casual or Draft or Trial;
 }
 
 // A private invitation. The host shares the code; whoever enters it first starts a duel with the host.
@@ -119,6 +127,12 @@ public sealed class CombatMatch
     // Turns in a row each player let the timer run out. Reaching MissedTurnsForfeit loses the duel.
     public int MissedTurnsA { get; set; }
     public int MissedTurnsB { get; set; }
+    // Draft mode: set while both players pick a ban, null once the bans are in and turn 1 is rolled.
+    public DateTime? BanDeadlineUtc { get; set; }
+    // The rune removed from each player's die for the whole duel. BannedRuneA was chosen by B, BannedRuneB by A.
+    // Null while that ban has not been picked yet (and always, outside Draft).
+    public string? BannedRuneA { get; set; }
+    public string? BannedRuneB { get; set; }
     // Each player's capped equipment bonuses, fixed when the duel was made: "power,guard,vigor,focus,grit".
     public string BonusesA { get; set; } = "";
     public string BonusesB { get; set; } = "";
@@ -136,6 +150,8 @@ public sealed class CombatMatch
     public string? TalismanFiredB { get; set; }
     // "ranked", "casual" or "friend". Only ranked duels change league points and rating.
     public string Mode { get; set; } = DuelMode.Ranked;
+    // The Weekly Rune Trial this duel is played under, fixed when it starts so it survives the weekly rotation. Null outside trials.
+    public string? TrialKey { get; set; }
     // Rematch requests after the duel ends (casual and friend duels only), and the duel they started.
     public bool RematchA { get; set; }
     public bool RematchB { get; set; }
@@ -197,6 +213,23 @@ public sealed class CombatRound
     public int HpA { get; set; }
     public int HpB { get; set; }
     public string Log { get; set; } = "";
+    // Added for replays. Null on rounds saved before replays existed, which then fall back to HP changes.
+    // Shield and mana are each side's values after the round; Damage is HP lost to the other side's spell, after shields.
+    public int? ShieldA { get; set; }
+    public int? ShieldB { get; set; }
+    public int? ManaA { get; set; }
+    public int? ManaB { get; set; }
+    public int? DamageToA { get; set; }
+    public int? DamageToB { get; set; }
+    public string? TalismanFiredA { get; set; }
+    public string? TalismanFiredB { get; set; }
+    // How each side shaped its dice before declaring: rerolled, paid to pick the D8 face, or shifted it (Fateweaver).
+    public bool RerolledA { get; set; }
+    public bool RerolledB { get; set; }
+    public bool PickedFormA { get; set; }
+    public bool PickedFormB { get; set; }
+    public int ShiftA { get; set; }
+    public int ShiftB { get; set; }
 }
 
 public sealed class HallOfFameEntry
@@ -263,6 +296,34 @@ public sealed class GameTip
     public int Id { get; set; }
     public required string Text { get; set; }
     public int SortOrder { get; set; }
+}
+
+// One climb of the Shade Gauntlet. A player has at most one active run. Floor is the floor being fought
+// (or next to fight); Hp is what the player carries into it. Rewards already paid are kept on the run for display.
+public sealed class GauntletRun
+{
+    public Guid Id { get; set; }
+    public Guid PlayerId { get; set; }
+    // "active", "lost", "won" (cleared every floor) or "abandoned".
+    public string Status { get; set; } = GauntletStatus.Active;
+    public int Floor { get; set; } = 1;
+    public int FloorsCleared { get; set; }
+    public int Hp { get; set; } = 30;
+    // The latest floor duel and the floor it was fought on. It is settled once the run moves past that floor or ends.
+    public Guid? MatchId { get; set; }
+    public int MatchFloor { get; set; }
+    public int CoinsEarned { get; set; }
+    public string MaterialsEarned { get; set; } = "";
+    public DateTime StartedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? EndedAtUtc { get; set; }
+}
+
+public static class GauntletStatus
+{
+    public const string Active = "active";
+    public const string Lost = "lost";
+    public const string Won = "won";
+    public const string Abandoned = "abandoned";
 }
 
 public sealed class ArenaMode
@@ -481,6 +542,7 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
     public DbSet<ForgeRecipe> ForgeRecipes => Set<ForgeRecipe>();
     public DbSet<MaterialDefinition> Materials => Set<MaterialDefinition>();
     public DbSet<PlayerMaterial> PlayerMaterials => Set<PlayerMaterial>();
+    public DbSet<GauntletRun> GauntletRuns => Set<GauntletRun>();
     public DbSet<PlayerMastery> PlayerMasteries => Set<PlayerMastery>();
     public DbSet<SeasonReward> SeasonRewards => Set<SeasonReward>();
 
@@ -496,6 +558,8 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
         builder.Entity<CombatRound>().Property(x => x.FormB).HasMaxLength(16);
         builder.Entity<CombatRound>().Property(x => x.StateA).HasMaxLength(8);
         builder.Entity<CombatRound>().Property(x => x.StateB).HasMaxLength(8);
+        builder.Entity<CombatRound>().Property(x => x.TalismanFiredA).HasMaxLength(64);
+        builder.Entity<CombatRound>().Property(x => x.TalismanFiredB).HasMaxLength(64);
         builder.Entity<MatchQueueEntry>().Property(x => x.Mode).HasMaxLength(16);
         builder.Entity<CombatMatch>().Property(x => x.Mode).HasMaxLength(16);
         builder.Entity<FriendChallenge>().HasIndex(x => x.Code).IsUnique();
@@ -569,6 +633,10 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
         builder.Entity<UploadedFile>().HasKey(x => x.Name);
         builder.Entity<UploadedFile>().Property(x => x.Name).HasMaxLength(128);
         builder.Entity<UploadedFile>().Property(x => x.ContentType).HasMaxLength(32);
+        builder.Entity<GauntletRun>().HasIndex(x => new { x.PlayerId, x.Status });
+        builder.Entity<GauntletRun>().HasIndex(x => x.MatchId);
+        builder.Entity<GauntletRun>().Property(x => x.Status).HasMaxLength(16);
+        builder.Entity<GauntletRun>().Property(x => x.MaterialsEarned).HasMaxLength(400);
         builder.Entity<PlayerMastery>().HasKey(x => new { x.PlayerId, x.ClassName });
         builder.Entity<PlayerMastery>().Property(x => x.ClassName).HasMaxLength(64);
         builder.Entity<PlayerMastery>().Property(x => x.FrameKey).HasMaxLength(64);
