@@ -12,7 +12,7 @@ using RuneReign.Api;
 namespace RuneReign.Api.Migrations
 {
     [DbContext(typeof(RuneDbContext))]
-    [Migration("20261128222351_AddShadeGauntlet")]
+    [Migration("20261128230805_AddShadeGauntlet")]
     partial class AddShadeGauntlet
     {
         /// <inheritdoc />
@@ -380,6 +380,12 @@ namespace RuneReign.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("DamageToA")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("DamageToB")
+                        .HasColumnType("integer");
+
                     b.Property<string>("FormA")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -400,8 +406,26 @@ namespace RuneReign.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int?>("ManaA")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ManaB")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("MatchId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("PickedFormA")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("PickedFormB")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("RerolledA")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("RerolledB")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("RuneA")
                         .IsRequired()
@@ -413,6 +437,18 @@ namespace RuneReign.Api.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<int?>("ShieldA")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ShieldB")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ShiftA")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ShiftB")
+                        .HasColumnType("integer");
+
                     b.Property<string>("StateA")
                         .IsRequired()
                         .HasMaxLength(8)
@@ -422,6 +458,14 @@ namespace RuneReign.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
+
+                    b.Property<string>("TalismanFiredA")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("TalismanFiredB")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<int>("Turn")
                         .HasColumnType("integer");

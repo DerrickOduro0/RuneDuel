@@ -247,7 +247,13 @@ public static class Duels
             Id = Guid.NewGuid(), MatchId = match.Id, Turn = match.Turn,
             RuneA = a.Rune, FormA = a.Form, StateA = a.State,
             RuneB = b.Rune, FormB = b.Form, StateB = b.State,
-            HpA = result.PlayerA.Hp, HpB = result.PlayerB.Hp, Log = result.Log
+            HpA = result.PlayerA.Hp, HpB = result.PlayerB.Hp, Log = result.Log,
+            ShieldA = match.ShieldA, ShieldB = match.ShieldB, ManaA = match.ManaA, ManaB = match.ManaB,
+            DamageToA = result.DamageToA, DamageToB = result.DamageToB,
+            TalismanFiredA = match.TalismanFiredA, TalismanFiredB = match.TalismanFiredB,
+            RerolledA = match.PendingRerollA, RerolledB = match.PendingRerollB,
+            PickedFormA = match.PendingFormA is not null, PickedFormB = match.PendingFormB is not null,
+            ShiftA = a.D8Adjustment, ShiftB = b.D8Adjustment
         });
         match.StatesA = AddHistory(match.StatesA, a.State);
         match.StatesB = AddHistory(match.StatesB, b.State);
@@ -429,13 +435,14 @@ public static class Duels
         await db.SaveChangesAsync();
     }
 
-    public static async Task ResolveExpiredPendingMatches(RuneDbContext db, ServerSettings server)
+    // Cancels found matches whose Enter Match window ran out. Returns the players involved, so they can be told.
+    public static async Task<List<Guid>> ResolveExpiredPendingMatches(RuneDbContext db, ServerSettings server)
     {
         var cutoff = DateTime.UtcNow.AddSeconds(-server.AcceptGraceSeconds);
         var expired = await db.CombatMatches
             .Where(x => x.AcceptDeadlineUtc != null && x.AcceptDeadlineUtc < cutoff && x.CompletedAtUtc == null)
             .ToListAsync();
-        if (expired.Count == 0) return;
+        if (expired.Count == 0) return [];
         foreach (var match in expired)
         {
             var anyoneAccepted = match.AcceptedA || match.AcceptedB;
@@ -454,6 +461,7 @@ public static class Duels
             db.CombatMatches.Remove(match);
         }
         await db.SaveChangesAsync();
+        return expired.SelectMany(x => new[] { x.PlayerAId, x.PlayerBId }).ToList();
     }
 
     public static async Task RemoveCompletedMatchQueueEntries(RuneDbContext db)
@@ -570,7 +578,8 @@ public static class Duels
         return runes.Length >= 6 ? "" : string.Join(",", runes);
     }
 
-    public static async Task TryMatch(RuneDbContext db, GameRules rules, ServerSettings server)
+    // Pairs two searching players if it can. Returns the new (not yet accepted) duel, or null when nobody was paired.
+    public static async Task<CombatMatch?> TryMatch(RuneDbContext db, GameRules rules, ServerSettings server)
     {
         var cutoff = DateTime.UtcNow.AddSeconds(-rules.QueueTimeoutSeconds);
         var waiting = await db.MatchQueue
@@ -620,8 +629,9 @@ public static class Duels
                 first.CombatMatchId = combat.Id;
                 best.Entry.CombatMatchId = combat.Id;
                 await db.SaveChangesAsync();
-                return;
+                return combat;
             }
         }
+        return null;
     }
 }

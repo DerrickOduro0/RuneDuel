@@ -194,6 +194,23 @@ public sealed class CombatRound
     public int HpA { get; set; }
     public int HpB { get; set; }
     public string Log { get; set; } = "";
+    // Added for replays. Null on rounds saved before replays existed, which then fall back to HP changes.
+    // Shield and mana are each side's values after the round; Damage is HP lost to the other side's spell, after shields.
+    public int? ShieldA { get; set; }
+    public int? ShieldB { get; set; }
+    public int? ManaA { get; set; }
+    public int? ManaB { get; set; }
+    public int? DamageToA { get; set; }
+    public int? DamageToB { get; set; }
+    public string? TalismanFiredA { get; set; }
+    public string? TalismanFiredB { get; set; }
+    // How each side shaped its dice before declaring: rerolled, paid to pick the D8 face, or shifted it (Fateweaver).
+    public bool RerolledA { get; set; }
+    public bool RerolledB { get; set; }
+    public bool PickedFormA { get; set; }
+    public bool PickedFormB { get; set; }
+    public int ShiftA { get; set; }
+    public int ShiftB { get; set; }
 }
 
 public sealed class HallOfFameEntry
@@ -497,6 +514,8 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
         builder.Entity<CombatRound>().Property(x => x.FormB).HasMaxLength(16);
         builder.Entity<CombatRound>().Property(x => x.StateA).HasMaxLength(8);
         builder.Entity<CombatRound>().Property(x => x.StateB).HasMaxLength(8);
+        builder.Entity<CombatRound>().Property(x => x.TalismanFiredA).HasMaxLength(64);
+        builder.Entity<CombatRound>().Property(x => x.TalismanFiredB).HasMaxLength(64);
         builder.Entity<MatchQueueEntry>().Property(x => x.Mode).HasMaxLength(16);
         builder.Entity<CombatMatch>().Property(x => x.Mode).HasMaxLength(16);
         builder.Entity<FriendChallenge>().HasIndex(x => x.Code).IsUnique();

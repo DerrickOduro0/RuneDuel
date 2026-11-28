@@ -25,7 +25,8 @@ public sealed record ServerSettings(
     int ChallengeMinutes,
     int RematchSeconds,
     int TurnSeconds,
-    int MissedTurnsForfeit);
+    int MissedTurnsForfeit,
+    int TurnSweepSeconds);
 
 // Owns the game content tables: seeds them on first start and reads them back for the API.
 public static class ContentStore
@@ -70,6 +71,7 @@ public static class ContentStore
             ("RematchSeconds", "120", "How long after a casual or friend duel either player can ask for a rematch."),
             ("TurnSeconds", "45", "Seconds each player has to declare a state in a PvP duel before one is picked at random. 0 turns the timer off."),
             ("MissedTurnsForfeit", "3", "Turns in a row a player can let the timer run out before they forfeit. 0 never forfeits."),
+            ("TurnSweepSeconds", "2", "How often the server looks for PvP turns whose timer ran out and plays them, without waiting for a player to ask. 0 leaves it to the players' own checks."),
             ("AbandonedMatchMinutes", "20", "A duel neither player has looked at for this many minutes is closed with no result."),
             ("SeasonNumber", "I", "Season number shown in the header."),
             ("SeasonTitle", "The Awakening", "Season title shown in the header."),
@@ -333,7 +335,8 @@ public static class ContentStore
             Get("ChallengeMinutes", 10),
             Get("RematchSeconds", 120),
             Math.Max(0, Get("TurnSeconds", 45)),
-            Math.Max(0, Get("MissedTurnsForfeit", 3)));
+            Math.Max(0, Get("MissedTurnsForfeit", 3)),
+            Math.Max(0, Get("TurnSweepSeconds", 2)));
     }
 
     // Values that content text can refer to as {Name}.

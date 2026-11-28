@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Die3D, useDieSize } from "./dice";
 import { ResultSummary } from "./ranks";
 import { MageFigure, StatChips, TalismanMedal } from "./ui";
+import { pollEvery, useLiveChange } from "./live";
 import { DEFAULT_SETTINGS } from "./world";
 
 /* ---------- the ring of three circles ---------- */
@@ -346,9 +347,15 @@ export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onS
     later(() => setModes((current) => ({ ...current, ...Object.fromEntries(keys.map((k) => [k, "rest"])) })), 1700);
   }, [combat]);
 
+  // The server pushes a hint the moment the opponent moves (or a turn times out); then the table is read again.
+  // Polling stays as a safety net: every 2 s without the live connection, every 10 s with it (often enough that the
+  // opponent never sees this player as away).
+  useLiveChange((change) => {
+    if (change.kind === "resync" || (change.kind === "combat" && change.matchId === combat.matchId)) onRefresh();
+  });
   useEffect(() => {
     if (combat.winner || combat.status === "finished") return undefined;
-    const timer = setInterval(() => { onRefresh(); }, 2000);
+    const timer = pollEvery(() => { onRefresh(); }, 2000, 10000);
     return () => clearInterval(timer);
   }, [combat.winner, combat.status, combat.matchId]);
 
@@ -356,7 +363,7 @@ export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onS
   const rematchOpen = combat.status === "finished" && combat.rematch?.available;
   useEffect(() => {
     if (!rematchOpen) return undefined;
-    const timer = setInterval(() => { onRefresh(); }, 1500);
+    const timer = pollEvery(() => { onRefresh(); }, 1500, 10000);
     return () => clearInterval(timer);
   }, [rematchOpen, combat.matchId]);
 

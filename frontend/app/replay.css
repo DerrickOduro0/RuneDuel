@@ -1,0 +1,51 @@
+/* Match replay viewer and duel habits (see app/_game/replay.js). */
+.replay-overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:#0b0e12cc;backdrop-filter:blur(3px)}
+.replay-panel{display:grid;gap:12px;width:min(820px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:16px 18px;border:2px solid var(--pc-line);border-radius:10px;background:linear-gradient(170deg,#2a3038,#20252b);box-shadow:0 18px 50px #000a;color:var(--pc-ink);text-align:left}
+.replay-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.replay-head h3{margin:2px 0 0;font-size:1.35rem}
+.replay-close{min-width:40px;padding:4px 10px}
+/* The HUD plates are styled under .duel; this wrapper borrows them without the duel screen's layout. */
+.replay-panel .replay-huds.duel{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:none;min-height:0;height:auto;padding:0;position:static}
+.replay-table{display:grid;grid-template-columns:1fr minmax(120px,auto) 1fr;align-items:center;gap:10px;padding:10px;border-radius:8px;background:#1a1e23;border:1px solid var(--pc-line)}
+.replay-table.clash-won{box-shadow:inset 0 0 0 2px #2f6b2a88}.replay-table.clash-lost{box-shadow:inset 0 0 0 2px #9b2a1488}
+.replay-side{display:grid;justify-items:center;gap:4px;text-align:center;min-width:0}
+.replay-side p{margin:0}
+.replay-dice{display:flex;align-items:center;justify-content:center;gap:2px}
+.replay-spell{font-weight:700}
+.replay-damage{font-size:.9rem;color:var(--pc-mute)}.replay-damage.is-hit{color:#d9644a;font-weight:700}
+.replay-tags{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.replay-tags span{padding:0 7px;border:1px solid var(--pc-line);border-radius:999px;font-size:.72rem;color:var(--pc-mute);text-transform:capitalize}
+.replay-clash{display:grid;justify-items:center;gap:2px;text-align:center}
+.replay-clash strong{font-size:1.05rem}.replay-clash small{color:var(--pc-mute)}
+.replay-turn{font:700 .7rem var(--pc-font);letter-spacing:.16em;text-transform:uppercase;color:var(--pc-mute)}
+.clash-won .replay-clash strong{color:#5fa357}.clash-lost .replay-clash strong{color:#d9644a}
+.replay-final{margin:0;text-align:center;font-weight:700}
+.replay-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.replay-controls input[type=range]{flex:1;min-width:120px;accent-color:#9aa3ad}
+.replay-controls button{padding:5px 12px;font-size:.9rem}
+.replay-count{min-width:48px;text-align:right;color:var(--pc-mute);font-variant-numeric:tabular-nums}
+.replay-stats{width:100%;border-collapse:collapse;font-size:.9rem}
+.replay-stats th,.replay-stats td{padding:4px 8px;border-bottom:1px solid var(--pc-line);text-align:center}
+.replay-stats th[scope=row]{text-align:left;font-weight:600;color:var(--pc-mute)}
+.replay-stats thead th{font:700 .72rem var(--pc-font);letter-spacing:.12em;text-transform:uppercase;color:var(--pc-mute)}
+.result-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.history-replay{display:flex;justify-content:flex-end;padding:0 10px 10px}
+.duel-habits{display:grid;gap:10px;max-width:900px;margin:0 0 12px;padding:12px 14px;border:2px solid var(--pc-line);border-radius:8px;background:linear-gradient(170deg,#20252b,#323942)}
+.habits-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.habits-head small{color:var(--pc-mute);font-weight:600}
+.habits-line{margin:0}.habits-line .state-tag{vertical-align:middle}
+.habits-bars{display:grid;gap:4px}
+.habit-bar{display:grid;grid-template-columns:56px 1fr 44px;align-items:center;gap:8px;font-size:.85rem}
+.habit-bar i{display:block;height:8px;border-radius:4px;background:#9aa3ad;min-width:2px}
+.habit-bar.type-break i{background:#9b2a14}.habit-bar.type-flow i{background:#2f6b5a}.habit-bar.type-bind i{background:#5a3a78}
+.habit-bar b{text-align:right;font-variant-numeric:tabular-nums}
+.habits-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.habits-grid div{padding:6px 8px;border:1px solid var(--pc-line);border-radius:6px;text-align:center}
+.habits-grid dt{font:700 .68rem var(--pc-font);letter-spacing:.14em;text-transform:uppercase;color:var(--pc-mute)}
+.habits-grid dd{margin:2px 0 0;font:700 1.2rem var(--pc-font)}.habits-grid dd small{font-size:.75rem;color:var(--pc-mute)}
+@media (max-width:700px){
+  .replay-panel{padding:12px}
+  .replay-panel .replay-huds.duel{grid-template-columns:1fr}
+  .replay-table{grid-template-columns:1fr 1fr}
+  .replay-clash{grid-column:1/-1;grid-row:1}
+}
