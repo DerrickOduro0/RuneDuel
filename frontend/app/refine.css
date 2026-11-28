@@ -726,3 +726,9 @@ body:has(.auth-panel) .brand-lockup>div{display:grid;justify-items:center}
 .search-count{display:block;margin-top:4px;font-size:12px;color:var(--r-faint)}
 /* Error banner: readable red on the dark surface (the parchment layer left dark red text on dark grey). */
 .message{background:rgba(228,106,106,.12)!important;border:1px solid rgba(228,106,106,.45)!important;color:#ffc4c4!important;border-radius:var(--r-radius-sm)!important;font:600 13px/1.45 var(--r-ui)!important}
+/* Phones (375 px): the top bar wraps its icon buttons onto a third row, so the home banner starts below it
+   instead of covering the Messages, Settings and Log out buttons. */
+@media (max-width:430px){.duel-banner.on-home{top:172px!important}}
+/* The offline screen reuses the maintenance card; its crest matches the header's. */
+.offline-screen .rune-crest{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;border:1px solid #b7c6ff55;
+  background:linear-gradient(135deg,#6a8bff,#4562d8);color:#fff;font:600 28px "Noto Sans Runic",serif;box-shadow:0 10px 30px rgba(70,100,230,.25)}

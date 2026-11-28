@@ -47,6 +47,27 @@ Render also creates **Jwt__Key**, the secret that signs logins. Never change it,
 `render.yaml` lists the admin usernames in **Admin__Users** (`WhiteMisty,Wizzpa,Diero`). The hosted database starts empty, so register one of those names on the live site **right after the first deploy**: it becomes admin straight away. Then open `/admin`.
 To change the list, edit **Admin__Users** in Render (Environment tab). You can also make or remove admins from the admin page's Players tab.
 
+## 5. Push notifications (optional)
+
+The game can notify players when it is their turn, a match is found, a friend challenges them, or the turn timer is about to forfeit them. It needs a VAPID key pair: a public key the browser uses to subscribe, and a private key the server signs messages with. Without the keys, everything else works and the Notifications button in Settings says notifications are not set up.
+
+1. Make a key pair once, on your own computer (needs Node.js):
+
+   ```
+   npx web-push generate-vapid-keys
+   ```
+
+   It prints a **Public Key** and a **Private Key**.
+2. In Render, on the service's **Environment** tab, set:
+   - `WebPush__PublicKey` = the public key
+   - `WebPush__PrivateKey` = the private key
+   - `WebPush__Subject` = `mailto:` and an address push services can contact about problems (for example `mailto:you@example.com`), or the game's https address
+3. Save. Render restarts the server.
+
+Keep the private key secret: never put it in the repository. Keep both keys the same afterwards: new keys make every device's subscription stop working, and players have to turn notifications on again.
+
+To try notifications locally, set the same three values as environment variables before starting the API (PowerShell: `$env:WebPush__PublicKey="..."`, and the same for `WebPush__PrivateKey` and `WebPush__Subject`), and run the front end with `npm run build && npm start`: the service worker is left out of `next dev`. Browsers allow notifications on `http://localhost`. On iPhone and iPad, notifications only work after the game is added to the Home Screen.
+
 ## Everyday use
 
 - **Updates:** push to GitHub. Render and Vercel both rebuild by themselves.
