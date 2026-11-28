@@ -8,6 +8,7 @@ import { ProfilePanel } from "./_game/profile";
 import { RankScreen } from "./_game/ranks";
 import { BuildScreen, RealmPage } from "./_game/realm";
 import { MaintenanceScreen, WakeNotice } from "./_game/ui";
+import { OfflineScreen, registerServiceWorker, signOutPush, syncPush, useOffline } from "./_game/pwa";
 import { Auth, ClassSelection, DEFAULT_SETTINGS, FriendInviteBanner, HomeScreen, SettingsModal } from "./_game/world";
 
 export default function Home() {
@@ -165,6 +166,7 @@ export default function Home() {
     setProfile(data);
     setClasses(await request("/classes"));
     request("/me/settings", {}, currentToken).then(setSettings).catch(() => {});
+    syncPush(currentToken);
     if (data.className) {
       setScreen(screens.home);
       return;
@@ -312,6 +314,7 @@ export default function Home() {
     setFriendState({ requests: 0, invites: [] });
     clearInterval(pollRef.current);
     if (token) {
+      await signOutPush(token);
       try {
         await request("/matchmaking/queue", { method: "DELETE" }, token);
       } catch (value) {
@@ -413,6 +416,8 @@ export default function Home() {
 
   // Maintenance: check now and every minute. When it ends, reload the player so the game picks up where it was.
   const maintenance = useMaintenanceState();
+  const offline = useOffline();
+  useEffect(() => { registerServiceWorker(); }, []);
   useEffect(() => {
     checkStatus();
     const timer = setInterval(checkStatus, 60000);
@@ -718,6 +723,7 @@ export default function Home() {
   return (
     <main className="game-shell">
       <WakeNotice />
+      {offline && <OfflineScreen />}
       {maintenance.maintenance && !profile?.isAdmin && screen !== screens.combat && !(adminSignIn && !profile) && <MaintenanceScreen state={maintenance} onLogout={profile ? () => { setAdminSignIn(false); logout(); } : null} onAdminSignIn={profile ? null : () => setAdminSignIn(true)} />}
       {maintenance.maintenance && profile?.isAdmin && <div className="maintenance-strip">Maintenance mode is on: players cannot play. <a href="/admin">Open admin</a></div>}
       {!maintenance.maintenance && maintenance.notice && noticeHidden !== maintenance.notice && <div className="maintenance-notice" role="status"><span><b>Notice</b> {maintenance.notice}</span><button className="secondary" onClick={() => setNoticeHidden(maintenance.notice)} aria-label="Hide notice">×</button></div>}
@@ -741,7 +747,7 @@ export default function Home() {
       {screen === screens.combat && combat && <CombatScreen key={combat.matchId} settings={settings} content={content} combat={combat} onSubmit={submitCombatAction} onShape={shapeDice} onTalisman={useTalisman} onRefresh={refreshCombat} onGiveUp={giveUpCombat} onClaimWin={claimWin} onRematch={startShade} onAskRematch={requestRematch} onFindCasual={() => findMatch("casual")} onLoadRounds={loadMatchDetail} onTutorialEnd={finishTutorial} onHome={() => { setScreen(screens.home); }} onLeague={openLeague} />}
       {screen === screens.league && profile && <RankScreen league={league} content={content} profile={profile} loadHistory={loadHistory} loadRounds={loadMatchDetail} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
       {screen === screens.realm && profile && <RealmPage page={realmPage} content={content} profile={profile} classes={classes} league={league} realm={realm} busy={realmBusy} notice={realmNotice} onAction={realmAction} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} onLeague={openLeague} token={token} challenge={challenge} onChallengeFriend={challengeFriend} onCancelChallenge={cancelChallenge} onAnswerInvite={answerInvite} onFriendsChanged={refreshFriends} />}
-      {settingsOpen && profile && <SettingsModal profile={profile} settings={settings} defaults={content?.settingsDefaults} onChange={updateSettings} onClose={() => setSettingsOpen(false)} onLogout={() => { setSettingsOpen(false); logout(); }} />}
+      {settingsOpen && profile && <SettingsModal profile={profile} token={token} settings={settings} defaults={content?.settingsDefaults} onChange={updateSettings} onClose={() => setSettingsOpen(false)} onLogout={() => { setSettingsOpen(false); logout(); }} />}
     </main>
   );
 }
