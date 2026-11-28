@@ -970,6 +970,9 @@ namespace RuneReign.Api.Migrations
                     b.Property<int>("SeasonWins")
                         .HasColumnType("integer");
 
+                    b.Property<int>("SessionVersion")
+                        .HasColumnType("integer");
+
                     b.Property<int>("SkillRating")
                         .HasColumnType("integer");
 

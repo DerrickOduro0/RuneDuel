@@ -77,9 +77,21 @@ public static class ProfileEndpoints
                 return Error("wrong_password", "Your current password is not right.", 400);
             if (string.IsNullOrEmpty(body.NewPassword) || body.NewPassword.Length < 8) return Error("too_short", "The new password needs at least 8 characters.", 400);
             player.PasswordHash = hasher.HashPassword(player, body.NewPassword);
+            // A new password signs out every other device; this one gets a fresh login.
+            Sessions.EndAll(player);
             await db.SaveChangesAsync();
-            return Results.Ok(new { done = true });
+            return Results.Ok(new { done = true, token = Sessions.CreateToken(player) });
         }).RequireRateLimiting("login");
+
+        // Signs out every other device or browser. This one gets a fresh login.
+        me.MapPost("/sessions/end-others", async (ClaimsPrincipal user, RuneDbContext db) =>
+        {
+            var player = await CurrentPlayer(user, db);
+            if (player is null) return NotFound();
+            Sessions.EndAll(player);
+            await db.SaveChangesAsync();
+            return Results.Ok(new { done = true, token = Sessions.CreateToken(player) });
+        });
 
         // Another player's public profile: no email, coins or gems.
         app.MapGet("/api/v1/players/{username}/profile", async (string username, ClaimsPrincipal user, RuneDbContext db, GameRules rules) =>

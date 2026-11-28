@@ -96,6 +96,8 @@ async function request(path, options = {}, token) {
   setWaking(false);
   if (!response) throw new Error("Could not reach the game server. Check your connection and try again.");
   const data = await response.json().catch(() => ({}));
+  // A signed-in request was refused: the login expired or was ended elsewhere (new password, ban, sign-out).
+  if (response.status === 401 && token) window.dispatchEvent(new CustomEvent("rune-session-ended", { detail: token }));
   if (!response.ok) {
     const error = new Error(data.error?.message || (WAKE_STATUSES.has(response.status) ? "The game server is starting up. Try again in a moment." : "Request failed."));
     error.status = response.status;
@@ -103,6 +105,9 @@ async function request(path, options = {}, token) {
   }
   return data;
 }
+
+// Any screen can hand the game a fresh login token (after a password change, for example).
+function announceToken(token) { if (token) window.dispatchEvent(new CustomEvent("rune-token", { detail: token })); }
 
 // Any screen can open the profile panel: openProfile() for your own, openProfile("name") for another player.
 const profileOpeners = new Set();
@@ -352,6 +357,42 @@ export default function Home() {
   }, [loadProfile]);
 
   useEffect(() => () => clearInterval(pollRef.current), []);
+
+  // Swap the login for a fresh one shortly after opening the game and every few hours, so an active player stays signed in.
+  const signedIn = Boolean(token);
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    const renew = () => {
+      const current = window.localStorage.getItem("runeToken");
+      if (current) request("/auth/refresh", { method: "POST" }, current).then((data) => announceToken(data?.token)).catch(() => {});
+    };
+    const first = setTimeout(renew, 5000);
+    const every = setInterval(renew, 6 * 60 * 60 * 1000);
+    return () => { clearTimeout(first); clearInterval(every); };
+  }, [signedIn]);
+
+  // A new token from anywhere replaces the stored one; an ended session returns to the sign-in screen.
+  useEffect(() => {
+    const onToken = (event) => { window.localStorage.setItem("runeToken", event.detail); setToken(event.detail); };
+    // Waits a moment first: a request sent just before this device got a fresh token (after a password change)
+    // fails with the old one, and that must not sign this device out.
+    const onEnded = (event) => setTimeout(() => {
+      if (window.localStorage.getItem("runeToken") !== event.detail) return;
+      clearInterval(pollRef.current);
+      clearInterval(challengePollRef.current);
+      window.localStorage.removeItem("runeToken");
+      window.localStorage.removeItem("runeScreen");
+      window.localStorage.removeItem("runeMatchId");
+      setToken(null);
+      setProfile(null);
+      setCombat(null);
+      setScreen(screens.auth);
+      setError("Your session has ended. Sign in again to keep playing.");
+    }, 1500);
+    window.addEventListener("rune-token", onToken);
+    window.addEventListener("rune-session-ended", onEnded);
+    return () => { window.removeEventListener("rune-token", onToken); window.removeEventListener("rune-session-ended", onEnded); };
+  }, []);
 
   function showError(value) {
     setError(value instanceof Error ? value.message : value);
@@ -1404,11 +1445,12 @@ function ProfilePanel({ token, username, me, onClose, onChanged, onLogout }) {
             {data.avatarUrl && <div className="profile-row"><span>Picture</span><button type="button" className="secondary" disabled={busy} onClick={() => run(() => request("/me/avatar", { method: "DELETE" }, token), "Picture removed.")}>Remove picture</button></div>}
             {!showPassword
               ? <div className="profile-row"><span>Password</span><button type="button" className="secondary" onClick={() => setShowPassword(true)}>Change password</button></div>
-              : <form className="profile-password" onSubmit={(event) => { event.preventDefault(); run(async () => { await request("/me/password", { method: "POST", body: JSON.stringify({ currentPassword: passwords.current, newPassword: passwords.next }) }, token); setPasswords({ current: "", next: "" }); setShowPassword(false); return null; }, "Password changed."); }}>
+              : <form className="profile-password" onSubmit={(event) => { event.preventDefault(); run(async () => { const result = await request("/me/password", { method: "POST", body: JSON.stringify({ currentPassword: passwords.current, newPassword: passwords.next }) }, token); announceToken(result.token); setPasswords({ current: "", next: "" }); setShowPassword(false); return null; }, "Password changed. Other devices have been signed out."); }}>
                   <input type="password" autoComplete="current-password" placeholder="Current password" value={passwords.current} onChange={(event) => setPasswords({ ...passwords, current: event.target.value })} />
                   <input type="password" autoComplete="new-password" placeholder="New password (8+ characters)" value={passwords.next} onChange={(event) => setPasswords({ ...passwords, next: event.target.value })} />
                   <div className="actions"><button disabled={busy || !passwords.current || passwords.next.length < 8}>Save password</button><button type="button" className="secondary" onClick={() => setShowPassword(false)}>Cancel</button></div>
                 </form>}
+            <div className="profile-row"><span>Other devices</span><button type="button" className="secondary" disabled={busy} onClick={() => run(async () => { const result = await request("/me/sessions/end-others", { method: "POST" }, token); announceToken(result.token); return null; }, "Every other device has been signed out.")}>Sign out other devices</button></div>
             <div className="profile-row"><span>Signed in as {data.username}</span><button type="button" className="secondary" onClick={onLogout}>Log out</button></div>
           </div>
         </section>}
@@ -1917,7 +1959,10 @@ function SearchScreen({ match, tips, onCancel, onShade, profile, onNavigate, onL
   }, []);
   const found = match.status === "found";
   const casual = match.mode === "casual";
-  const offerShade = casual && !found && elapsed >= 20 && Boolean(onShade);
+  // Offer a practice duel when the wait gets long: sooner in casual, later in ranked where a fair match is worth waiting for.
+  const others = typeof match.othersSearching === "number" ? match.othersSearching : null;
+  const offerShade = !found && elapsed >= (casual ? 20 : 45) && Boolean(onShade);
+  const quiet = others === 0 ? "No one else is searching right now." : others ? `${others} other ${others === 1 ? "mage is" : "mages are"} searching, but none close to your rank yet.` : "The search is taking a while.";
   return <section className="search-screen menu-world" aria-live="polite">
     {profile && <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} title="Finding a duel" eyebrow={casual ? "CASUAL" : "RANKED"} onBack={onCancel} />}
     <div className="search-card">
@@ -1929,10 +1974,10 @@ function SearchScreen({ match, tips, onCancel, onShade, profile, onNavigate, onL
         <span>ᚱ</span>
       </div>
       <div className="search-clock">{formatClock(elapsed)}</div>
-      <p className="search-sub">{elapsed < 15 ? "Looking for mages of similar rank…" : elapsed < 45 ? "Widening the search for a fair match…" : "Still searching. Quiet realm tonight, but the search continues."}</p>
+      <p className="search-sub">{elapsed < 15 ? "Looking for mages of similar rank…" : elapsed < 45 ? "Widening the search for a fair match…" : "Still searching. Quiet realm tonight, but the search continues."}{others !== null && !found && <span className="search-count"> {others === 0 ? "No one else searching" : `${others} other${others === 1 ? "" : "s"} searching`}</span>}</p>
       {tips.length > 0 && !offerShade && <p className="search-tip"><b>Tip</b> {tips[tip % tips.length]}</p>}
       {offerShade && <div className="search-shade">
-        <p><b>No one else is searching right now.</b> Duel the Shade, a computer opponent, instead. Practice only: no coins or points.</p>
+        <p><b>{quiet}</b> Leave the queue and duel the Shade, a computer opponent, instead. Practice only: no coins or points.</p>
         <div className="actions"><button onClick={() => onShade("easy")}>Fight the Shade</button><button className="secondary" onClick={() => onShade("hard")}>Hard Shade</button></div>
       </div>}
       <button className="secondary" onClick={onCancel}>Cancel search</button>

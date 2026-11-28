@@ -8,6 +8,8 @@ public sealed class Player
     public required string Username { get; set; }
     public required string Email { get; set; }
     public required string PasswordHash { get; set; }
+    // Raised to end every login token issued before (new password, ban, sign out other devices).
+    public int SessionVersion { get; set; }
     public string? ClassName { get; set; }
     public int League { get; set; } = 10;
     public int Points { get; set; }

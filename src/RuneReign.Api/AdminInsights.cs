@@ -174,6 +174,8 @@ public static class AdminInsights
             if (p is null) return Error("not_found", "Player not found.", 404);
             if (string.IsNullOrWhiteSpace(body.Password) || body.Password.Length < 8) return Error("too_short", "Passwords need at least 8 characters.", 400);
             p.PasswordHash = hasher.HashPassword(p, body.Password);
+            // Whoever knew the old password is signed out.
+            Sessions.EndAll(p);
             await db.SaveChangesAsync();
             LoginGuard.Clear(p.Username);
             LoginGuard.Clear(p.Email);

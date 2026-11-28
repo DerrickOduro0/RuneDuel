@@ -260,6 +260,8 @@ public static class AdminEndpoints
                     else row.Count = count;
                 }
             }
+            // A ban signs the player out everywhere, so lifting it later needs a fresh login.
+            if (edit.Banned == true && !target.Banned) Sessions.EndAll(target);
             if (edit.Banned is not null) target.Banned = edit.Banned.Value;
             if (edit.IsAdmin is not null) target.IsAdmin = edit.IsAdmin.Value;
             if (target.Banned)

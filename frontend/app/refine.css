@@ -723,3 +723,6 @@ body:has(.auth-panel) .brand-lockup>div{display:grid;justify-items:center}
 .class-card .class-playstyle{color:var(--cls)!important}
 .class-card>button{margin-top:auto}
 @media (max-width:600px){.class-portrait{height:240px;margin:0 -16px 10px}}
+.search-count{display:block;margin-top:4px;font-size:12px;color:var(--r-faint)}
+/* Error banner: readable red on the dark surface (the parchment layer left dark red text on dark grey). */
+.message{background:rgba(228,106,106,.12)!important;border:1px solid rgba(228,106,106,.45)!important;color:#ffc4c4!important;border-radius:var(--r-radius-sm)!important;font:600 13px/1.45 var(--r-ui)!important}

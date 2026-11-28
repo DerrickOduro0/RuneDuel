@@ -1,4 +1,3 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
@@ -45,7 +44,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         ValidateAudience = false,
         ClockSkew = TimeSpan.FromMinutes(1)
     };
+    options.Events = new JwtBearerEvents { OnTokenValidated = Sessions.Validate };
 });
+Sessions.Configure(jwtKey);
 builder.Services.AddAuthorization();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -139,7 +140,7 @@ app.MapPost("/api/v1/auth/register", async (RegisterRequest request, RuneDbConte
     player.PasswordHash = hasher.HashPassword(player, request.Password);
     db.Players.Add(player);
     await db.SaveChangesAsync();
-    return Results.Ok(new { token = CreateToken(player, jwtKey), needsClass = true });
+    return Results.Ok(new { token = Sessions.CreateToken(player), needsClass = true });
 }).RequireRateLimiting("register");
 
 app.MapPost("/api/v1/auth/login", async (LoginRequest request, RuneDbContext db, IPasswordHasher<Player> hasher) =>
@@ -160,8 +161,16 @@ app.MapPost("/api/v1/auth/login", async (LoginRequest request, RuneDbContext db,
     if (player.Banned) return ApiError("banned", "This account has been banned.", 403);
     player.LastSeenAtUtc = DateTime.UtcNow;
     await db.SaveChangesAsync();
-    return Results.Ok(new { token = CreateToken(player, jwtKey), needsClass = player.ClassName is null });
+    return Results.Ok(new { token = Sessions.CreateToken(player), needsClass = player.ClassName is null });
 }).RequireRateLimiting("login");
+
+// Swaps a valid login for a fresh one, so a player who keeps playing never gets signed out.
+app.MapPost("/api/v1/auth/refresh", async (ClaimsPrincipal user, RuneDbContext db) =>
+{
+    var player = await CurrentPlayer(user, db);
+    if (player is null) return ApiError("not_found", "Player not found.", 404);
+    return Results.Ok(new { token = Sessions.CreateToken(player) });
+}).RequireAuthorization();
 
 app.MapGet("/api/v1/me", async (ClaimsPrincipal user, RuneDbContext db, GameRules r, ServerSettings server) =>
 {
@@ -259,7 +268,9 @@ app.MapGet("/api/v1/matchmaking/status", async (ClaimsPrincipal user, RuneDbCont
         var opponent = await db.Players.FindAsync(isA ? combat.PlayerBId : combat.PlayerAId);
         return Results.Ok(new { status = "ready", mode = combat.Mode, matchId = (Guid?)combat.Id, opponent = opponent is null ? null : new { opponent.Username, opponent.ClassName, opponent.League } });
     }
-    return Results.Ok(new { status = entry is null ? "idle" : "searching", mode = entry?.Mode, matchId = (Guid?)null, opponent = (object?)null });
+    // How many other players are searching the same mode, so the search screen can say when the realm is quiet.
+    var othersSearching = entry is null ? 0 : await db.MatchQueue.CountAsync(x => !x.Matched && x.PlayerId != player.Id && x.Mode == entry.Mode);
+    return Results.Ok(new { status = entry is null ? "idle" : "searching", mode = entry?.Mode, matchId = (Guid?)null, opponent = (object?)null, othersSearching });
 }).RequireAuthorization();
 
 app.MapPost("/api/v1/matchmaking/accept", async (ClaimsPrincipal user, RuneDbContext db, ServerSettings server) =>
@@ -1244,7 +1255,8 @@ static void EnsureSqliteSchema(RuneDbContext db)
         ["Motto"] = "TEXT NOT NULL DEFAULT ''",
         ["WinStreak"] = "INTEGER NOT NULL DEFAULT 0",
         ["BestWinStreak"] = "INTEGER NOT NULL DEFAULT 0",
-        ["BestLeague"] = "INTEGER NOT NULL DEFAULT 10"
+        ["BestLeague"] = "INTEGER NOT NULL DEFAULT 10",
+        ["SessionVersion"] = "INTEGER NOT NULL DEFAULT 0"
     });
     AddMissingColumns(connection, "CombatMatches", new Dictionary<string, string>
     {
@@ -1483,11 +1495,6 @@ static string AddUsedRune(string value, string rune)
     used.Add(rune);
     var runes = used.ToArray();
     return runes.Length >= 6 ? "" : string.Join(",", runes);
-}
-static string CreateToken(Player player, string key)
-{
-    var token = new JwtSecurityToken(claims: [new Claim(ClaimTypes.NameIdentifier, player.Id.ToString()), new Claim(ClaimTypes.Name, player.Username)], expires: DateTime.UtcNow.AddHours(12), signingCredentials: new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)), SecurityAlgorithms.HmacSha256));
-    return new JwtSecurityTokenHandler().WriteToken(token);
 }
 
 static async Task TryMatch(RuneDbContext db, GameRules rules, ServerSettings server)
