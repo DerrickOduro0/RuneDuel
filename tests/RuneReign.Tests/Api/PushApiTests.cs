@@ -76,6 +76,28 @@ public sealed class PushApiTests(ApiFactory api) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await api.Anonymous().PostAsJsonAsync("/api/v1/me/push", new { endpoint = "https://push.test/y" })).StatusCode);
     }
 
+    [Theory]
+    [InlineData("https://example.com/push/1")]
+    [InlineData("https://localhost/push")]
+    [InlineData("https://10.0.0.5/push")]
+    [InlineData("https://fcm.googleapis.com.evil.example/push")]
+    [InlineData("https://evilfcm.googleapis.com.example/push")]
+    [InlineData("https://fcm.googleapis.com:8443/fcm/send/x")]
+    public async Task OnlyRealPushServicesAreAccepted(string endpoint)
+    {
+        var p = await api.NewPlayer();
+        var response = await p.Post("/api/v1/me/push", new { endpoint, keys = new { p256dh = "key", auth = "auth" } });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("https://fcm.googleapis.com/fcm/send/abc")]
+    [InlineData("https://updates.push.services.mozilla.com/wpush/v2/abc")]
+    [InlineData("https://wns2-db5p.notify.windows.com/w/?token=abc")]
+    [InlineData("https://web.push.apple.com/abc")]
+    public void BrowserPushServicesAreKnown(string endpoint) =>
+        Assert.True(RuneReign.Api.PushEndpoints.IsKnownPushHost(new Uri(endpoint).Host, []));
+
     [Fact]
     public async Task ADeviceBelongsToWhoeverSubscribedItLast()
     {

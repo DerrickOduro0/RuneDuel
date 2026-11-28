@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
@@ -28,6 +30,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Sqlite", $"Data Source={_dbPath}");
         builder.UseSetting("ConnectionStrings:Postgres", "");
         builder.UseSetting("DATABASE_URL", "");
+        // The push tests subscribe with made-up push.test addresses.
+        builder.UseSetting("WebPush:ExtraPushHosts", "push.test");
         builder.ConfigureTestServices(services => services.AddSingleton<IPushSender>(PushSender));
     }
 
@@ -50,6 +54,21 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         var player = new TestPlayer(this, client, name, token);
         await Ok(await player.Put("/api/v1/me/class", new { className }));
         return player;
+    }
+
+    // A live connection to the game hub, made the way a browser makes it: a WebSocket with the login in ?access_token=.
+    // Not started yet, so the test can register handlers first.
+    public HubConnection Live(string token)
+    {
+        var url = new Uri(Server.BaseAddress, $"/hubs/game?access_token={Uri.EscapeDataString(token)}");
+        return new HubConnectionBuilder()
+            .WithUrl(url, options =>
+            {
+                options.Transports = HttpTransportType.WebSockets;
+                options.SkipNegotiation = true;
+                options.WebSocketFactory = async (context, cancel) => await Server.CreateWebSocketClient().ConnectAsync(context.Uri, cancel);
+            })
+            .Build();
     }
 
     // Direct database access for setting up a scene the API cannot reach quickly (an old turn, an admin).

@@ -11,7 +11,8 @@ export const screens = {
   league: "league",
   combat: "combat",
   realm: "realm",
-  build: "build"
+  build: "build",
+  gauntlet: "gauntlet"
 };
 
 // Maintenance mode and the warning banner, checked every minute (also before signing in).

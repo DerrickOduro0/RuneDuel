@@ -16,6 +16,21 @@ public static class PushEndpoints
     // Old devices beyond this are dropped, newest kept, so a player who reinstalls a lot does not pile up dead rows.
     private const int MaxDevices = 10;
 
+    // The push services browsers actually use. A subscription must point at one of them, so a player cannot make the
+    // server post to an address of their choosing (for example something on the server's own network).
+    // WebPush:ExtraPushHosts (comma separated) adds more, for a self-hosted push server or for tests.
+    private static readonly string[] KnownPushHosts =
+    [
+        "fcm.googleapis.com", "android.googleapis.com",   // Chrome, Edge on Android, most Chromium browsers
+        "push.services.mozilla.com",                       // Firefox
+        "notify.windows.com",                              // Edge on Windows (wns2-*.notify.windows.com)
+        "push.apple.com"                                   // Safari (web.push.apple.com)
+    ];
+
+    public static bool IsKnownPushHost(string host, IEnumerable<string> extra) =>
+        KnownPushHosts.Concat(extra).Any(known => host.Equals(known, StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith("." + known, StringComparison.OrdinalIgnoreCase));
+
     public static void MapPushEndpoints(this WebApplication app)
     {
         // The public key the browser needs to subscribe, and how many devices this player has turned on.
@@ -27,7 +42,7 @@ public static class PushEndpoints
             return Results.Ok(new { configured = sender.Configured, publicKey = sender.PublicKey, devices });
         }).RequireAuthorization();
 
-        app.MapPost("/api/v1/me/push", async (PushSubscribeRequest request, ClaimsPrincipal user, RuneDbContext db) =>
+        app.MapPost("/api/v1/me/push", async (PushSubscribeRequest request, ClaimsPrincipal user, RuneDbContext db, IConfiguration config) =>
         {
             var player = await CurrentPlayer(user, db);
             if (player is null) return ApiError("not_found", "Player not found.", 404);
@@ -35,7 +50,9 @@ public static class PushEndpoints
             var p256dh = request.Keys?.P256dh?.Trim() ?? "";
             var auth = request.Keys?.Auth?.Trim() ?? "";
             // Push services are always https. Anything else would make the server post to an address a player chose.
-            if (endpoint.Length > 1000 || !Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            var extraHosts = (config["WebPush:ExtraPushHosts"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (endpoint.Length > 1000 || !Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
+                || !uri.IsDefaultPort || !IsKnownPushHost(uri.Host, extraHosts))
                 return ApiError("invalid_subscription", "That push subscription has no valid address.", 400);
             if (p256dh.Length is 0 or > 200 || auth.Length is 0 or > 100)
                 return ApiError("invalid_subscription", "That push subscription is missing its keys.", 400);

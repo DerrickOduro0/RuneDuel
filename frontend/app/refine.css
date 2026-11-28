@@ -726,6 +726,14 @@ body:has(.auth-panel) .brand-lockup>div{display:grid;justify-items:center}
 .search-count{display:block;margin-top:4px;font-size:12px;color:var(--r-faint)}
 /* Error banner: readable red on the dark surface (the parchment layer left dark red text on dark grey). */
 .message{background:rgba(228,106,106,.12)!important;border:1px solid rgba(228,106,106,.45)!important;color:#ffc4c4!important;border-radius:var(--r-radius-sm)!important;font:600 13px/1.45 var(--r-ui)!important}
+
+/* Weekly Rune Trial: the rule line on the Arena card and the badge on the duel screen. */
+.trial-card-rule{margin:6px 0 0;font:600 12px var(--r-ui);color:var(--r-text)}
+.trial-card-rule b{color:var(--r-gold)}
+.trial-countdown{display:inline-block;margin-left:6px;color:var(--r-mute);font-weight:500}
+.trial-badge{display:inline-flex;gap:6px;align-items:baseline;max-width:100%;margin:2px auto 0;padding:3px 9px;border:1px solid var(--r-line-2);border-radius:999px;background:var(--r-raised);font:500 11px var(--r-ui);color:var(--r-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trial-badge b{color:var(--r-gold);text-transform:uppercase;letter-spacing:.08em;font-size:10px}
+@media(max-width:760px){.trial-badge{font-size:10px}}
 /* Phones (375 px): the top bar wraps its icon buttons onto a third row, so the home banner starts below it
    instead of covering the Messages, Settings and Log out buttons. */
 @media (max-width:430px){.duel-banner.on-home{top:172px!important}}

@@ -14,7 +14,7 @@ public static class Duels
     {
         var (_, gearA) = await Equipment.Totals(db, a.Id);
         var (_, gearB) = await Equipment.Totals(db, b.Id);
-        return new CombatMatch
+        var match = new CombatMatch
         {
             Id = Guid.NewGuid(), PlayerAId = a.Id, PlayerBId = b.Id,
             ClassA = a.ClassName!, ClassB = b.ClassName!,
@@ -23,6 +23,7 @@ public static class Duels
             ManaB = Math.Min(CombatEngine.ManaCap, CombatEngine.StartMana + gearB[3]),
             Mode = mode
         }.WithTalismans(await EquippedTalisman(db, a.Id, mode), await EquippedTalisman(db, b.Id, mode));
+        return mode == DuelMode.Trial ? match.WithTrial(TrialSupport.Current(DateTime.UtcNow)) : match;
     }
 
     // The talisman a player brings into a duel: enabled, and allowed in ranked when the duel is ranked.
@@ -42,7 +43,7 @@ public static class Duels
         var now = DateTime.UtcNow;
         match.AcceptedA = true; match.AcceptedB = true;
         match.LastSeenA = now; match.LastSeenB = now; match.CreatedAtUtc = now;
-        RollTurnDice(match);
+        Drafts.BeginDuel(match);
         db.CombatMatches.Add(match);
         return match;
     }
@@ -95,19 +96,30 @@ public static class Duels
     // Records a finished duel once: league points for a win or loss, a match for both players, and new skill ratings.
     public static async Task ApplyResult(RuneDbContext db, CombatMatch match, Guid? winnerId, GameRules rules, ServerSettings server)
     {
-        if (!match.ResultsApplied) await ApplyProgress(db, match, winnerId);
+        if (!match.ResultsApplied)
+        {
+            await ApplyProgress(db, match, winnerId);
+            // A Shade Gauntlet floor: pays the floor's rewards, or ends the run.
+            if (match.Mode == DuelMode.Gauntlet) await GauntletEndpoints.Settle(db, match, winnerId);
+        }
         // Practice duels against the Shade are never recorded.
         if (match.ShadeDifficulty is not null) match.ResultsApplied = true;
         // Casual and friend duels: no league points, rating or season matches. Casual pays a few coins; friend duels pay nothing,
         // so two accounts cannot farm each other.
         if (!match.ResultsApplied && match.Mode != DuelMode.Ranked)
         {
-            if (match.Mode == DuelMode.Casual)
+            if (DuelMode.PaysLikeCasual(match.Mode))
             {
                 var playerA = await db.Players.FindAsync(match.PlayerAId);
                 var playerB = await db.Players.FindAsync(match.PlayerBId);
                 match.CoinsA = winnerId == match.PlayerAId ? server.CasualWinCoins : server.CasualLossCoins;
                 match.CoinsB = winnerId == match.PlayerBId ? server.CasualWinCoins : server.CasualLossCoins;
+                // Rune Trials pay like casual, plus a bonus for each of the first few trial wins of the week.
+                if (match.Mode == DuelMode.Trial && winnerId is Guid trialWinner)
+                {
+                    var bonus = await TrialSupport.WinBonus(db, match, trialWinner);
+                    if (trialWinner == match.PlayerAId) match.CoinsA += bonus; else match.CoinsB += bonus;
+                }
                 if (playerA is not null) playerA.Coins += match.CoinsA;
                 if (playerB is not null) playerB.Coins += match.CoinsB;
             }
@@ -171,6 +183,12 @@ public static class Duels
             var drops = Materials.DuelDrops(match, id, winnerId, newLevel > 0 ? newLevel - levelBefore : 0);
             await Materials.Give(db, id, drops);
             if (isA) match.DropsA = Materials.Format(drops); else match.DropsB = Materials.Format(drops);
+            // Class mastery for the class this player brought, from PvP only.
+            if (Mastery.Counts(match))
+            {
+                var (masteryXp, masteryLevel) = await Mastery.Award(db, player, isA ? match.ClassA : match.ClassB, winnerId);
+                if (isA) { match.MasteryXpA = masteryXp; match.MasteryLevelUpA = masteryLevel; } else { match.MasteryXpB = masteryXp; match.MasteryLevelUpB = masteryLevel; }
+            }
             if (match.ShadeDifficulty is null && match.Mode != DuelMode.Friend && winnerId is not null)
             {
                 if (winnerId == id) { player.WinStreak++; player.BestWinStreak = Math.Max(player.BestWinStreak, player.WinStreak); }
@@ -220,7 +238,8 @@ public static class Duels
         var talB = match.Talisman(false);
         var result = CombatEngine.Resolve(match.ClassA, a, new CombatPlayerState(match.HpA, match.ShieldA, match.ManaA), match.ClassB, b, new CombatPlayerState(match.HpB, match.ShieldB, match.ManaB),
             Equipment.ToBonuses(Equipment.Decode(match.BonusesA)), Equipment.ToBonuses(Equipment.Decode(match.BonusesB)),
-            Talismans.RoundEffects(talA), Talismans.RoundEffects(talB));
+            Talismans.RoundEffects(talA), Talismans.RoundEffects(talB), TrialSupport.RoundEffects(match));
+        if (match.ShadeDifficulty == ShadeBot.Tutorial) result = ShadeBot.TutorialGuard(match.Turn, result);
         match.HpA = result.PlayerA.Hp; match.ShieldA = result.PlayerA.Shield; match.ManaA = result.PlayerA.Mana;
         match.HpB = result.PlayerB.Hp; match.ShieldB = result.PlayerB.Shield; match.ManaB = result.PlayerB.Mana;
         // Talismans that react to the round: Iron Seal, Ember Coal, Second Wind. Twin Mark counts as fired when it was active.
@@ -233,8 +252,8 @@ public static class Duels
         match.TalismanFiredB = firedB || (talB.Has(Talismans.FlagTwin) && clashA < 0) ? talB.Key : null;
         match.SetTalisman(true, nextTalA);
         match.SetTalisman(false, nextTalB);
-        match.UsedRunesA = AddUsedRune(match.UsedRunesA, a.Rune);
-        match.UsedRunesB = AddUsedRune(match.UsedRunesB, b.Rune);
+        match.UsedRunesA = AddUsedRune(match.UsedRunesA, a.Rune, Drafts.BannedFrom(match, true));
+        match.UsedRunesB = AddUsedRune(match.UsedRunesB, b.Rune, Drafts.BannedFrom(match, false));
         match.LastRollA = JsonSerializer.Serialize(new { a.Rune, Symbol = CombatEngine.GetRuneSymbol(a.Rune), a.Form, a.State, a.D8Adjustment, Picked = match.PendingFormA is not null });
         match.LastRollB = JsonSerializer.Serialize(new { b.Rune, Symbol = CombatEngine.GetRuneSymbol(b.Rune), b.Form, b.State, b.D8Adjustment, Picked = match.PendingFormB is not null });
         db.CombatRounds.Add(new CombatRound
@@ -242,7 +261,13 @@ public static class Duels
             Id = Guid.NewGuid(), MatchId = match.Id, Turn = match.Turn,
             RuneA = a.Rune, FormA = a.Form, StateA = a.State,
             RuneB = b.Rune, FormB = b.Form, StateB = b.State,
-            HpA = result.PlayerA.Hp, HpB = result.PlayerB.Hp, Log = result.Log
+            HpA = result.PlayerA.Hp, HpB = result.PlayerB.Hp, Log = result.Log,
+            ShieldA = match.ShieldA, ShieldB = match.ShieldB, ManaA = match.ManaA, ManaB = match.ManaB,
+            DamageToA = result.DamageToA, DamageToB = result.DamageToB,
+            TalismanFiredA = match.TalismanFiredA, TalismanFiredB = match.TalismanFiredB,
+            RerolledA = match.PendingRerollA, RerolledB = match.PendingRerollB,
+            PickedFormA = match.PendingFormA is not null, PickedFormB = match.PendingFormB is not null,
+            ShiftA = a.D8Adjustment, ShiftB = b.D8Adjustment
         });
         match.StatesA = AddHistory(match.StatesA, a.State);
         match.StatesB = AddHistory(match.StatesB, b.State);
@@ -292,7 +317,7 @@ public static class Duels
     // The grace period covers slow connections, so a click on the last second still lands.
     public static int? TurnSecondsLeft(CombatMatch match, ServerSettings server)
     {
-        if (server.TurnSeconds <= 0 || match.ShadeDifficulty is not null || match.CompletedAtUtc is not null || match.AcceptDeadlineUtc is not null || match.TurnStartedUtc is null)
+        if (server.TurnSeconds <= 0 || match.ShadeDifficulty is not null || match.CompletedAtUtc is not null || match.AcceptDeadlineUtc is not null || match.BanDeadlineUtc is not null || match.TurnStartedUtc is null)
             return null;
         var left = (match.TurnStartedUtc.Value.AddSeconds(server.TurnSeconds + server.AcceptGraceSeconds) - DateTime.UtcNow).TotalSeconds;
         return (int)Math.Max(0, Math.Ceiling(left));
@@ -301,9 +326,9 @@ public static class Duels
     public static void RollTurnDice(CombatMatch match)
     {
         match.TurnStartedUtc = DateTime.UtcNow;
-        match.RuneA = CombatEngine.RollRune(match.ClassA, ParseRunes(match.UsedRunesA), Random.Shared);
+        match.RuneA = CombatEngine.RollRune(match.ClassA, ParseRunes(match.UsedRunesA), Random.Shared, Drafts.BannedFrom(match, true));
         match.FormA = CombatEngine.RollForm(Random.Shared);
-        match.RuneB = CombatEngine.RollRune(match.ClassB, ParseRunes(match.UsedRunesB), Random.Shared);
+        match.RuneB = CombatEngine.RollRune(match.ClassB, ParseRunes(match.UsedRunesB), Random.Shared, Drafts.BannedFrom(match, false));
         match.FormB = CombatEngine.RollForm(Random.Shared);
         match.PendingRerollA = false; match.PendingRerollB = false;
         match.PendingD8AdjustmentA = 0; match.PendingD8AdjustmentB = 0;
@@ -313,7 +338,7 @@ public static class Duels
         if (match.ShadeDifficulty is not null)
         {
             // The Shade shapes its dice in the open, before the player declares.
-            var shaping = ShadeBot.Shape(match.ShadeDifficulty, match.FormB, match.ManaB, match.HpB, match.HpA);
+            var shaping = ShadeBot.Shape(match.ShadeDifficulty, match.FormB, match.ManaB, match.HpB, match.HpA, match.FormA, History(match.StatesA), History(match.StatesB));
             if (shaping.PickForm is not null)
             {
                 match.FormB = shaping.PickForm;
@@ -326,7 +351,7 @@ public static class Duels
     // Duels that began before dice were rolled up front get their first roll here.
     public static void EnsureDice(CombatMatch match)
     {
-        if (match.CompletedAtUtc is null && match.AcceptDeadlineUtc is null && (match.RuneA is null || match.FormA is null || match.RuneB is null || match.FormB is null))
+        if (match.CompletedAtUtc is null && match.AcceptDeadlineUtc is null && match.BanDeadlineUtc is null && (match.RuneA is null || match.FormA is null || match.RuneB is null || match.FormB is null))
             RollTurnDice(match);
     }
 
@@ -343,7 +368,7 @@ public static class Duels
     // Insight from gear makes rerolls cheaper. Flamecallers pay HP instead of mana.
     public static (int Mana, int Hp) RerollCost(CombatMatch match, bool isA)
     {
-        if (Talismans.RerollIsFree(match.Talisman(isA))) return (0, 0);
+        if (Talismans.RerollIsFree(match.Talisman(isA)) || TrialSupport.FreeReroll(match)) return (0, 0);
         var insight = Equipment.Decode(isA ? match.BonusesA : match.BonusesB)[Equipment.Insight];
         var flamecaller = (isA ? match.ClassA : match.ClassB) == "Flamecaller";
         return flamecaller ? (0, Math.Max(0, 1 - insight)) : (Math.Max(0, CombatEngine.RerollManaCost - insight), 0);
@@ -386,6 +411,7 @@ public static class Duels
 
     public static async Task<string> OpponentName(RuneDbContext db, CombatMatch match, Guid playerId)
     {
+        if (match.Mode == DuelMode.Gauntlet) return await GauntletEndpoints.OpponentName(db, match);
         if (match.ShadeDifficulty is not null) return match.ShadeDifficulty switch
         {
             ShadeBot.Hard => "The Shade (Hard)",
@@ -423,13 +449,14 @@ public static class Duels
         await db.SaveChangesAsync();
     }
 
-    public static async Task ResolveExpiredPendingMatches(RuneDbContext db, ServerSettings server)
+    // Cancels found matches whose Enter Match window ran out. Returns the players involved, so they can be told.
+    public static async Task<List<Guid>> ResolveExpiredPendingMatches(RuneDbContext db, ServerSettings server)
     {
         var cutoff = DateTime.UtcNow.AddSeconds(-server.AcceptGraceSeconds);
         var expired = await db.CombatMatches
             .Where(x => x.AcceptDeadlineUtc != null && x.AcceptDeadlineUtc < cutoff && x.CompletedAtUtc == null)
             .ToListAsync();
-        if (expired.Count == 0) return;
+        if (expired.Count == 0) return [];
         foreach (var match in expired)
         {
             var anyoneAccepted = match.AcceptedA || match.AcceptedB;
@@ -448,6 +475,7 @@ public static class Duels
             db.CombatMatches.Remove(match);
         }
         await db.SaveChangesAsync();
+        return expired.SelectMany(x => new[] { x.PlayerAId, x.PlayerBId }).ToList();
     }
 
     public static async Task RemoveCompletedMatchQueueEntries(RuneDbContext db)
@@ -510,6 +538,7 @@ public static class Duels
             opponentGear = Equipment.StatsObject(Equipment.Decode(isA ? match.BonusesB : match.BonusesA)),
             practice = match.ShadeDifficulty,
             mode = match.Mode,
+            trial = WeeklyTrials.Find(match.TrialKey) is { } trialRule ? TrialSupport.Dto(trialRule, DateTime.UtcNow) : null,
             rematch = RematchDto(match, isA, server),
             myDice = DiceDto(myClass, isA ? match.RuneA : match.RuneB, isA ? match.FormA : match.FormB, isA ? match.PendingRerollA : match.PendingRerollB, isA ? match.PendingFormA : match.PendingFormB, isA ? match.PendingD8AdjustmentA : match.PendingD8AdjustmentB),
             opponentDice = DiceDto(opponentClass, isA ? match.RuneB : match.RuneA, isA ? match.FormB : match.FormA, isA ? match.PendingRerollB : match.PendingRerollA, isA ? match.PendingFormB : match.PendingFormA, isA ? match.PendingD8AdjustmentB : match.PendingD8AdjustmentA),
@@ -529,6 +558,8 @@ public static class Duels
                 xp = isA ? match.XpA : match.XpB,
                 drops = Materials.DescribeCached(Materials.Parse(isA ? match.DropsA : match.DropsB)),
                 levelUp = LevelUpDto(isA ? match.LevelUpA : match.LevelUpB, isA ? match.XpA : match.XpB),
+                masteryXp = isA ? match.MasteryXpA : match.MasteryXpB,
+                masteryLevelUp = (isA ? match.MasteryLevelUpA : match.MasteryLevelUpB) is > 0 and var ml ? Mastery.LevelReward(myClass, ml) : null,
                 turns = Math.Max(1, match.Turn - 1)
             },
             opponentAway = match.CompletedAtUtc is null && awaySeconds >= server.AwayNoticeSeconds,
@@ -538,7 +569,8 @@ public static class Duels
             // Shown without the grace period, so a click on the last second shown still lands.
             turnSecondsLeft = TurnSecondsLeft(match, server) is int left ? Math.Max(0, left - server.AcceptGraceSeconds) : (int?)null,
             myMissedTurns = isA ? match.MissedTurnsA : match.MissedTurnsB,
-            missedTurnsForfeit = server.MissedTurnsForfeit
+            missedTurnsForfeit = server.MissedTurnsForfeit,
+            draft = Drafts.Dto(match, isA, server)
         };
     }
 
@@ -556,15 +588,18 @@ public static class Duels
         return value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
-    public static string AddUsedRune(string value, string rune)
+    // Once every face that can still roll has been used, the die starts fresh. Banned faces (Draft) count as spent,
+    // so with one ban the die resets after five runes instead of running out of faces.
+    public static string AddUsedRune(string value, string rune, IReadOnlyCollection<string>? banned = null)
     {
         var used = ParseRunes(value).ToHashSet(StringComparer.Ordinal);
         used.Add(rune);
-        var runes = used.ToArray();
-        return runes.Length >= 6 ? "" : string.Join(",", runes);
+        var spent = used.Union(banned ?? []).Count();
+        return spent >= 6 ? "" : string.Join(",", used);
     }
 
-    public static async Task TryMatch(RuneDbContext db, GameRules rules, ServerSettings server)
+    // Pairs two searching players if it can. Returns the new (not yet accepted) duel, or null when nobody was paired.
+    public static async Task<CombatMatch?> TryMatch(RuneDbContext db, GameRules rules, ServerSettings server)
     {
         var cutoff = DateTime.UtcNow.AddSeconds(-rules.QueueTimeoutSeconds);
         var waiting = await db.MatchQueue
@@ -615,8 +650,9 @@ public static class Duels
                 best.Entry.CombatMatchId = combat.Id;
                 await db.SaveChangesAsync();
                 Push.MatchFound(combat);
-                return;
+                return combat;
             }
         }
+        return null;
     }
 }

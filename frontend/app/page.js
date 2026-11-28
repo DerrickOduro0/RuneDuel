@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { announceToken, checkStatus, profileOpeners, request, screens, setFriendState, useMaintenanceState } from "./_game/api";
 import { ArenaScreen, MatchFoundOverlay, SearchScreen } from "./_game/arena";
+import { CodexPanel } from "./_game/codex";
 import { CombatScreen } from "./_game/combat";
+import { GauntletScreen } from "./_game/gauntlet";
+import { pollEvery, setLiveToken, stopLive, useLiveChange } from "./_game/live";
 import { ProfilePanel } from "./_game/profile";
 import { RankScreen } from "./_game/ranks";
 import { BuildScreen, RealmPage } from "./_game/realm";
@@ -25,6 +28,7 @@ export default function Home() {
   const pollRef = useRef(null);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [codexOpen, setCodexOpen] = useState(false);
   const [matchNotice, setMatchNotice] = useState("");
   const lastMatchStatus = useRef("idle");
   // Game content (classes, runes, forms, tips, arena modes, rules) comes from the server's database.
@@ -36,6 +40,10 @@ export default function Home() {
   // An open friend challenge code this player is hosting: { status, code, expiresInSeconds }.
   const [challenge, setChallenge] = useState(null);
   const challengePollRef = useRef(null);
+  // The Shade Gauntlet's floors, run and record, loaded when its screen opens.
+  const [gauntlet, setGauntlet] = useState(null);
+  const [gauntletError, setGauntletError] = useState("");
+  const [gauntletBusy, setGauntletBusy] = useState(false);
 
   const [contentError, setContentError] = useState("");
   const loadContent = useCallback(async () => {
@@ -99,7 +107,8 @@ export default function Home() {
   }
   function pollChallenge() {
     clearInterval(challengePollRef.current);
-    challengePollRef.current = setInterval(() => checkChallenge().catch(() => {}), 1500);
+    // A push says when a friend takes the code, so with the live connection this is only a slow safety net.
+    challengePollRef.current = pollEvery(() => checkChallenge().catch(() => {}), 1500, 10000);
   }
   useEffect(() => {
     if (!token || screen !== screens.arena) return;
@@ -198,6 +207,10 @@ export default function Home() {
         setScreen(screens.arena);
         return;
       }
+      if (savedScreen === screens.gauntlet) {
+        await openGauntlet(storedToken);
+        return;
+      }
       if (savedScreen === screens.build) {
         setScreen(screens.build);
         request("/realm", {}, storedToken).then(setRealm).catch(() => {});
@@ -229,6 +242,17 @@ export default function Home() {
   }, [loadProfile]);
 
   useEffect(() => () => clearInterval(pollRef.current), []);
+
+  // The live connection follows the login: opened on sign-in, given each refreshed token, closed on sign-out.
+  useEffect(() => { setLiveToken(token); }, [token]);
+  useEffect(() => () => stopLive(), []);
+  // Pushes for the search and friend codes. The duel screen listens for its own.
+  useLiveChange((change) => {
+    if (!token) return;
+    const resync = change.kind === "resync";
+    if ((change.kind === "matchmaking" || resync) && screen === screens.match) refreshMatch().catch(showError);
+    if ((change.kind === "challenge" || (resync && challenge)) && screen !== screens.combat) checkChallenge().catch(() => {});
+  });
 
   // Swap the login for a fresh one shortly after opening the game and every few hours, so an active player stays signed in.
   const signedIn = Boolean(token);
@@ -363,7 +387,9 @@ export default function Home() {
 
   function startMatchPolling(currentToken = token) {
     clearInterval(pollRef.current);
-    pollRef.current = setInterval(() => refreshMatch(currentToken).catch(showError), 800);
+    // Each check is also the search's heartbeat, and the server drops a searcher it has not heard from for
+    // QueueTimeoutSeconds (15), so even with the live connection the search checks in every 5 s.
+    pollRef.current = pollEvery(() => refreshMatch(currentToken).catch(showError), 800, 5000);
   }
 
   function openArena() {
@@ -514,8 +540,13 @@ export default function Home() {
     }
   }
 
-  async function loadMatchDetail(matchId) {
-    try { return await request(`/matches/${matchId}`, {}, token); } catch { return null; }
+  // part: "" for the round list, "replay" or "stats" for the replay viewer.
+  async function loadMatchDetail(matchId, part = "") {
+    try { return await request(`/matches/${matchId}${part ? `/${part}` : ""}`, {}, token); } catch { return null; }
+  }
+
+  async function loadDuelStats(last = 20) {
+    return await request(`/me/duel-stats?last=${last}`, {}, token);
   }
 
   async function loadHistory() {
@@ -538,6 +569,18 @@ export default function Home() {
       return true;
     } catch (value) {
       showError(value);
+      return false;
+    }
+  }
+
+  // Draft mode: ban one of the opponent's runes before turn 1.
+  async function banRune(rune) {
+    try {
+      setCombat(await request(`/combat/${combat.matchId}/ban`, { method: "POST", body: JSON.stringify({ rune }) }, token));
+      return true;
+    } catch (value) {
+      showError(value);
+      await refreshCombat();
       return false;
     }
   }
@@ -615,6 +658,41 @@ export default function Home() {
     }
   }
 
+  // The Shade Gauntlet: a ladder of Shade duels. Each action returns the duel to open, if there is one.
+  async function loadGauntlet(currentToken = token) {
+    try {
+      setGauntlet(await request("/gauntlet", {}, currentToken));
+      setGauntletError("");
+    } catch (value) {
+      setGauntletError(value.message || "Could not load the Gauntlet.");
+    }
+  }
+
+  async function openGauntlet(currentToken = token) {
+    setError("");
+    setScreen(screens.gauntlet);
+    refreshActive(currentToken);
+    await loadGauntlet(currentToken);
+  }
+
+  async function gauntletAction(path) {
+    setGauntletBusy(true);
+    setError("");
+    try {
+      const data = await request(`/gauntlet/${path}`, { method: "POST" }, token);
+      if (data.matchId) { await openCombat(data.matchId); return; }
+      setGauntlet(data);
+      await refreshActive();
+      await refreshProfile();
+    } catch (value) {
+      if (value.status === 409) await refreshActive();
+      setGauntletError(value.message || "The Gauntlet could not do that.");
+      await loadGauntlet();
+    } finally {
+      setGauntletBusy(false);
+    }
+  }
+
   async function continueDuel() {
     if (!activeDuel) return;
     await openCombat(activeDuel.matchId);
@@ -684,6 +762,8 @@ export default function Home() {
 
   function openRealm(page) {
     if (page === "settings") { setSettingsOpen(true); return; }
+    // The codex opens over whatever screen the player is on.
+    if (page === "codex") { if (!content) loadContent(); setCodexOpen(true); return; }
     if (page === "arena") { openArena(); return; }
     if (page === "rankings") { openLeague(); return; }
     if (page === "inventory" || page === "build") {
@@ -738,15 +818,17 @@ export default function Home() {
       {screen === screens.classes && <ClassSelection classes={classes} loading={loading} onChoose={chooseClass} />}
       {screen === screens.home && profile && <HomeScreen profile={profile} duel={activeDuel} onTutorial={() => startShade("tutorial")} onSkipTutorial={() => finishTutorial(false)} onContinue={continueDuel} onForfeit={forfeitDuel} notice={matchNotice} onLogout={logout} onMatch={openArena} onLeague={openLeague} onResult={recordResult} onWheel={turnWheel} onNavigate={openRealm} />}
       {screen === screens.build && profile && <BuildScreen profile={profile} content={content} realm={realm} busy={realmBusy} notice={realmNotice} onAction={realmAction} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
-      {screen === screens.arena && profile && <ArenaScreen profile={profile} content={content} contentError={contentError} onRetryContent={loadContent} duel={activeDuel} onContinue={continueDuel} onForfeit={forfeitDuel} notice={matchNotice} onBack={() => setScreen(screens.home)} onFind={findMatch} onShade={startShade} challenge={challenge} onCreateChallenge={createChallenge} onCancelChallenge={cancelChallenge} onJoinChallenge={joinChallenge} onNavigate={openRealm} onLogout={logout} />}
+      {screen === screens.arena && profile && <ArenaScreen profile={profile} content={content} contentError={contentError} onRetryContent={loadContent} duel={activeDuel} onContinue={continueDuel} onForfeit={forfeitDuel} notice={matchNotice} onBack={() => setScreen(screens.home)} onFind={findMatch} onShade={startShade} onGauntlet={() => openGauntlet()} challenge={challenge} onCreateChallenge={createChallenge} onCancelChallenge={cancelChallenge} onJoinChallenge={joinChallenge} onNavigate={openRealm} onLogout={logout} />}
+      {screen === screens.gauntlet && profile && <GauntletScreen profile={profile} gauntlet={gauntlet} error={gauntletError} busy={gauntletBusy} duel={activeDuel} onStart={() => gauntletAction("start")} onContinue={() => gauntletAction("continue")} onAbandon={() => gauntletAction("abandon")} onRetry={() => loadGauntlet()} onBack={openArena} onHome={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
       {screen === screens.match && <>
         <SearchScreen match={match} tips={content?.tips || []} onCancel={cancelMatch} onShade={shadeFromSearch} profile={profile} onNavigate={openRealm} onLogout={logout} />
         {match.status === "found" && <MatchFoundOverlay match={match} error={error} onAccept={acceptMatch} onDecline={cancelMatch} />}
         {matchNotice && <div className="toast" role="status">{matchNotice}</div>}
       </>}
-      {screen === screens.combat && combat && <CombatScreen key={combat.matchId} settings={settings} content={content} combat={combat} onSubmit={submitCombatAction} onShape={shapeDice} onTalisman={useTalisman} onRefresh={refreshCombat} onGiveUp={giveUpCombat} onClaimWin={claimWin} onRematch={startShade} onAskRematch={requestRematch} onFindCasual={() => findMatch("casual")} onLoadRounds={loadMatchDetail} onTutorialEnd={finishTutorial} onHome={() => { setScreen(screens.home); }} onLeague={openLeague} />}
-      {screen === screens.league && profile && <RankScreen league={league} content={content} profile={profile} loadHistory={loadHistory} loadRounds={loadMatchDetail} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
+      {screen === screens.combat && combat && <CombatScreen key={combat.matchId} settings={settings} content={content} combat={combat} onSubmit={submitCombatAction} onShape={shapeDice} onTalisman={useTalisman} onRefresh={refreshCombat} onGiveUp={giveUpCombat} onClaimWin={claimWin} onRematch={startShade} onAskRematch={requestRematch} onFindCasual={() => findMatch(combat.mode === "draft" || combat.mode === "trial" ? combat.mode : "casual")} onBan={banRune} onLoadRounds={loadMatchDetail} onTutorialEnd={finishTutorial} onGauntlet={() => openGauntlet()} onHome={() => { setScreen(screens.home); }} onLeague={openLeague} />}
+      {screen === screens.league && profile && <RankScreen league={league} content={content} profile={profile} loadHistory={loadHistory} loadRounds={loadMatchDetail} loadStats={loadDuelStats} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
       {screen === screens.realm && profile && <RealmPage page={realmPage} content={content} profile={profile} classes={classes} league={league} realm={realm} busy={realmBusy} notice={realmNotice} onAction={realmAction} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} onLeague={openLeague} token={token} challenge={challenge} onChallengeFriend={challengeFriend} onCancelChallenge={cancelChallenge} onAnswerInvite={answerInvite} onFriendsChanged={refreshFriends} />}
+      {codexOpen && <CodexPanel content={content} onClose={() => setCodexOpen(false)} />}
       {settingsOpen && profile && <SettingsModal profile={profile} token={token} settings={settings} defaults={content?.settingsDefaults} onChange={updateSettings} onClose={() => setSettingsOpen(false)} onLogout={() => { setSettingsOpen(false); logout(); }} />}
     </main>
   );
