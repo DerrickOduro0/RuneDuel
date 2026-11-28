@@ -68,6 +68,28 @@ Keep the private key secret: never put it in the repository. Keep both keys the 
 
 To try notifications locally, set the same three values as environment variables before starting the API (PowerShell: `$env:WebPush__PublicKey="..."`, and the same for `WebPush__PrivateKey` and `WebPush__Subject`), and run the front end with `npm run build && npm start`: the service worker is left out of `next dev`. Browsers allow notifications on `http://localhost`. On iPhone and iPad, notifications only work after the game is added to the Home Screen.
 
+## 6. Proxy secret (protects the login limits)
+
+Logins and sign-ups are rate-limited per player address. Calls that come through the game's pages on Vercel carry the real address, but anyone can also call the Render server directly and claim any address they like. A shared secret lets the server tell the two apart.
+
+1. Make a long random value once, for example in PowerShell:
+
+   ```
+   [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
+   ```
+
+2. In Render, on the service's **Environment** tab, set `Network__ProxySecret` to it.
+3. In Vercel, under **Settings > Environment Variables**, set `PROXY_SECRET` to the same value, then redeploy.
+4. Check it: sign in to the live game as an admin, open the browser's developer console on that tab and run
+
+   ```
+   fetch("/api/v1/admin/request-info", { headers: { Authorization: "Bearer " + localStorage.runeToken } }).then(r => r.json()).then(console.log)
+   ```
+
+   `proxySecretSet` and `cameThroughProxy` should both be `true`, and `rateLimitAddress` should be your own address.
+
+Until both are set the server keeps working as before and logs a warning at start-up. If the secret is set on Render but not on Vercel, every player counts as one address and sign-ups will hit the limit, so set Vercel first or both together.
+
 ## Everyday use
 
 - **Updates:** push to GitHub. Render and Vercel both rebuild by themselves.

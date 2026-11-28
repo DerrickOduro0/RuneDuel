@@ -90,6 +90,9 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+ClientAddresses.Options = ClientAddressOptions.From(app.Configuration);
+if (!app.Environment.IsDevelopment() && ClientAddresses.Options.ProxySecret is null)
+    app.Logger.LogWarning("Network:ProxySecret is not set, so login and sign-up limits trust X-Forwarded-For from anyone. Set it here and PROXY_SECRET on the front end (see DEPLOY.md).");
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();

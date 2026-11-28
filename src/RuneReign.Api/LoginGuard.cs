@@ -41,11 +41,6 @@ public static class LoginGuard
 
     public static void Clear(string identifier) => failures.TryRemove(identifier.ToLowerInvariant(), out _);
 
-    // The player's address. Behind Vercel and Render the real one is the first entry of X-Forwarded-For.
-    public static string ClientAddress(HttpContext http)
-    {
-        var forwarded = http.Request.Headers["X-Forwarded-For"].ToString();
-        if (!string.IsNullOrWhiteSpace(forwarded)) return forwarded.Split(',')[0].Trim();
-        return http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-    }
+    // The player's address, worked out so a caller cannot pick it (see ClientAddresses).
+    public static string ClientAddress(HttpContext http) => ClientAddresses.Of(http);
 }

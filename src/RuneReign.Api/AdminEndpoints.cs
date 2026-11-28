@@ -200,6 +200,17 @@ public static class AdminEndpoints
 
         // ---- Game settings ----
         // Maintenance rows are managed on their own tab, so they are left out here.
+        // What this server sees of the admin's own request: for checking the proxy secret and address headers after hosting changes.
+        admin.MapGet("/request-info", (HttpContext http) => Results.Ok(new
+        {
+            rateLimitAddress = ClientAddresses.Of(http),
+            cameThroughProxy = ClientAddresses.CameThroughProxy(http, ClientAddresses.Options.ProxySecret),
+            proxySecretSet = ClientAddresses.Options.ProxySecret is not null,
+            xForwardedFor = http.Request.Headers["X-Forwarded-For"].ToString(),
+            clientIpHeaders = ClientAddresses.Options.ClientIpHeaders.ToDictionary(h => h, h => http.Request.Headers[h].ToString()),
+            remoteAddress = http.Connection.RemoteIpAddress?.ToString()
+        }));
+
         admin.MapGet("/settings", async (RuneDbContext db) =>
             Results.Ok(await db.GameSettings.AsNoTracking().Where(x => !Maintenance.Keys.Contains(x.Key)).OrderBy(x => x.Key).Select(x => new { x.Key, x.Value, x.Description }).ToListAsync()));
 
