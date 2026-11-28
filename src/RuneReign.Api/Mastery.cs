@@ -63,9 +63,9 @@ public static class Mastery
         frameKey = level == MaxLevel ? FrameKeyFor(className) : null
     };
 
-    // Only real PvP counts. The Shade, the tutorial and any future practice modes do not.
+    // Only real PvP counts (Draft and Weekly Trials included). The Shade, the tutorial and the Gauntlet do not.
     public static bool Counts(CombatMatch match) =>
-        match.ShadeDifficulty is null && match.Mode is DuelMode.Ranked or DuelMode.Casual or DuelMode.Friend;
+        match.ShadeDifficulty is null && match.Mode is DuelMode.Ranked or DuelMode.Casual or DuelMode.Friend or DuelMode.Draft or DuelMode.Trial;
 
     public static int DuelXp(Guid playerId, Guid? winnerId)
     {
