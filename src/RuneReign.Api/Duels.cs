@@ -242,7 +242,13 @@ public static class Duels
             Id = Guid.NewGuid(), MatchId = match.Id, Turn = match.Turn,
             RuneA = a.Rune, FormA = a.Form, StateA = a.State,
             RuneB = b.Rune, FormB = b.Form, StateB = b.State,
-            HpA = result.PlayerA.Hp, HpB = result.PlayerB.Hp, Log = result.Log
+            HpA = result.PlayerA.Hp, HpB = result.PlayerB.Hp, Log = result.Log,
+            ShieldA = match.ShieldA, ShieldB = match.ShieldB, ManaA = match.ManaA, ManaB = match.ManaB,
+            DamageToA = result.DamageToA, DamageToB = result.DamageToB,
+            TalismanFiredA = match.TalismanFiredA, TalismanFiredB = match.TalismanFiredB,
+            RerolledA = match.PendingRerollA, RerolledB = match.PendingRerollB,
+            PickedFormA = match.PendingFormA is not null, PickedFormB = match.PendingFormB is not null,
+            ShiftA = a.D8Adjustment, ShiftB = b.D8Adjustment
         });
         match.StatesA = AddHistory(match.StatesA, a.State);
         match.StatesB = AddHistory(match.StatesB, b.State);

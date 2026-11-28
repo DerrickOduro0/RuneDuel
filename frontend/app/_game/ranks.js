@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { WorldBottomNav, WorldTopbar } from "./world";
+import { DuelHabits, ReplayButton } from "./replay";
 
 /* ---------- Ranks ---------- */
-export function RankScreen({ league, content, profile, loadHistory, loadRounds, onBack, onNavigate, onLogout }) {
+export function RankScreen({ league, content, profile, loadHistory, loadRounds, loadStats, onBack, onNavigate, onLogout }) {
   const [tab, setTab] = useState("ladder");
   const leaders = league?.leaderboard || [];
   const myIndex = leaders.findIndex((item) => item.username === profile.username);
@@ -48,7 +49,7 @@ export function RankScreen({ league, content, profile, loadHistory, loadRounds, 
         {leaders.length === 0 && <p className="muted">No ranked mages yet.</p>}
         {leaders.map((item, index) => <div className={`leader-row ${index < 3 ? "top-rank" : ""} ${item.username === profile.username ? "is-me" : ""}`} key={item.username}><span className={`rank-number rank-${index + 1}`}>{index + 1}</span><span className="leader-avatar">{item.username.slice(0, 1).toUpperCase()}</span><div className="leader-player"><strong>{item.username}</strong><span>{item.className || "Unbound mage"}</span></div><div className="leader-league"><strong>{item.leagueName}</strong><span>League {item.league}</span></div><strong className="leader-points">{item.points}<small> pts</small></strong></div>)}
       </div>}
-      {tab === "history" && <HistoryList loadHistory={loadHistory} loadRounds={loadRounds} />}
+      {tab === "history" && <><DuelHabits loadStats={loadStats} /><HistoryList loadHistory={loadHistory} loadRounds={loadRounds} /></>}
       {league && tab === "fame" && <div className="hall-card"><div className="hall-icon">✦</div><div><div className="eyebrow">HALL OF FAME</div><h3>Past champions</h3>{league.hallOfFame.length ? <ul>{league.hallOfFame.map((item) => <li key={`${item.seasonName}-${item.username}`}><strong>{item.username}</strong><span>{item.seasonName}</span></li>)}</ul> : <p className="muted">The first crown is waiting. Finish a season at #1 with at least {content?.rules?.minimumChampionMatches ?? 30} matches to claim it.</p>}</div></div>}
     </section>
     <WorldBottomNav active="" onHome={onBack} onNavigate={onNavigate} />
@@ -100,7 +101,10 @@ export function ResultSummary({ combat, onLoadRounds }) {
     {result?.levelUp && <p className="result-levelup"><b>Level {result.levelUp.level}!</b> +{result.levelUp.coins} coins{result.levelUp.gems ? ` · +${result.levelUp.gems} gems` : ""}</p>}
     {result?.leagueChange > 0 && <p className="result-promo">Promoted! You climbed {result.leagueChange} league{result.leagueChange > 1 ? "s" : ""}.</p>}
     {result?.leagueChange < 0 && <p className="result-demo">You dropped a league. Win your way back.</p>}
-    <button type="button" className="secondary result-rounds-toggle" onClick={toggle} aria-expanded={open}>{open ? "Hide rounds" : "Round by round"}</button>
+    <div className="result-actions">
+      <button type="button" className="secondary result-rounds-toggle" onClick={toggle} aria-expanded={open}>{open ? "Hide rounds" : "Round by round"}</button>
+      {onLoadRounds && <ReplayButton matchId={combat.matchId} loadReplay={(id) => onLoadRounds(id, "replay")} className="secondary result-rounds-toggle" />}
+    </div>
     {open && <RoundsList rounds={rounds} />}
   </div>;
 }
@@ -127,7 +131,10 @@ export function HistoryList({ loadHistory, loadRounds }) {
         {item.practice || item.mode === "friend" ? <span className="history-delta muted">{item.xp ? <b className="is-xp">+{item.xp} XP</b> : null}<small>No points</small></span> : item.mode === "casual" ? <span className="history-delta"><b className="is-up">+{item.coins} coins</b><small>Casual · no points · +{item.xp ?? 0} XP</small></span> : <span className="history-delta"><b className={item.pointsDelta >= 0 ? "is-up" : "is-down"}>{signed(item.pointsDelta)} pts</b><small>{signed(item.ratingDelta)} rating · +{item.coins} coins · +{item.xp ?? 0} XP</small></span>}
         <time className="history-time">{new Date(String(item.completedAtUtc).endsWith("Z") ? item.completedAtUtc : `${item.completedAtUtc}Z`).toLocaleDateString()}</time>
       </button>
-      {openId === item.matchId && <RoundsList rounds={rounds[item.matchId]} />}
+      {openId === item.matchId && <>
+        <RoundsList rounds={rounds[item.matchId]} />
+        <div className="history-replay"><ReplayButton matchId={item.matchId} loadReplay={(id) => loadRounds(id, "replay")} /></div>
+      </>}
     </article>)}
   </div>;
 }

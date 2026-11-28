@@ -12,6 +12,9 @@ public static class MatchHistoryEndpoints
 {
     public static void MapMatchHistoryEndpoints(this WebApplication app)
     {
+        // Replays and stats live in their own file but belong with history.
+        app.MapMatchReplayEndpoints();
+
         // Match history: the player's finished duels, newest first.
         app.MapGet("/api/v1/matches", async (ClaimsPrincipal user, RuneDbContext db, int? take) =>
         {
