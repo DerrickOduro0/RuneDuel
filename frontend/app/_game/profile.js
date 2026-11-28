@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { announceToken, request } from "./api";
 import { signed } from "./ranks";
 import { Avatar } from "./ui";
+import { MasteryList } from "./mastery";
 
 // Crops a picture to a centred square and shrinks it to 256 x 256, so uploads stay small whatever the phone camera produced.
 export async function squareAvatar(file) {
@@ -92,7 +93,7 @@ export function ProfilePanel({ token, username, me, onClose, onChanged, onLogout
           </div>
           <div className="profile-id">
             <h2>{data.username}</h2>
-            <p className="profile-sub">{data.className || "No class yet"} · {data.league.name}</p>
+            <p className="profile-sub">{data.mastery?.title ? <b className="profile-title">{data.mastery.title}</b> : data.className || "No class yet"} · {data.league.name}</p>
             {own && editingMotto
               ? <form className="profile-motto-edit" onSubmit={(event) => { event.preventDefault(); run(() => request("/me/profile", { method: "PUT", body: JSON.stringify({ motto }) }, token), "Motto saved.").then(() => setEditingMotto(false)); }}>
                   <input value={motto} maxLength={60} autoFocus placeholder="A line about you (60 characters)" onChange={(event) => setMotto(event.target.value)} />
@@ -131,6 +132,12 @@ export function ProfilePanel({ token, username, me, onClose, onChanged, onLogout
             {tile("Win streak", data.streak.current, `Best ${data.streak.best}`)}
           </div>
         </section>
+
+        {data.mastery && <section className="profile-section">
+          <h3>Class mastery</h3>
+          <MasteryList mastery={data.mastery} compact />
+          {data.seasonBadges?.length > 0 && <div className="profile-badges">{data.seasonBadges.map((b) => <span key={b.badgeKey} className="season-badge" title={b.badgeKey}>Season {b.season} · League {b.league}</span>)}</div>}
+        </section>}
 
         <section className="profile-section">
           <h3>Collection</h3>

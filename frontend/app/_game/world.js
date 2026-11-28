@@ -118,7 +118,7 @@ export function DuelBanner({ duel, home = false, onContinue, onForfeit }) {
         ? <><button className="danger" onClick={() => { setConfirming(false); onForfeit(); }}>Yes, end it</button><button className="secondary" onClick={() => setConfirming(false)}>Keep it</button></>
         : <><button onClick={onContinue}>Continue match</button><button className="secondary" onClick={() => setConfirming(true)}>End match</button></>}
     </div>
-    {confirming && <p className="duel-banner-warn">{duel.practice ? "This is a practice duel, so ending it changes nothing." : "Ending the match counts as a loss and gives your opponent the win."}</p>}
+    {confirming && <p className="duel-banner-warn">{duel.mode === "gauntlet" ? "Ending it ends your Gauntlet run. You keep the rewards from floors already cleared." : duel.practice ? "This is a practice duel, so ending it changes nothing." : "Ending the match counts as a loss and gives your opponent the win."}</p>}
   </div>;
 }
 

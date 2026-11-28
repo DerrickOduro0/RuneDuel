@@ -265,6 +265,22 @@ public class OpenDiceTests
         Assert.All(Enumerable.Range(0, 50), _ => Assert.Equal(all[5], CombatEngine.RollRune("Flamecaller", used, random)));
         Assert.Contains(CombatEngine.RollRune("Flamecaller", all.ToList(), random), all);
     }
+
+    [Fact]
+    public void Banned_runes_never_roll_even_when_every_other_face_is_used()
+    {
+        var random = new Random(3);
+        var all = CombatEngine.GetRunes("Frostwarden");
+        var banned = new[] { all[0] };
+        // Nothing used: the ban alone keeps the face off the die.
+        Assert.All(Enumerable.Range(0, 200), _ => Assert.NotEqual(all[0], CombatEngine.RollRune("Frostwarden", [], random, banned)));
+        // Every other face used: the used rule gives way, the ban does not.
+        var used = all.Skip(1).ToList();
+        Assert.All(Enumerable.Range(0, 200), _ => Assert.NotEqual(all[0], CombatEngine.RollRune("Frostwarden", used, random, banned)));
+        // Four used plus the one being rerolled: only the last free face is left.
+        var current = all[5];
+        Assert.All(Enumerable.Range(0, 50), _ => Assert.Equal(all[1], CombatEngine.RollRune("Frostwarden", [.. all.Skip(2).Take(3), current], random, banned)));
+    }
 }
 
 public class ExpandedGearTests

@@ -44,13 +44,33 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         ValidateAudience = false,
         ClockSkew = TimeSpan.FromMinutes(1)
     };
-    options.Events = new JwtBearerEvents { OnTokenValidated = Sessions.Validate };
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = Sessions.Validate,
+        // Browsers cannot put headers on a WebSocket, so the live connection sends its login as ?access_token=.
+        // Only the hub reads it from there; every REST endpoint still needs the Authorization header.
+        OnMessageReceived = context =>
+        {
+            var queryToken = context.Request.Query["access_token"].ToString();
+            if (queryToken.Length > 0 && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                context.Token = queryToken;
+            return Task.CompletedTask;
+        }
+    };
 });
 Sessions.Configure(jwtKey);
 builder.Services.AddAuthorization();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddHostedService<WheelWorker>();
+// Live updates: the hub pushes "changed" hints, and the sweep resolves PvP turns whose timer ran out.
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<GameEvents>();
+builder.Services.AddHostedService<TurnSweeper>();
+// The game's pages are served from another site, and its REST calls go through that site's proxy, which cannot carry
+// a WebSocket. So the browser opens the live connection straight to this server. Any site may: the login travels in
+// the URL, not in a cookie, so another site cannot borrow a player's session through it.
+builder.Services.AddCors(options => options.AddPolicy("live", policy => policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 // Limits how fast one address can try to log in or make accounts, so passwords cannot be guessed at speed.
 builder.Services.AddRateLimiter(options =>
 {
@@ -79,6 +99,7 @@ app.MapGet("/api/v1/status", () => Results.Ok(Maintenance.Status()));
 // The game itself is the Next.js front end. Opening the server's own address shows a short note instead of a page.
 app.MapGet("/", () => Results.Text("Rune Duel game server is running. Play the game on the front-end site.", "text/plain"));
 app.UseRateLimiter();
+app.UseCors();
 app.UseAuthentication();
 app.UseMaintenance();
 app.UseAuthorization();
@@ -119,9 +140,11 @@ app.MapForgeEndpoints();
 app.MapAccountEndpoints();
 app.MapMatchmakingEndpoints();
 app.MapCombatEndpoints();
+app.MapGauntletEndpoints();
 app.MapMatchHistoryEndpoints();
 app.MapChallengeEndpoints();
 app.MapTestEndpoints();
+app.MapHub<GameHub>(GameHub.Path).RequireCors("live");
 
 app.Run();
 
