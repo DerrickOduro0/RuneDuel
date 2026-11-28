@@ -524,8 +524,13 @@ export default function Home() {
     }
   }
 
-  async function loadMatchDetail(matchId) {
-    try { return await request(`/matches/${matchId}`, {}, token); } catch { return null; }
+  // part: "" for the round list, "replay" or "stats" for the replay viewer.
+  async function loadMatchDetail(matchId, part = "") {
+    try { return await request(`/matches/${matchId}${part ? `/${part}` : ""}`, {}, token); } catch { return null; }
+  }
+
+  async function loadDuelStats(last = 20) {
+    return await request(`/me/duel-stats?last=${last}`, {}, token);
   }
 
   async function loadHistory() {
@@ -754,7 +759,7 @@ export default function Home() {
         {matchNotice && <div className="toast" role="status">{matchNotice}</div>}
       </>}
       {screen === screens.combat && combat && <CombatScreen key={combat.matchId} settings={settings} content={content} combat={combat} onSubmit={submitCombatAction} onShape={shapeDice} onTalisman={useTalisman} onRefresh={refreshCombat} onGiveUp={giveUpCombat} onClaimWin={claimWin} onRematch={startShade} onAskRematch={requestRematch} onFindCasual={() => findMatch("casual")} onLoadRounds={loadMatchDetail} onTutorialEnd={finishTutorial} onHome={() => { setScreen(screens.home); }} onLeague={openLeague} />}
-      {screen === screens.league && profile && <RankScreen league={league} content={content} profile={profile} loadHistory={loadHistory} loadRounds={loadMatchDetail} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
+      {screen === screens.league && profile && <RankScreen league={league} content={content} profile={profile} loadHistory={loadHistory} loadRounds={loadMatchDetail} loadStats={loadDuelStats} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
       {screen === screens.realm && profile && <RealmPage page={realmPage} content={content} profile={profile} classes={classes} league={league} realm={realm} busy={realmBusy} notice={realmNotice} onAction={realmAction} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} onLeague={openLeague} token={token} challenge={challenge} onChallengeFriend={challengeFriend} onCancelChallenge={cancelChallenge} onAnswerInvite={answerInvite} onFriendsChanged={refreshFriends} />}
       {settingsOpen && profile && <SettingsModal profile={profile} settings={settings} defaults={content?.settingsDefaults} onChange={updateSettings} onClose={() => setSettingsOpen(false)} onLogout={() => { setSettingsOpen(false); logout(); }} />}
     </main>
