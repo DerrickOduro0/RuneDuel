@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Die3D, useDieSize } from "./dice";
 import { ResultSummary } from "./ranks";
 import { MageFigure, StatChips, TalismanMedal } from "./ui";
+import { pollEvery, useLiveChange } from "./live";
 import { DEFAULT_SETTINGS } from "./world";
+import { BanScreen, RuneStrip, classRunes } from "./draft";
 
 /* ---------- the ring of three circles ---------- */
 // Icons are artwork, so they stay in the client. What each state beats comes from the server.
@@ -175,7 +177,7 @@ export function RematchActions({ combat, onAskRematch, onFindCasual }) {
   const r = combat.rematch;
   const name = combat.opponent;
   if (r?.matchId) return <button disabled>Starting rematch…</button>;
-  if (!r?.available) return combat.mode === "casual" || combat.mode === "trial" ? <button className="secondary" onClick={onFindCasual}>Find another</button> : null;
+  if (!r?.available) return combat.mode === "casual" || combat.mode === "draft" || combat.mode === "trial" ? <button className="secondary" onClick={onFindCasual}>Find another</button> : null;
   if (r.mine) return <button className="secondary" disabled>Waiting for {name}…</button>;
   if (r.theirs) return <button className="rematch-ready" onClick={onAskRematch}>Accept rematch</button>;
   return <button className="secondary" onClick={onAskRematch}>Rematch</button>;
@@ -202,7 +204,25 @@ export function TurnTimer({ secondsLeft, total, turn, done }) {
   </span>;
 }
 
-export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onShape, onTalisman, onRefresh, onGiveUp, onClaimWin, onHome, onLeague, onRematch, onAskRematch, onFindCasual, onLoadRounds, onTutorialEnd }) {
+// Draft duels open on the ban screen. Once both bans are in, the reveal shows for a moment, then the duel table.
+export function CombatScreen(props) {
+  const { combat } = props;
+  const phase = combat.draft?.phase;
+  const wasBanning = useRef(phase === "ban");
+  const [revealing, setRevealing] = useState(false);
+  useEffect(() => {
+    if (!wasBanning.current || phase !== "done") return undefined;
+    wasBanning.current = false;
+    setRevealing(true);
+    const id = setTimeout(() => setRevealing(false), 4000);
+    return () => clearTimeout(id);
+  }, [phase]);
+  if (phase === "ban" || revealing)
+    return <BanScreen combat={combat} content={props.content} onBan={props.onBan} onRefresh={props.onRefresh} revealed={phase !== "ban"} onContinue={() => setRevealing(false)} />;
+  return <DuelTable {...props} />;
+}
+
+function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onShape, onTalisman, onRefresh, onGiveUp, onClaimWin, onHome, onLeague, onRematch, onAskRematch, onFindCasual, onLoadRounds, onTutorialEnd, onGauntlet }) {
   const tutorial = combat.practice === "tutorial";
   const [coachStep, setCoachStep] = useState(tutorial ? 0 : -1);
   const tutorialEnded = useRef(false);
@@ -347,9 +367,15 @@ export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onS
     later(() => setModes((current) => ({ ...current, ...Object.fromEntries(keys.map((k) => [k, "rest"])) })), 1700);
   }, [combat]);
 
+  // The server pushes a hint the moment the opponent moves (or a turn times out); then the table is read again.
+  // Polling stays as a safety net: every 2 s without the live connection, every 10 s with it (often enough that the
+  // opponent never sees this player as away).
+  useLiveChange((change) => {
+    if (change.kind === "resync" || (change.kind === "combat" && change.matchId === combat.matchId)) onRefresh();
+  });
   useEffect(() => {
     if (combat.winner || combat.status === "finished") return undefined;
-    const timer = setInterval(() => { onRefresh(); }, 2000);
+    const timer = pollEvery(() => { onRefresh(); }, 2000, 10000);
     return () => clearInterval(timer);
   }, [combat.winner, combat.status, combat.matchId]);
 
@@ -357,7 +383,7 @@ export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onS
   const rematchOpen = combat.status === "finished" && combat.rematch?.available;
   useEffect(() => {
     if (!rematchOpen) return undefined;
-    const timer = setInterval(() => { onRefresh(); }, 1500);
+    const timer = pollEvery(() => { onRefresh(); }, 1500, 10000);
     return () => clearInterval(timer);
   }, [rematchOpen, combat.matchId]);
 
@@ -454,7 +480,7 @@ export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onS
     <header className="duel-top">
       <div className="duel-bar">
         <button className="hud-icon pause-button" onClick={() => setPaused(true)} aria-label="Pause combat">Ⅱ</button>
-        <div className="duel-title"><span className="eyebrow">{combat.practice ? `PRACTICE · ${combat.practice.toUpperCase()} SHADE` : "RUNE DUEL"}</span><strong>{shown.status === "finished" ? "Duel finished" : `Turn ${shown.turn}`}</strong>
+        <div className="duel-title"><span className="eyebrow">{combat.mode === "gauntlet" ? `SHADE GAUNTLET · ${combat.practice.toUpperCase()} SHADE` : combat.practice ? `PRACTICE · ${combat.practice.toUpperCase()} SHADE` : combat.mode === "draft" ? "DRAFT DUEL" : "RUNE DUEL"}</span><strong>{shown.status === "finished" ? "Duel finished" : `Turn ${shown.turn}`}</strong>
           {combat.trial && <span className="trial-badge" title={combat.trial.description}><b>{combat.trial.name}</b> {combat.trial.rule}</span>}
           {!finished && combat.status !== "finished" && typeof combat.turnSecondsLeft === "number" && <TurnTimer secondsLeft={combat.turnSecondsLeft} total={combat.turnSeconds} turn={combat.turn} done={submitted} />}</div>
         <div className="duel-actions"><span className="combat-class-badge">{combat.myClass}</span><button className="hud-icon" onClick={onLeague} aria-label="View league">♜</button></div>
@@ -483,6 +509,7 @@ export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onS
           <strong className="rune-card-rune">{mine?.rune || "…"}{tags(mine) && <i className="rune-card-marks" title="↻ rerolled · ★ form picked · ⇅ shifted">{tags(mine)}</i>}</strong>
           <span className="rune-card-form" key={`m-${mine?.form}`}>{mine?.form || "Rolling…"}{myCommit && !finished && <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit}</em>}</span>
           {formInfo(mine?.form)?.blurb && <small className="rune-card-blurb">{formInfo(mine?.form).blurb}</small>}
+          {!finished && <RuneStrip runes={classRunes(content, combat.myClass)} banned={combat.draft?.bannedFromMe} label="Your rune die" />}
           {!finished && shown.myTalisman && <DuelTalisman talisman={shown.myTalisman} mine disabled={locked || shaping || settling} myMana={myMana} myHp={shown.myHp} onUse={talismanUse} />}
           {!locked && !finished && <div className="shape-tray" role="group" aria-label="Shape your rune">
             <button type="button" disabled={!canReroll || shaping || settling} onClick={() => shape("reroll")} title={isFlamecaller ? "Flamecallers pay 1 HP to reroll their rune" : `Reroll your rune for ${rerollCost} mana`}>{mine?.rerolled ? "Rerolled" : <>↻ Reroll <b>{freeReroll ? "Free" : isFlamecaller ? "1 HP" : `${rerollCost}◈`}</b></>}</button>
@@ -516,6 +543,7 @@ export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onS
           <strong className="rune-card-rune">{theirs?.rune || "…"}{tags(theirs) && <i className="rune-card-marks">{tags(theirs)}</i>}</strong>
           <span className="rune-card-form" key={`t-${theirs?.form}`}>{theirs?.form || "Rolling…"}{theirCommit && !finished && <em className={`state-tag type-${theirCommit.toLowerCase()}`}>{theirCommit}</em>}</span>
           {formInfo(theirs?.form)?.blurb && <small className="rune-card-blurb">{formInfo(theirs?.form).blurb}</small>}
+          {!finished && <RuneStrip runes={classRunes(content, combat.opponentClass)} banned={combat.draft?.myBan} label={`${combat.opponent}'s rune die`} />}
           {!finished && shown.opponentTalisman && <DuelTalisman talisman={shown.opponentTalisman} />}
           {!finished && <div className="shape-tray opp-tray" aria-label="Their recent states">
             <span className="tray-label">Last played</span>
@@ -549,11 +577,11 @@ export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onS
 
     <footer className="duel-controls">
       {finished ? <div className={`duel-finished ${shown.draw ? "is-draw" : shown.winner === "me" ? "is-win" : "is-loss"}`}>
-        <span className="duel-finished-tag">{combat.practice ? "Practice duel" : combat.mode === "friend" ? "Friend duel" : combat.mode === "casual" ? "Casual duel" : combat.mode === "trial" ? `Rune Trial · ${combat.trial?.name || "weekly rules"}` : "Ranked duel"}</span>
+        <span className="duel-finished-tag">{combat.mode === "gauntlet" ? "Shade Gauntlet" : combat.practice ? "Practice duel" : combat.mode === "friend" ? "Friend duel" : combat.mode === "casual" ? "Casual duel" : combat.mode === "draft" ? "Draft duel" : combat.mode === "trial" ? `Rune Trial · ${combat.trial?.name || "weekly rules"}` : "Ranked duel"}</span>
         <h3>{shown.draw ? "Draw" : shown.winner === "me" ? "Victory!" : "Defeat"}</h3>
-        <p>{tutorial ? "Tutorial complete. You are ready for the arena." : combat.practice ? "Practice duel against the Shade. Nothing in your league or quests has changed." : combat.mode === "friend" ? "Friend duel. Nothing in your league, rating or coins has changed." : combat.mode === "casual" ? "Casual duel. No league points or rating change." : combat.mode === "trial" ? "Rune Trial. No league points or rating change; your first trial wins each week pay bonus coins." : shown.draw ? "Both mages fell together. No league points change." : "The duel is over. Here is what it changed."}</p>
+        <p>{tutorial ? "Tutorial complete. You are ready for the arena." : combat.mode === "gauntlet" ? (shown.winner === "me" ? "Floor cleared. Your HP carries on, with a little healing, to the next floor." : "The Gauntlet run is over. Rewards from cleared floors are yours to keep.") : combat.practice ? "Practice duel against the Shade. Nothing in your league or quests has changed." : combat.mode === "friend" ? "Friend duel. Nothing in your league, rating or coins has changed." : combat.mode === "casual" ? "Casual duel. No league points or rating change." : combat.mode === "draft" ? "Draft duel. No league points or rating change." : combat.mode === "trial" ? "Rune Trial. No league points or rating change; your first trial wins each week pay bonus coins." : shown.draw ? "Both mages fell together. No league points change." : "The duel is over. Here is what it changed."}</p>
         <ResultSummary combat={combat} onLoadRounds={onLoadRounds} />
-        <div className="actions"><button onClick={onHome}>Return home</button>{combat.practice ? <button className="secondary" onClick={() => onRematch?.(combat.practice === "tutorial" ? "easy" : combat.practice)}>{combat.practice === "tutorial" ? "Practice more" : "Duel again"}</button> : combat.mode && combat.mode !== "ranked" ? <RematchActions combat={combat} onAskRematch={onAskRematch} onFindCasual={onFindCasual} /> : <button className="secondary" onClick={onLeague}>View ranks</button>}</div>
+        <div className="actions"><button onClick={onHome}>Return home</button>{combat.mode === "gauntlet" ? <button className="secondary" onClick={onGauntlet}>{shown.winner === "me" ? "Back to the Gauntlet" : "View the Gauntlet"}</button> : combat.practice ? <button className="secondary" onClick={() => onRematch?.(combat.practice === "tutorial" ? "easy" : combat.practice)}>{combat.practice === "tutorial" ? "Practice more" : "Duel again"}</button> : combat.mode && combat.mode !== "ranked" ? <RematchActions combat={combat} onAskRematch={onAskRematch} onFindCasual={onFindCasual} /> : <button className="secondary" onClick={onLeague}>View ranks</button>}</div>
         {!combat.practice && combat.rematch?.available && combat.rematch.theirs && !combat.rematch.mine && <p className="rematch-note">{combat.opponent} wants a rematch.</p>}
       </div> : null}
     </footer>
@@ -572,7 +600,7 @@ export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onS
       onSkip={() => endTutorial(false)} />}
     {paused && <div className="pause-overlay" role="dialog" aria-modal="true" aria-label="Pause menu"><div className="pause-menu"><span className="eyebrow">RUNE DUEL</span><h2>Paused</h2>
       {confirmLeave
-        ? <><p className="muted">{combat.practice ? "This is only practice. Ending it changes nothing in your league." : `Forfeiting counts as a loss and gives ${combat.opponent} the win.`}</p><button className="danger" onClick={() => { setConfirmLeave(false); setPaused(false); onGiveUp(); }}>Yes, forfeit</button><button className="secondary" onClick={() => setConfirmLeave(false)}>Back</button></>
+        ? <><p className="muted">{combat.mode === "gauntlet" ? "Forfeiting ends your Gauntlet run. You keep the rewards from floors already cleared." : combat.practice ? "This is only practice. Ending it changes nothing in your league." : `Forfeiting counts as a loss and gives ${combat.opponent} the win.`}</p><button className="danger" onClick={() => { setConfirmLeave(false); setPaused(false); onGiveUp(); }}>Yes, forfeit</button><button className="secondary" onClick={() => setConfirmLeave(false)}>Back</button></>
         : <><p className="muted">{combat.practice ? "You can step away and continue this practice duel from the home screen." : `You can step away and continue this duel from the home screen. If you are gone for more than ${awayClaimSeconds} seconds, your opponent may claim the win.`}</p><button onClick={() => setPaused(false)}>Resume battle</button><button className="secondary" onClick={onHome}>Step away</button><button className="secondary" onClick={() => setConfirmLeave(true)}>Forfeit match</button></>}
     </div></div>}
   </section>;

@@ -22,6 +22,9 @@ public sealed record CombatResult(
     // True when that side's Iron Seal cancelled the winner's +2 this round.
     public bool BonusBlockedByA { get; init; }
     public bool BonusBlockedByB { get; init; }
+    // HP each side lost to the other's spell this round, after shields (not counting recoil). Kept for replays and stats.
+    public int DamageToA { get; init; }
+    public int DamageToB { get; init; }
 }
 
 public static class CombatEngine
@@ -74,11 +77,17 @@ public static class CombatEngine
     // Roll first, then decide: the dice are rolled at the start of each turn, in the open.
     public const int RerollManaCost = 1;
 
-    public static string RollRune(string className, IReadOnlyCollection<string>? excludedRunes, Random random)
+    // Excluded runes (already used, or the face being rerolled) are a preference: if they cover every face, they are
+    // ignored. Banned runes (Draft mode) are a hard rule: they never roll, even then. A die keeps at least one face
+    // because a player can only be banned from one rune.
+    public static string RollRune(string className, IReadOnlyCollection<string>? excludedRunes, Random random, IReadOnlyCollection<string>? bannedRunes = null)
     {
         var excluded = excludedRunes ?? [];
-        var runes = GetRunes(className).Where(rune => !excluded.Contains(rune)).ToArray();
-        if (runes.Length == 0) runes = GetRunes(className).ToArray();
+        var banned = bannedRunes ?? [];
+        var allowed = GetRunes(className).Where(rune => !banned.Contains(rune)).ToArray();
+        if (allowed.Length == 0) allowed = GetRunes(className).ToArray();
+        var runes = allowed.Where(rune => !excluded.Contains(rune)).ToArray();
+        if (runes.Length == 0) runes = allowed;
         return runes[random.Next(runes.Length)];
     }
 
@@ -164,34 +173,36 @@ public static class CombatEngine
             logs.Add($"Sudden Ruin: every hit deals +{rules.DamageBonus}.");
         }
 
-        var nextA = Apply(classA, stateA, damage[1], shield[0], a.Heal, a.SelfDamage + recoil[0], actionB.Form == "Wave", manaA - a.ManaSpent, gearB.Pierce, rules);
-        var nextB = Apply(classB, stateB, damage[0], shield[1], b.Heal, b.SelfDamage + recoil[1], actionA.Form == "Wave", manaB - b.ManaSpent, gearA.Pierce, rules);
+        var (nextA, hitA) = Apply(classA, stateA, damage[1], shield[0], a.Heal, a.SelfDamage + recoil[0], actionB.Form == "Wave", manaA - a.ManaSpent, gearB.Pierce, rules);
+        var (nextB, hitB) = Apply(classB, stateB, damage[0], shield[1], b.Heal, b.SelfDamage + recoil[1], actionA.Form == "Wave", manaB - b.ManaSpent, gearA.Pierce, rules);
         var isDraw = nextA.Hp <= 0 && nextB.Hp <= 0;
         var winnerId = isDraw ? null : nextA.Hp <= 0 ? "B" : nextB.Hp <= 0 ? "A" : null;
         return new CombatResult(nextA, nextB, string.Join(" ", logs), winnerId, winnerId is null ? null : winnerId == "A" ? "B" : "A", isDraw)
         {
             ClashWinner = clashWinner,
             BonusBlockedByA = blocked[0],
-            BonusBlockedByB = blocked[1]
+            BonusBlockedByB = blocked[1],
+            DamageToA = hitA,
+            DamageToB = hitB
         };
     }
 
     // Spells land at the same time, so a shield raised this turn blocks this turn's damage.
     // Unused shield fades at the end of the turn, except for Frostwardens, who keep it (up to 8).
     // pierce: how many points of this player's shield the attacker's gear ignores.
-    private static CombatPlayerState Apply(string className, CombatPlayerState state, int incoming, int gainedShield, int heal, int selfDamage, bool ignoresShield, int mana, int pierce, TrialRoundEffects rules)
+    private static (CombatPlayerState State, int Hit) Apply(string className, CombatPlayerState state, int incoming, int gainedShield, int heal, int selfDamage, bool ignoresShield, int mana, int pierce, TrialRoundEffects rules)
     {
         // No Shields: even a Frostwarden's stored shield is gone.
         var available = rules.NoShields ? 0 : Math.Min(8, Math.Max(0, state.Shield) + gainedShield);
         var absorbed = ignoresShield ? 0 : Math.Min(incoming, Math.Max(0, available - Math.Max(0, pierce)));
         var hp = state.Hp - (incoming - absorbed) - selfDamage + heal;
         var leftover = available - absorbed;
-        return state with
+        return (state with
         {
             Hp = Math.Clamp(hp, 0, rules.MaxHp),
             Shield = className == "Frostwarden" ? leftover : 0,
             Mana = Math.Clamp(mana, 0, ManaCap)
-        };
+        }, incoming - absorbed);
     }
 
     private static (int Damage, int Shield, int Heal, int SelfDamage, int ManaSpent) Calculate(string className, CombatAction action, int hp, int mana, CombatBonuses bonus)

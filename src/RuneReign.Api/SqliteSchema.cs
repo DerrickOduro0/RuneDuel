@@ -99,6 +99,9 @@ public static class SqliteSchema
             ["TurnStartedUtc"] = "TEXT NULL",
             ["MissedTurnsA"] = "INTEGER NOT NULL DEFAULT 0",
             ["MissedTurnsB"] = "INTEGER NOT NULL DEFAULT 0",
+            ["BanDeadlineUtc"] = "TEXT NULL",
+            ["BannedRuneA"] = "TEXT NULL",
+            ["BannedRuneB"] = "TEXT NULL",
             ["AcceptedA"] = "INTEGER NOT NULL DEFAULT 0",
             ["AcceptedB"] = "INTEGER NOT NULL DEFAULT 0",
             ["AcceptDeadlineUtc"] = "TEXT NULL",
@@ -114,6 +117,16 @@ public static class SqliteSchema
             ["TalismanFlagsB"] = "TEXT NOT NULL DEFAULT ''",
             ["TalismanFiredA"] = "TEXT NULL",
             ["TalismanFiredB"] = "TEXT NULL"
+        });
+        AddMissingColumns(connection, "CombatRounds", new Dictionary<string, string>
+        {
+            ["ShieldA"] = "INTEGER NULL", ["ShieldB"] = "INTEGER NULL",
+            ["ManaA"] = "INTEGER NULL", ["ManaB"] = "INTEGER NULL",
+            ["DamageToA"] = "INTEGER NULL", ["DamageToB"] = "INTEGER NULL",
+            ["TalismanFiredA"] = "TEXT NULL", ["TalismanFiredB"] = "TEXT NULL",
+            ["RerolledA"] = "INTEGER NOT NULL DEFAULT 0", ["RerolledB"] = "INTEGER NOT NULL DEFAULT 0",
+            ["PickedFormA"] = "INTEGER NOT NULL DEFAULT 0", ["PickedFormB"] = "INTEGER NOT NULL DEFAULT 0",
+            ["ShiftA"] = "INTEGER NOT NULL DEFAULT 0", ["ShiftB"] = "INTEGER NOT NULL DEFAULT 0"
         });
         AddMissingColumns(connection, "CombatMatches", new Dictionary<string, string> { ["TrialKey"] = "TEXT NULL" });
         AddMissingColumns(connection, "MatchQueue", new Dictionary<string, string>

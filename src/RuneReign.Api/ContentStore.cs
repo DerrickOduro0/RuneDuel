@@ -25,7 +25,8 @@ public sealed record ServerSettings(
     int ChallengeMinutes,
     int RematchSeconds,
     int TurnSeconds,
-    int MissedTurnsForfeit);
+    int MissedTurnsForfeit,
+    int TurnSweepSeconds);
 
 // Owns the game content tables: seeds them on first start and reads them back for the API.
 public static class ContentStore
@@ -73,6 +74,7 @@ public static class ContentStore
             ("RematchSeconds", "120", "How long after a casual or friend duel either player can ask for a rematch."),
             ("TurnSeconds", "45", "Seconds each player has to declare a state in a PvP duel before one is picked at random. 0 turns the timer off."),
             ("MissedTurnsForfeit", "3", "Turns in a row a player can let the timer run out before they forfeit. 0 never forfeits."),
+            ("TurnSweepSeconds", "2", "How often the server looks for PvP turns whose timer ran out and plays them, without waiting for a player to ask. 0 leaves it to the players' own checks."),
             ("AbandonedMatchMinutes", "20", "A duel neither player has looked at for this many minutes is closed with no result."),
             ("SeasonNumber", "I", "Season number shown in the header."),
             ("SeasonTitle", "The Awakening", "Season title shown in the header."),
@@ -179,6 +181,9 @@ public static class ContentStore
                 new EquipmentSlot { Key = "frame", Name = "Dice frame", SortOrder = 6 });
         }
 
+        // Draft came after the other modes; add it to databases seeded before it existed.
+        if (db.ArenaModes.Find("draft") is null)
+            db.ArenaModes.Add(new ArenaMode { Key = "draft", Title = "Draft Duel", Tag = "PvP · Bans · No points", Icon = "scroll", IsLive = true, SortOrder = 4, Description = "Before the first roll, each mage bans one rune from the other's die for the whole duel. No league points or rating change; pays like a casual duel." });
         // The Weekly Rune Trial arrived after the other modes; add it to databases seeded before it existed.
         if (db.ArenaModes.Find(TrialSupport.ArenaKey) is null)
             db.ArenaModes.Add(new ArenaMode { Key = TrialSupport.ArenaKey, Title = "Rune Trial", Tag = TrialTag, Icon = "rune", IsLive = true, SortOrder = 2, Description = TrialText });
@@ -192,6 +197,10 @@ public static class ContentStore
                 mode.IsLive = true; mode.Tag = tag; mode.Description = text;
             }
         }
+
+        // The Shade Gauntlet arrived after the first modes, so add it to databases seeded before it existed.
+        if (db.ArenaModes.Find(GauntletMode.Key) is null && db.ArenaModes.Local.All(x => x.Key != GauntletMode.Key))
+            db.ArenaModes.Add(GauntletMode);
 
         // Duel the Shade used to be a placeholder; open it in databases seeded before it existed.
         var shadeMode = db.ArenaModes.Find("shade");
@@ -336,7 +345,8 @@ public static class ContentStore
             Get("ChallengeMinutes", 10),
             Get("RematchSeconds", 120),
             Math.Max(0, Get("TurnSeconds", 45)),
-            Math.Max(0, Get("MissedTurnsForfeit", 3)));
+            Math.Max(0, Get("MissedTurnsForfeit", 3)),
+            Math.Max(0, Get("TurnSweepSeconds", 2)));
     }
 
     // Values that content text can refer to as {Name}.
@@ -358,6 +368,12 @@ public static class ContentStore
             text = text.Replace("{" + key + "}", value);
         return text;
     }
+
+    private static ArenaMode GauntletMode => new()
+    {
+        Key = "gauntlet", Title = "Shade Gauntlet", Tag = "PvE ladder · No points", Icon = "crown", IsLive = true, SortOrder = 4,
+        Description = "Climb eight floors of ever harder Shades. Your HP carries between floors; each floor cleared pays coins and Forge materials. One loss ends the run."
+    };
 
     public static async Task<object> BuildContent(RuneDbContext db, GameRules rules, ServerSettings server)
     {

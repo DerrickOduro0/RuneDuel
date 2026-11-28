@@ -61,7 +61,7 @@ public static class ChallengeEndpoints
             return Results.NoContent();
         }).RequireAuthorization();
 
-        app.MapPost("/api/v1/challenges/join", async (JoinChallengeRequest request, ClaimsPrincipal user, RuneDbContext db, ServerSettings server) =>
+        app.MapPost("/api/v1/challenges/join", async (JoinChallengeRequest request, ClaimsPrincipal user, RuneDbContext db, ServerSettings server, GameEvents events) =>
         {
             var player = await CurrentPlayer(user, db);
             if (player is null || player.ClassName is null) return ApiError("class_required", "Choose a class before you duel.", 400);
@@ -85,6 +85,8 @@ public static class ChallengeEndpoints
             await db.SaveChangesAsync();
             await db.MatchQueue.Where(x => (x.PlayerId == host.Id || x.PlayerId == player.Id) && !x.Matched).ExecuteDeleteAsync();
             await db.FriendChallenges.Where(x => x.HostId == player.Id && x.CombatMatchId == null).ExecuteDeleteAsync();
+            // The host is waiting on their code; this takes them into the duel without waiting for their next check.
+            await events.Challenge(match.Id, host.Id);
             return Results.Ok(new { matchId = match.Id, opponent = host.Username });
         }).RequireAuthorization();
     }

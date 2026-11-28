@@ -98,7 +98,7 @@ public static class CombatEndpoints
             });
         }).RequireAuthorization();
 
-        app.MapGet("/api/v1/combat/{matchId:guid}", async (Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server) =>
+        app.MapGet("/api/v1/combat/{matchId:guid}", async (Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server, GameEvents events) =>
         {
             var player = await CurrentPlayer(user, db);
             var match = await db.CombatMatches.FindAsync(matchId);
@@ -106,15 +106,19 @@ public static class CombatEndpoints
                 return ApiError("not_found", "Combat match not found.", 404);
             if (match.CompletedAtUtc is null)
             {
+                Drafts.Banning(match, server);
                 EnsureDice(match);
                 MarkSeen(match, player.Id);
+                var turn = match.Turn;
                 await ApplyTurnTimer(db, match, rules, server);
                 await db.SaveChangesAsync();
+                // Reading the table can play a turn whose timer ran out; the opponent needs to hear about that.
+                if (match.Turn != turn || match.CompletedAtUtc is not null) await events.Combat(match);
             }
             return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
         }).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
 
-        app.MapPost("/api/v1/combat/{matchId:guid}/action", async (CombatActionRequest request, Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server) =>
+        app.MapPost("/api/v1/combat/{matchId:guid}/action", async (CombatActionRequest request, Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server, GameEvents events) =>
         {
             var player = await CurrentPlayer(user, db);
             var match = await db.CombatMatches.FindAsync(matchId);
@@ -122,6 +126,7 @@ public static class CombatEndpoints
                 return ApiError("not_found", "Combat match not found.", 404);
             if (match.CompletedAtUtc is not null) return ApiError("match_complete", "This combat match is already complete.", 409);
             if (match.AcceptDeadlineUtc is not null) return ApiError("match_not_ready", "Both players must accept the match first.", 409);
+            if (Drafts.Banning(match, server)) { await db.SaveChangesAsync(); return ApiError("ban_phase", "Choose your ban first. The dice roll once both bans are in.", 409); }
             if (!new[] { "Break", "Flow", "Bind" }.Contains(request.State)) return ApiError("invalid_state", "Choose Break, Flow, or Bind.", 400);
             MarkSeen(match, player.Id);
             EnsureDice(match);
@@ -131,7 +136,7 @@ public static class CombatEndpoints
             if (isA) match.PendingA = request.State; else match.PendingB = request.State;
 
             if (match.ShadeDifficulty is not null && match.PendingB is null)
-                match.PendingB = ShadeBot.Declare(match.ShadeDifficulty, match.FormB!, match.FormA!, History(match.StatesA), Random.Shared);
+                match.PendingB = ShadeBot.Declare(match.ShadeDifficulty, match.FormB!, match.FormA!, History(match.StatesA), Random.Shared, History(match.StatesB));
 
             if (isA) match.MissedTurnsA = 0; else match.MissedTurnsB = 0;
 
@@ -140,11 +145,12 @@ public static class CombatEndpoints
             if (!forfeited && !await ResolveRoundIfReady(db, match, rules, server))
                 return ApiError("invalid_roll", "The server generated an invalid combat roll.", 500);
             await db.SaveChangesAsync();
+            await events.Combat(match);
             return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
         }).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
 
         // Shape your dice before declaring. Everything here is visible to the opponent.
-        app.MapPost("/api/v1/combat/{matchId:guid}/shape", async (ShapeDiceRequest request, Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server) =>
+        app.MapPost("/api/v1/combat/{matchId:guid}/shape", async (ShapeDiceRequest request, Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server, GameEvents events) =>
         {
             var player = await CurrentPlayer(user, db);
             var match = await db.CombatMatches.FindAsync(matchId);
@@ -152,6 +158,7 @@ public static class CombatEndpoints
                 return ApiError("not_found", "Combat match not found.", 404);
             if (match.CompletedAtUtc is not null) return ApiError("match_complete", "This combat match is already complete.", 409);
             if (match.AcceptDeadlineUtc is not null) return ApiError("match_not_ready", "Both players must accept the match first.", 409);
+            if (Drafts.Banning(match, server)) { await db.SaveChangesAsync(); return ApiError("ban_phase", "Choose your ban first. The dice roll once both bans are in.", 409); }
             MarkSeen(match, player.Id);
             EnsureDice(match);
             var isA = match.PlayerAId == player.Id;
@@ -189,8 +196,9 @@ public static class CombatEndpoints
                     // A reroll always lands on a different rune.
                     var current = (isA ? match.RuneA : match.RuneB)!;
                     var used = ParseRunes(isA ? match.UsedRunesA : match.UsedRunesB).Append(current).ToList();
-                    var rune = CombatEngine.RollRune(className, used, Random.Shared);
-                    if (rune == current) rune = CombatEngine.RollRune(className, [current], Random.Shared);
+                    var banned = Drafts.BannedFrom(match, isA);
+                    var rune = CombatEngine.RollRune(className, used, Random.Shared, banned);
+                    if (rune == current) rune = CombatEngine.RollRune(className, [current], Random.Shared, banned);
                     if (isA) { match.RuneA = rune; match.PendingRerollA = true; } else { match.RuneB = rune; match.PendingRerollB = true; }
                     break;
                 }
@@ -218,11 +226,12 @@ public static class CombatEndpoints
                     return ApiError("invalid_shape", "Choose reroll, pick or shift.", 400);
             }
             await db.SaveChangesAsync();
+            await events.Combat(match);
             return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
         }).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
 
         // Use an active talisman during shaping (Mirror Shard, Gambler's Coin, Patient Stone, Twin Mark).
-        app.MapPost("/api/v1/combat/{matchId:guid}/talisman", async (Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server) =>
+        app.MapPost("/api/v1/combat/{matchId:guid}/talisman", async (Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server, GameEvents events) =>
         {
             var player = await CurrentPlayer(user, db);
             var match = await db.CombatMatches.FindAsync(matchId);
@@ -230,6 +239,7 @@ public static class CombatEndpoints
                 return ApiError("not_found", "Combat match not found.", 404);
             if (match.CompletedAtUtc is not null) return ApiError("match_complete", "This combat match is already complete.", 409);
             if (match.AcceptDeadlineUtc is not null) return ApiError("match_not_ready", "Both players must accept the match first.", 409);
+            if (Drafts.Banning(match, server)) { await db.SaveChangesAsync(); return ApiError("ban_phase", "Choose your ban first. The dice roll once both bans are in.", 409); }
             MarkSeen(match, player.Id);
             EnsureDice(match);
             var isA = match.PlayerAId == player.Id;
@@ -255,7 +265,7 @@ public static class CombatEndpoints
                 case Talismans.GamblersCoin:
                 {
                     var current = (isA ? match.RuneA : match.RuneB)!;
-                    var rune = CombatEngine.RollRune(className, [current], Random.Shared);
+                    var rune = CombatEngine.RollRune(className, [current], Random.Shared, Drafts.BannedFrom(match, isA));
                     var form = CombatEngine.RollForm(Random.Shared);
                     if (isA) { match.RuneA = rune; match.FormA = form; match.PendingFormA = null; match.PendingD8AdjustmentA = 0; }
                     else { match.RuneB = rune; match.FormB = form; match.PendingFormB = null; match.PendingD8AdjustmentB = 0; }
@@ -271,10 +281,33 @@ public static class CombatEndpoints
             }
             match.SetTalisman(isA, tal.With(Talismans.FlagUsed) with { Uses = tal.Uses + 1 });
             await db.SaveChangesAsync();
+            await events.Combat(match);
             return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
         }).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
 
-        app.MapPost("/api/v1/combat/{matchId:guid}/give-up", async (Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server) =>
+        // Draft mode: ban one rune from the opponent's die before turn 1.
+        app.MapPost("/api/v1/combat/{matchId:guid}/ban", async (BanRuneRequest request, Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server, GameEvents events) =>
+        {
+            var player = await CurrentPlayer(user, db);
+            var match = await db.CombatMatches.FindAsync(matchId);
+            if (player is null || match is null || (match.PlayerAId != player.Id && match.PlayerBId != player.Id))
+                return ApiError("not_found", "Combat match not found.", 404);
+            if (match.CompletedAtUtc is not null) return ApiError("match_complete", "This combat match is already complete.", 409);
+            MarkSeen(match, player.Id);
+            if (!Drafts.Banning(match, server))
+            {
+                await db.SaveChangesAsync();
+                return ApiError("no_ban_phase", "The ban phase is over.", 409);
+            }
+            if (Drafts.Ban(match, match.PlayerAId == player.Id, request.Rune) is string error)
+                return ApiError("invalid_ban", error, 400);
+            await db.SaveChangesAsync();
+            // The opponent sees that a ban is in, or the reveal once both are.
+            await events.Combat(match);
+            return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
+        }).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
+
+        app.MapPost("/api/v1/combat/{matchId:guid}/give-up", async (Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server, GameEvents events) =>
         {
             var player = await CurrentPlayer(user, db);
             var match = await db.CombatMatches.FindAsync(matchId);
@@ -284,11 +317,12 @@ public static class CombatEndpoints
                 return ApiError("match_complete", "This combat match is already complete.", 409);
 
             await FinishByForfeit(db, match, player.Id, rules, server, $"{player.Username} forfeited the duel.");
+            await events.Combat(match);
             return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
         }).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
 
         // When the opponent has left the duel for long enough, the player who stayed can take the win.
-        app.MapPost("/api/v1/combat/{matchId:guid}/claim-win", async (Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server) =>
+        app.MapPost("/api/v1/combat/{matchId:guid}/claim-win", async (Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server, GameEvents events) =>
         {
             var player = await CurrentPlayer(user, db);
             var match = await db.CombatMatches.FindAsync(matchId);
@@ -304,11 +338,12 @@ public static class CombatEndpoints
             var opponentName = await OpponentName(db, match, player.Id);
             MarkSeen(match, player.Id);
             await FinishByForfeit(db, match, opponentId, rules, server, $"{opponentName} left the duel and forfeited.");
+            await events.Combat(match);
             return Results.Ok(CombatDto(match, player.Id, player.Username, opponentName, rules, server));
         }).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);
 
         // After a casual or friend duel either player can ask for another. When both have asked, a new duel starts.
-        app.MapPost("/api/v1/combat/{matchId:guid}/rematch", async (Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server) =>
+        app.MapPost("/api/v1/combat/{matchId:guid}/rematch", async (Guid matchId, ClaimsPrincipal user, RuneDbContext db, GameRules rules, ServerSettings server, GameEvents events) =>
         {
             var player = await CurrentPlayer(user, db);
             var match = await db.CombatMatches.FindAsync(matchId);
@@ -334,6 +369,8 @@ public static class CombatEndpoints
                     match.RematchMatchId = next.Id;
                 }
                 await db.SaveChangesAsync();
+                // The other player sees the rematch request, or is taken into the new duel once both asked.
+                await events.Combat(match);
             }
             return Results.Ok(CombatDto(match, player.Id, player.Username, await OpponentName(db, match, player.Id), rules, server));
         }).RequireAuthorization().AddEndpointFilter(MatchLocks.Filter);

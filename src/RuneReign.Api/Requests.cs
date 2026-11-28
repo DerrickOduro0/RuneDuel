@@ -20,6 +20,7 @@ public sealed record ShapeDiceRequest(string Kind, string? Form = null, int Dire
 public sealed record CompleteTutorialRequest(bool Finished);
 
 public sealed record QueueRequest(string? Mode);
+public sealed record BanRuneRequest(string? Rune);
 public sealed record JoinChallengeRequest(string Code);
 
 public sealed record RematchState(bool Available, bool Mine, bool Theirs, Guid? MatchId, int SecondsLeft);

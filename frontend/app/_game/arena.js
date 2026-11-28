@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FriendChallengeActions } from "./friends";
 import { Ico, formatClock } from "./ui";
+import { DuelBanner, WorldBottomNav, WorldTopbar } from "./world";
 
 // "3d 4h" until the Weekly Rune Trial rotates, ticking once a minute.
 export function TrialCountdown({ rotatesAtUtc }) {
@@ -18,14 +19,16 @@ export function TrialCountdown({ rotatesAtUtc }) {
 }
 
 // Which queue each Arena card's button joins, and its label.
+
+// The button each queue mode shows on its Arena card.
 const QUEUE_BUTTONS = {
   ranked: { mode: "ranked", label: "Find opponent", className: "arena-find" },
   casual: { mode: "casual", label: "Find casual", className: "arena-find is-casual secondary" },
+  draft: { mode: "draft", label: "Find draft", className: "arena-find is-casual secondary" },
   trial: { mode: "trial", label: "Enter trial", className: "arena-find is-trial" }
 };
-import { DuelBanner, WorldBottomNav, WorldTopbar } from "./world";
 
-export function ArenaScreen({ profile, content, contentError, onRetryContent, onShade, duel, onContinue, onForfeit, notice, onBack, onFind, challenge, onCreateChallenge, onCancelChallenge, onJoinChallenge, onNavigate, onLogout }) {
+export function ArenaScreen({ profile, content, contentError, onRetryContent, onShade, onGauntlet, duel, onContinue, onForfeit, notice, onBack, onFind, challenge, onCreateChallenge, onCancelChallenge, onJoinChallenge, onNavigate, onLogout }) {
   const progress = Math.min(100, profile.points / profile.pointsPerLeague * 100);
   const modes = content?.arenaModes || [];
   const protectedMatches = content?.rules?.protectedBracketMatches ?? 20;
@@ -47,6 +50,8 @@ export function ArenaScreen({ profile, content, contentError, onRetryContent, on
               {mode.key === "trial" && content?.trial && <p className="trial-card-rule"><b>{content.trial.name}</b> · {content.trial.rule} <TrialCountdown rotatesAtUtc={content.trial.rotatesAtUtc} /></p>}</div>
             {!mode.live
               ? <button className="secondary" disabled>Locked</button>
+              : mode.key === "gauntlet"
+                ? <button className="arena-find" onClick={onGauntlet}>Enter the Gauntlet</button>
               : mode.key === "shade"
                 ? <div className="arena-shade-actions"><button className="secondary" onClick={() => onShade("tutorial")} disabled={Boolean(duel)} title="A guided first duel">Tutorial</button><button className="secondary" onClick={() => onShade("easy")} disabled={Boolean(duel)}>Easy</button><button onClick={() => onShade("hard")} disabled={Boolean(duel)}>Hard</button></div>
                 : mode.key === "friend"
@@ -89,16 +94,17 @@ export function SearchScreen({ match, tips, onCancel, onShade, profile, onNaviga
   }, []);
   const found = match.status === "found";
   const trial = match.mode === "trial";
-  // Trials have no league stakes either, so they wait like casual.
-  const casual = match.mode === "casual" || trial;
+  // Draft and Trials have no league stakes either, so they wait like casual before offering the Shade.
+  const casual = match.mode === "casual" || match.mode === "draft" || trial;
+  const modeLabel = trial ? "RUNE TRIAL" : match.mode === "draft" ? "DRAFT" : casual ? "CASUAL" : "RANKED";
   // Offer a practice duel when the wait gets long: sooner in casual, later in ranked where a fair match is worth waiting for.
   const others = typeof match.othersSearching === "number" ? match.othersSearching : null;
   const offerShade = !found && elapsed >= (casual ? 20 : 45) && Boolean(onShade);
   const quiet = others === 0 ? "No one else is searching right now." : others ? `${others} other ${others === 1 ? "mage is" : "mages are"} searching, but none close to your rank yet.` : "The search is taking a while.";
   return <section className="search-screen menu-world" aria-live="polite">
-    {profile && <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} title="Finding a duel" eyebrow={trial ? "RUNE TRIAL" : casual ? "CASUAL" : "RANKED"} onBack={onCancel} />}
+    {profile && <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} title="Finding a duel" eyebrow={modeLabel} onBack={onCancel} />}
     <div className="search-card">
-      <span className="eyebrow">{trial ? "RUNE TRIAL · NO POINTS" : casual ? "CASUAL DUEL · NO POINTS" : "RANKED DUEL"}</span>
+      <span className="eyebrow">{trial ? "RUNE TRIAL · NO POINTS" : casual ? `${modeLabel} DUEL · NO POINTS` : "RANKED DUEL"}</span>
       <h2>{found ? "Opponent found" : "Searching for a worthy opponent"}</h2>
       <div className="search-sigil" aria-hidden="true">
         <i className="ring ring-a" /><i className="ring ring-b" /><i className="ring ring-c" />
