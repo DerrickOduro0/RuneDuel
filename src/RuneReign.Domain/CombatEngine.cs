@@ -22,6 +22,9 @@ public sealed record CombatResult(
     // True when that side's Iron Seal cancelled the winner's +2 this round.
     public bool BonusBlockedByA { get; init; }
     public bool BonusBlockedByB { get; init; }
+    // HP each side lost to the other's spell this round, after shields (not counting recoil). Kept for replays and stats.
+    public int DamageToA { get; init; }
+    public int DamageToB { get; init; }
 }
 
 public static class CombatEngine
@@ -158,33 +161,35 @@ public static class CombatEngine
         }
         else logs.Add("Same state declared, so there is no triangle effect.");
 
-        var nextA = Apply(classA, stateA, damage[1], shield[0], a.Heal, a.SelfDamage + recoil[0], actionB.Form == "Wave", manaA - a.ManaSpent, gearB.Pierce);
-        var nextB = Apply(classB, stateB, damage[0], shield[1], b.Heal, b.SelfDamage + recoil[1], actionA.Form == "Wave", manaB - b.ManaSpent, gearA.Pierce);
+        var (nextA, hitA) = Apply(classA, stateA, damage[1], shield[0], a.Heal, a.SelfDamage + recoil[0], actionB.Form == "Wave", manaA - a.ManaSpent, gearB.Pierce);
+        var (nextB, hitB) = Apply(classB, stateB, damage[0], shield[1], b.Heal, b.SelfDamage + recoil[1], actionA.Form == "Wave", manaB - b.ManaSpent, gearA.Pierce);
         var isDraw = nextA.Hp <= 0 && nextB.Hp <= 0;
         var winnerId = isDraw ? null : nextA.Hp <= 0 ? "B" : nextB.Hp <= 0 ? "A" : null;
         return new CombatResult(nextA, nextB, string.Join(" ", logs), winnerId, winnerId is null ? null : winnerId == "A" ? "B" : "A", isDraw)
         {
             ClashWinner = clashWinner,
             BonusBlockedByA = blocked[0],
-            BonusBlockedByB = blocked[1]
+            BonusBlockedByB = blocked[1],
+            DamageToA = hitA,
+            DamageToB = hitB
         };
     }
 
     // Spells land at the same time, so a shield raised this turn blocks this turn's damage.
     // Unused shield fades at the end of the turn, except for Frostwardens, who keep it (up to 8).
     // pierce: how many points of this player's shield the attacker's gear ignores.
-    private static CombatPlayerState Apply(string className, CombatPlayerState state, int incoming, int gainedShield, int heal, int selfDamage, bool ignoresShield, int mana, int pierce = 0)
+    private static (CombatPlayerState State, int Hit) Apply(string className, CombatPlayerState state, int incoming, int gainedShield, int heal, int selfDamage, bool ignoresShield, int mana, int pierce = 0)
     {
         var available = Math.Min(8, Math.Max(0, state.Shield) + gainedShield);
         var absorbed = ignoresShield ? 0 : Math.Min(incoming, Math.Max(0, available - Math.Max(0, pierce)));
         var hp = state.Hp - (incoming - absorbed) - selfDamage + heal;
         var leftover = available - absorbed;
-        return state with
+        return (state with
         {
             Hp = Math.Clamp(hp, 0, 30),
             Shield = className == "Frostwarden" ? leftover : 0,
             Mana = Math.Clamp(mana, 0, ManaCap)
-        };
+        }, incoming - absorbed);
     }
 
     private static (int Damage, int Shield, int Heal, int SelfDamage, int ManaSpent) Calculate(string className, CombatAction action, int hp, int mana, CombatBonuses bonus)

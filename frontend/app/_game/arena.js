@@ -5,7 +5,7 @@ import { FriendChallengeActions } from "./friends";
 import { Ico, formatClock } from "./ui";
 import { DuelBanner, WorldBottomNav, WorldTopbar } from "./world";
 
-export function ArenaScreen({ profile, content, contentError, onRetryContent, onShade, duel, onContinue, onForfeit, notice, onBack, onFind, challenge, onCreateChallenge, onCancelChallenge, onJoinChallenge, onNavigate, onLogout }) {
+export function ArenaScreen({ profile, content, contentError, onRetryContent, onShade, onGauntlet, duel, onContinue, onForfeit, notice, onBack, onFind, challenge, onCreateChallenge, onCancelChallenge, onJoinChallenge, onNavigate, onLogout }) {
   const progress = Math.min(100, profile.points / profile.pointsPerLeague * 100);
   const modes = content?.arenaModes || [];
   const protectedMatches = content?.rules?.protectedBracketMatches ?? 20;
@@ -26,6 +26,8 @@ export function ArenaScreen({ profile, content, contentError, onRetryContent, on
             <div className="arena-mode-copy"><h3>{mode.title}</h3><span className="arena-tag">{mode.tag}</span><p>{mode.description}</p></div>
             {!mode.live
               ? <button className="secondary" disabled>Locked</button>
+              : mode.key === "gauntlet"
+                ? <button className="arena-find" onClick={onGauntlet}>Enter the Gauntlet</button>
               : mode.key === "shade"
                 ? <div className="arena-shade-actions"><button className="secondary" onClick={() => onShade("tutorial")} disabled={Boolean(duel)} title="A guided first duel">Tutorial</button><button className="secondary" onClick={() => onShade("easy")} disabled={Boolean(duel)}>Easy</button><button onClick={() => onShade("hard")} disabled={Boolean(duel)}>Hard</button></div>
                 : mode.key === "friend"
