@@ -128,6 +128,7 @@ public static class SqliteSchema
             ["PickedFormA"] = "INTEGER NOT NULL DEFAULT 0", ["PickedFormB"] = "INTEGER NOT NULL DEFAULT 0",
             ["ShiftA"] = "INTEGER NOT NULL DEFAULT 0", ["ShiftB"] = "INTEGER NOT NULL DEFAULT 0"
         });
+        AddMissingColumns(connection, "CombatMatches", new Dictionary<string, string> { ["TrialKey"] = "TEXT NULL" });
         AddMissingColumns(connection, "MatchQueue", new Dictionary<string, string>
         {
             ["LastHeartbeatUtc"] = "TEXT NULL",

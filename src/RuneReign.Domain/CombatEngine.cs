@@ -112,14 +112,17 @@ public static class CombatEngine
         string classA, CombatAction actionA, CombatPlayerState stateA,
         string classB, CombatAction actionB, CombatPlayerState stateB,
         CombatBonuses? bonusA = null, CombatBonuses? bonusB = null,
-        TalismanRoundEffects? talismanA = null, TalismanRoundEffects? talismanB = null)
+        TalismanRoundEffects? talismanA = null, TalismanRoundEffects? talismanB = null,
+        TrialRoundEffects? trial = null)
     {
+        // Weekly Rune Trials bend a few rules for both mages at once; None keeps the normal rules.
+        var rules = trial ?? TrialRoundEffects.None;
         var talA = talismanA ?? TalismanRoundEffects.None;
         var talB = talismanB ?? TalismanRoundEffects.None;
         int? clashWinner = null;
         var blocked = new[] { false, false };
-        var manaA = Math.Min(ManaCap, Math.Max(0, stateA.Mana) + 1);
-        var manaB = Math.Min(ManaCap, Math.Max(0, stateB.Mana) + 1);
+        var manaA = Math.Min(ManaCap, Math.Max(0, stateA.Mana) + rules.ManaGain);
+        var manaB = Math.Min(ManaCap, Math.Max(0, stateB.Mana) + rules.ManaGain);
         var gearA = bonusA ?? CombatBonuses.None;
         var gearB = bonusB ?? CombatBonuses.None;
         var a = Calculate(classA, actionA, stateA.Hp, manaA, gearA);
@@ -145,7 +148,7 @@ public static class CombatEngine
             }
             if (committed)
             {
-                damage[winner] = Math.Min(12, damage[winner] + 2);
+                damage[winner] = Math.Min(12, damage[winner] + rules.TriangleDamage);
                 shield[winner] = Math.Min(8, shield[winner] + 2);
                 if ((winner == 0 ? actionA.State : actionB.State) == "Bind")
                     recoil[loser] += 2;
@@ -161,8 +164,17 @@ public static class CombatEngine
         }
         else logs.Add("Same state declared, so there is no triangle effect.");
 
-        var (nextA, hitA) = Apply(classA, stateA, damage[1], shield[0], a.Heal, a.SelfDamage + recoil[0], actionB.Form == "Wave", manaA - a.ManaSpent, gearB.Pierce);
-        var (nextB, hitB) = Apply(classB, stateB, damage[0], shield[1], b.Heal, b.SelfDamage + recoil[1], actionA.Form == "Wave", manaB - b.ManaSpent, gearA.Pierce);
+        if (rules.NoShields) shield = [0, 0];
+        if (rules.DamageBonus > 0)
+        {
+            // Sudden Ruin: only spells that already hit get the extra point, so Ward still deals nothing.
+            for (var i = 0; i < 2; i++)
+                if (damage[i] > 0) damage[i] += rules.DamageBonus;
+            logs.Add($"Sudden Ruin: every hit deals +{rules.DamageBonus}.");
+        }
+
+        var (nextA, hitA) = Apply(classA, stateA, damage[1], shield[0], a.Heal, a.SelfDamage + recoil[0], actionB.Form == "Wave", manaA - a.ManaSpent, gearB.Pierce, rules);
+        var (nextB, hitB) = Apply(classB, stateB, damage[0], shield[1], b.Heal, b.SelfDamage + recoil[1], actionA.Form == "Wave", manaB - b.ManaSpent, gearA.Pierce, rules);
         var isDraw = nextA.Hp <= 0 && nextB.Hp <= 0;
         var winnerId = isDraw ? null : nextA.Hp <= 0 ? "B" : nextB.Hp <= 0 ? "A" : null;
         return new CombatResult(nextA, nextB, string.Join(" ", logs), winnerId, winnerId is null ? null : winnerId == "A" ? "B" : "A", isDraw)
@@ -178,15 +190,16 @@ public static class CombatEngine
     // Spells land at the same time, so a shield raised this turn blocks this turn's damage.
     // Unused shield fades at the end of the turn, except for Frostwardens, who keep it (up to 8).
     // pierce: how many points of this player's shield the attacker's gear ignores.
-    private static (CombatPlayerState State, int Hit) Apply(string className, CombatPlayerState state, int incoming, int gainedShield, int heal, int selfDamage, bool ignoresShield, int mana, int pierce = 0)
+    private static (CombatPlayerState State, int Hit) Apply(string className, CombatPlayerState state, int incoming, int gainedShield, int heal, int selfDamage, bool ignoresShield, int mana, int pierce, TrialRoundEffects rules)
     {
-        var available = Math.Min(8, Math.Max(0, state.Shield) + gainedShield);
+        // No Shields: even a Frostwarden's stored shield is gone.
+        var available = rules.NoShields ? 0 : Math.Min(8, Math.Max(0, state.Shield) + gainedShield);
         var absorbed = ignoresShield ? 0 : Math.Min(incoming, Math.Max(0, available - Math.Max(0, pierce)));
         var hp = state.Hp - (incoming - absorbed) - selfDamage + heal;
         var leftover = available - absorbed;
         return (state with
         {
-            Hp = Math.Clamp(hp, 0, 30),
+            Hp = Math.Clamp(hp, 0, rules.MaxHp),
             Shield = className == "Frostwarden" ? leftover : 0,
             Mana = Math.Clamp(mana, 0, ManaCap)
         }, incoming - absorbed);

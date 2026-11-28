@@ -29,6 +29,7 @@ public static class LiveConfig
         Server = ContentStore.LoadServerSettings(db);
         Progression.Load(ContentStore.ReadSettings(db));
         Maintenance.Load(ContentStore.ReadSettings(db));
+        TrialSupport.Load(ContentStore.ReadSettings(db));
         TalismanCatalog.Load(db);
         Materials.Load(db);
     }
@@ -219,6 +220,8 @@ public static class AdminEndpoints
             // Numbers stay numbers, so a typo cannot break the game.
             if (int.TryParse(setting.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _) && !int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
                 return Error("not_a_number", "This setting must be a whole number.", 400);
+            if (key == TrialSupport.OverrideKey && value != "" && WeeklyTrials.Find(value) is null)
+                return Error("unknown_trial", "Use one of: " + string.Join(", ", WeeklyTrials.All.Select(x => x.Key)) + ", or leave it empty.", 400);
             setting.Value = value;
             await db.SaveChangesAsync();
             LiveConfig.Reload(db, seedRules);

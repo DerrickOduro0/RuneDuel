@@ -111,9 +111,6 @@ public sealed class DraftApiTests(ApiFactory api) : IAsyncLifetime
         var frost = CombatEngine.GetRunes("Frostwarden");
         await ApiFactory.Ok(await Ban(a, matchId, flame[1]));
         await ApiFactory.Ok(await Ban(b, matchId, frost[3]));
-        // Deep health pools, so unlucky dice cannot end the duel before the used-rune rule has cycled.
-        await api.Db(async db => { var m = await db.CombatMatches.SingleAsync(x => x.Id == matchId); m.HpA = 500; m.HpB = 500; });
-
         // Play turns until the duel ends, checking the dice on the table each turn. Five runes per die means the
         // used-rune rule cycles more than once over these turns, which is where a die could run out of faces.
         for (var turn = 0; turn < 40; turn++)
@@ -122,7 +119,9 @@ public sealed class DraftApiTests(ApiFactory api) : IAsyncLifetime
             if (table.GetProperty("status").GetString() == "finished") break;
             Assert.NotEqual(frost[3], Str(table.GetProperty("myDice"), "rune"));
             Assert.NotEqual(flame[1], Str(table.GetProperty("opponentDice"), "rune"));
-            // Ward and Bind on both sides keeps the duel going for many turns.
+            // Both mages are healed before every round, so unlucky dice cannot end the duel before the used-rune rule
+            // has cycled. (Health is capped at 30 each round, so one big top-up at the start is not enough.)
+            await api.Db(async db => { var m = await db.CombatMatches.SingleAsync(x => x.Id == matchId); m.HpA = 30; m.HpB = 30; });
             await a.PostOk($"/api/v1/combat/{matchId}/action", new { state = "Bind" });
             await b.PostOk($"/api/v1/combat/{matchId}/action", new { state = "Bind" });
         }

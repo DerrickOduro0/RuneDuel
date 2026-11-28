@@ -60,11 +60,13 @@ public static class DuelMode
     public const string Friend = "friend";
     // Casual rules and pay, plus a ban phase before turn 1 where each player removes one rune from the opponent's die.
     public const string Draft = "draft";
+    // Weekly Rune Trial: casual stakes, with this week's rule set (see TrialSupport).
+    public const string Trial = "trial";
     // A Shade duel on a floor of the Shade Gauntlet. Like practice, it never touches league points or rating.
     public const string Gauntlet = "gauntlet";
-    public static bool IsQueueMode(string? value) => value is Ranked or Casual or Draft;
+    public static bool IsQueueMode(string? value) => value is Ranked or Casual or Draft or Trial;
     // Modes that pay coins but never touch league points or rating.
-    public static bool PaysLikeCasual(string? value) => value is Casual or Draft;
+    public static bool PaysLikeCasual(string? value) => value is Casual or Draft or Trial;
 }
 
 // A private invitation. The host shares the code; whoever enters it first starts a duel with the host.
@@ -148,6 +150,8 @@ public sealed class CombatMatch
     public string? TalismanFiredB { get; set; }
     // "ranked", "casual" or "friend". Only ranked duels change league points and rating.
     public string Mode { get; set; } = DuelMode.Ranked;
+    // The Weekly Rune Trial this duel is played under, fixed when it starts so it survives the weekly rotation. Null outside trials.
+    public string? TrialKey { get; set; }
     // Rematch requests after the duel ends (casual and friend duels only), and the duel they started.
     public bool RematchA { get; set; }
     public bool RematchB { get; set; }
