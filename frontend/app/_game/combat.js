@@ -1,0 +1,577 @@
+// The duel screen: state ring, health and mana, talismans, turn timer, tutorial coach.
+
+import { useEffect, useRef, useState } from "react";
+import { Die3D, useDieSize } from "./dice";
+import { ResultSummary } from "./ranks";
+import { MageFigure, StatChips, TalismanMedal } from "./ui";
+import { DEFAULT_SETTINGS } from "./world";
+
+/* ---------- the ring of three circles ---------- */
+// Icons are artwork, so they stay in the client. What each state beats comes from the server.
+export const STATE_ICONS = {
+  Break: "M13 2L4 14h6l-1 8 9-12h-6z",
+  Flow: "M2 12c3-6 6-6 10 0s7 6 10 0 M2 17c3-5 6-5 10 0s7 5 10 0",
+  Bind: "M9 6a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M15 8a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"
+};
+
+export const RING_ORDER = ["Break", "Flow", "Bind"];
+
+// Break beats Flow, Flow beats Bind, Bind beats Break.
+export const beats = (a, b) => (a === "Break" && b === "Flow") || (a === "Flow" && b === "Bind") || (a === "Bind" && b === "Break");
+
+export const ringArrows = [-30, 90, 210].map((deg) => {
+  const r = deg * Math.PI / 180;
+  return { x: 50 + 30 * Math.cos(r), y: 50 + 30 * Math.sin(r), rot: deg + 90 };
+});
+
+export function StateRing({ states, info = [], value, locked, onPick, onReopen, ready, bonus, pending }) {
+  const merged = Boolean(value);
+  return <div className={`state-ring ${merged ? "is-merged" : "is-open"} ${ready ? "is-ready" : ""}`} data-mode={merged ? "merged" : "open"}>
+    <svg className="ring-links" viewBox="0 0 100 100" aria-hidden="true">
+      <circle className="ring-track" cx="50" cy="50" r="30" />
+      {ringArrows.map((a, i) => <path key={i} className="ring-arrow" d="M-2.2 -2.6L2.8 0L-2.2 2.6Z" transform={`translate(${a.x} ${a.y}) rotate(${a.rot})`} />)}
+    </svg>
+    <span className="ring-seal" aria-hidden="true" />
+    {pending && <svg className="ring-timer" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" style={{ animationDuration: `${LOCK_DELAY_MS}ms` }} /></svg>}
+    {RING_ORDER.filter((name) => states.includes(name)).map((name) => {
+      const rule = info.find((item) => item.name === name);
+      const meta = { hint: rule ? `beats ${rule.beats}` : "", lose: rule ? `loses to ${rule.losesTo}` : "", icon: STATE_ICONS[name] };
+      const chosen = value === name;
+      return <button type="button" key={name} data-state={name} data-chosen={chosen ? "true" : "false"} className="ring-node"
+        aria-pressed={chosen} disabled={locked && !chosen}
+        aria-label={`${name}: ${meta.hint}, ${meta.lose}${bonus === name ? ". Your form's state, +2 if you win the clash" : ""}${chosen && !locked ? ". Press again to take it back" : ""}`}
+        onClick={() => (merged ? (!locked && chosen ? onReopen() : undefined) : onPick(name))}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={meta.icon} /></svg>
+        <b>{name}</b>
+        {bonus === name && !locked && <em className="ring-bonus" aria-hidden="true">+2</em>}
+      </button>;
+    })}
+  </div>;
+}
+
+export function normalizeRoll(roll) {
+  if (!roll) return null;
+  return { rune: roll.rune ?? roll.Rune ?? "", symbol: roll.symbol ?? roll.Symbol ?? "", form: roll.form ?? roll.Form ?? "", state: roll.state ?? roll.State ?? "", picked: Boolean(roll.picked ?? roll.Picked) };
+}
+
+export const rollKey = (combat) => {
+  const a = normalizeRoll(combat.lastRoll);
+  const b = normalizeRoll(combat.opponentRoll);
+  return `${combat.turn}|${a?.symbol || ""}${a?.form || ""}|${b?.symbol || ""}${b?.form || ""}`;
+};
+
+export const faceOf = (list, value) => {
+  if (!value) return -1;
+  const wanted = String(value).toLowerCase();
+  return list.findIndex((item) => String(item).toLowerCase() === wanted);
+};
+
+export const MAX_HP = 30;
+
+export const MAX_SHIELD = 8;
+
+export function ResourceHud({ side, name, hp, shield, mana, manaCap = 5 }) {
+  const hpPct = Math.max(0, Math.min(100, hp / MAX_HP * 100));
+  return <div className={`combat-health-hud hud-plate ${side}-hud ${hp <= MAX_HP / 3 ? "is-low" : ""}`}>
+    <strong className="hud-name">{name}</strong>
+    <div className="hp-bar" role="meter" aria-label="Health" aria-valuemin={0} aria-valuemax={MAX_HP} aria-valuenow={hp}>
+      <i className="hp-fill" style={{ width: `${hpPct}%` }} />
+      <span className="hp-text">{hp} <small>/ {MAX_HP}</small></span>
+    </div>
+    <div className="hud-pools">
+      <div className="mana-pool" role="meter" aria-label="Mana" aria-valuemin={0} aria-valuemax={manaCap} aria-valuenow={mana}>
+        <span className="pool-label">Mana</span>
+        {Array.from({ length: manaCap }, (_, i) => <i key={i} className={`mana-gem ${i < mana ? "is-full" : ""}`} />)}
+        <b className="pool-count">{mana}/{manaCap}</b>
+      </div>
+      <div className={`shield-badge ${shield > 0 ? "is-up" : ""}`} role="meter" aria-label="Shield" aria-valuemin={0} aria-valuemax={MAX_SHIELD} aria-valuenow={shield} title={`Shield ${shield} of ${MAX_SHIELD}: blocks damage before health`}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" /></svg>
+        <b>{shield}</b>
+        <span className="pool-label">Shield</span>
+      </div>
+    </div>
+  </div>;
+}
+
+export const TUTORIAL_STEPS = [
+  { target: null, title: "Your first duel", text: "Every turn: read the dice, shape them if you want, then secretly declare Break, Flow or Bind. Let's walk through one turn against a training Shade." },
+  { target: ".rune-card.mine", title: "Your rune", text: "The rune die (D6) sets how strong your spell is. The form die (D8) sets what it does. The coloured tag shows which state your form wants." },
+  { target: ".rune-card.theirs", title: "The Shade's rune", text: "You can see your opponent's rune too. Their tag hints at what they want to declare, so use it to guess their move." },
+  { target: ".shape-tray", title: "Shape your dice", text: "Spend mana to reroll your rune die or pick the face of your form die. You gain 1 mana every turn, so it is fine to save it for a better moment." },
+  { target: ".state-ring", title: "Declare a state", text: "Break beats Flow, Flow beats Bind, Bind beats Break. The +2 badge marks the state your form wants. Tap a state on the ring to declare it; tap it again within a moment to take it back.", waitFor: "submit" },
+  { target: ".ring-slot", title: "The round resolves", text: "After each round the ring shows who won the clash and how much damage landed. Win the clash while declaring your form's state and you get +2. Now finish the Shade!", waitFor: "round", action: "Let's go" }
+];
+
+export function Coach({ step, total, target, title, text, action, waiting, onNext, onSkip }) {
+  const [rect, setRect] = useState(null);
+  const [cardHeight, setCardHeight] = useState(220);
+  const cardRef = useRef(null);
+  useEffect(() => {
+    const update = () => {
+      if (cardRef.current) setCardHeight(cardRef.current.offsetHeight || 220);
+      const el = target ? document.querySelector(target) : null;
+      const r = el?.getBoundingClientRect();
+      setRect(r && r.width > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null);
+    };
+    update();
+    const id = setInterval(update, 250);
+    window.addEventListener("resize", update);
+    return () => { clearInterval(id); window.removeEventListener("resize", update); };
+  }, [target]);
+  const pad = 8;
+  const hole = rect && { left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 };
+  const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+  const vw = typeof window !== "undefined" ? window.innerWidth : 1200;
+  const cardWidth = Math.min(360, vw - 24);
+  let cardStyle = { left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: cardWidth };
+  if (hole) {
+    const below = hole.top + hole.height + 12;
+    const left = Math.min(Math.max(12, hole.left + hole.width / 2 - cardWidth / 2), vw - cardWidth - 12);
+    cardStyle = below + cardHeight + 12 < vh ? { left, top: below, width: cardWidth } : { left, top: Math.max(12, hole.top - 12 - cardHeight), width: cardWidth };
+  }
+  return <div className="coach" role="dialog" aria-live="polite" aria-label="Tutorial">
+    {hole ? <div className="coach-hole" style={hole} /> : <div className="coach-dim" />}
+    <div className="coach-card" ref={cardRef} style={cardStyle}>
+      <span className="eyebrow">TUTORIAL · {step} / {total}</span>
+      <h3>{title}</h3>
+      <p>{text}</p>
+      <div className="coach-actions">
+        {!waiting && <button type="button" onClick={onNext}>{action || "Next"}</button>}
+        {waiting && <span className="coach-waiting">{waiting}</span>}
+        <button type="button" className="secondary" onClick={onSkip}>Skip tutorial</button>
+      </div>
+    </div>
+  </div>;
+}
+
+export function diceView(dice) {
+  if (!dice) return null;
+  return { rune: dice.rune || "", symbol: dice.symbol || "", form: dice.form || "", formState: dice.formState || "", rerolled: Boolean(dice.rerolled), picked: Boolean(dice.picked), shifted: Boolean(dice.shifted) };
+}
+
+// Roll first, then decide: both players' dice are rolled in the open at the start of every turn.
+// You may shape your own dice with mana, then you secretly declare Break, Flow or Bind.
+// How long a tapped state waits before it is sent, so a mis-tap can be taken back.
+export const LOCK_DELAY_MS = 1800;
+
+// The talisman row on a rune card in a duel. Mine can be used; theirs is shown so you can play around it.
+export function DuelTalisman({ talisman, mine, disabled, myMana, myHp, onUse }) {
+  if (!talisman) return <div className="duel-talisman is-empty"><span>{mine ? "No talisman" : "No talisman"}</span></div>;
+  const pips = Array.from({ length: talisman.charges || 0 }, (_, i) => <i key={i} className={i < talisman.chargesLeft ? "is-full" : ""} />);
+  const cost = [talisman.manaCost ? `${talisman.manaCost}◈` : "", talisman.hpCost ? `${talisman.hpCost} HP` : ""].filter(Boolean).join(" ");
+  const affordable = (myMana ?? 0) >= (talisman.manaCost || 0) && (myHp ?? 0) > (talisman.hpCost || 0);
+  const canUse = mine && talisman.active && talisman.chargesLeft > 0 && !talisman.usedThisTurn && affordable && !disabled;
+  const status = talisman.twinActive ? "Active this turn" : talisman.stillThisTurn ? "Dice held this turn" : talisman.freeReroll ? "Free reroll ready" : !talisman.active ? (talisman.chargesLeft > 0 || !talisman.charges ? "Triggers itself" : "Spent") : talisman.chargesLeft > 0 ? "" : "Spent";
+  return <div className={`duel-talisman ${talisman.twinActive || talisman.stillThisTurn ? "is-lit" : ""} ${talisman.chargesLeft === 0 && talisman.charges ? "is-spent" : ""}`} title={`${talisman.name}: ${talisman.effect}${talisman.drawback ? ` Cost: ${talisman.drawback}` : ""}`}>
+    <TalismanMedal talisman={talisman} size="sm" />
+    <span className="duel-talisman-copy"><b>{talisman.name}</b>{status && <small>{status}</small>}</span>
+    {pips.length > 0 && <span className="talisman-pips" aria-label={`${talisman.chargesLeft} of ${talisman.charges} charges left`}>{pips}</span>}
+    {mine && talisman.active && talisman.chargesLeft > 0 && !talisman.usedThisTurn && <button type="button" className="talisman-use" disabled={!canUse} onClick={onUse} title={talisman.effect}>Use<span className="talisman-use-name"> {talisman.name}</span>{cost && <b>{cost}</b>}</button>}
+  </div>;
+}
+
+export function RematchActions({ combat, onAskRematch, onFindCasual }) {
+  const r = combat.rematch;
+  const name = combat.opponent;
+  if (r?.matchId) return <button disabled>Starting rematch…</button>;
+  if (!r?.available) return combat.mode === "casual" ? <button className="secondary" onClick={onFindCasual}>Find another</button> : null;
+  if (r.mine) return <button className="secondary" disabled>Waiting for {name}…</button>;
+  if (r.theirs) return <button className="rematch-ready" onClick={onAskRematch}>Accept rematch</button>;
+  return <button className="secondary" onClick={onAskRematch}>Rematch</button>;
+}
+
+// Seconds left to declare this turn. Counts down locally between polls and follows the server when they differ.
+export function TurnTimer({ secondsLeft, total, turn, done }) {
+  const endsAt = useRef(0);
+  const [left, setLeft] = useState(secondsLeft);
+  useEffect(() => {
+    const next = Date.now() + secondsLeft * 1000;
+    if (Math.abs(next - endsAt.current) > 1500) endsAt.current = next;
+    setLeft(Math.max(0, Math.ceil((endsAt.current - Date.now()) / 1000)));
+  }, [secondsLeft, turn]);
+  useEffect(() => {
+    const id = setInterval(() => setLeft(Math.max(0, Math.ceil((endsAt.current - Date.now()) / 1000))), 250);
+    return () => clearInterval(id);
+  }, []);
+  const share = total > 0 ? Math.min(1, left / total) : 0;
+  const low = !done && left <= 10;
+  return <span className={`turn-timer${low ? " is-low" : ""}${done ? " is-done" : ""}`} role="timer" aria-label={done ? `Waiting for your opponent, ${left} seconds left` : `${left} seconds left to declare`}>
+    <span className="turn-timer-text">{done ? "Waiting" : left > 0 ? "Declare" : "Time"} · {left}s</span>
+    <span className="turn-timer-track" aria-hidden="true"><i style={{ width: `${share * 100}%` }} /></span>
+  </span>;
+}
+
+export function CombatScreen({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onShape, onTalisman, onRefresh, onGiveUp, onClaimWin, onHome, onLeague, onRematch, onAskRematch, onFindCasual, onLoadRounds, onTutorialEnd }) {
+  const tutorial = combat.practice === "tutorial";
+  const [coachStep, setCoachStep] = useState(tutorial ? 0 : -1);
+  const tutorialEnded = useRef(false);
+  const [state, setState] = useState("");
+  const [submitted, setSubmitted] = useState(Boolean(combat.waitingForOpponent));
+  const [shown, setShown] = useState(combat);
+  const [view, setView] = useState(() => ({ mine: diceView(combat.myDice), theirs: diceView(combat.opponentDice) }));
+  const [modes, setModes] = useState({ myRune: "rest", myForm: "rest", oppRune: "rest", oppForm: "rest" });
+  const [effects, setEffects] = useState([]);
+  const [hit, setHit] = useState("");
+  const [paused, setPaused] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [shaping, setShaping] = useState(false);
+  const [anim, setAnim] = useState({ me: "idle", opp: "idle" });
+  const [bolts, setBolts] = useState([]);
+  const [ringReady, setRingReady] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [pending, setPending] = useState("");
+  // The short result shown over the ring after each round.
+  const [banner, setBanner] = useState(null);
+  const [shake, setShake] = useState("");
+  const [infoOpen, setInfoOpen] = useState("");
+  const pendingTimer = useRef(null);
+  const playing = useRef(false);
+  const timers = useRef([]);
+  const lastKey = useRef(rollKey(combat));
+  const shownRef = useRef(combat);
+  const viewRef = useRef(view);
+
+  const facesFor = (name) => {
+    const runes = (content?.classes || []).find((item) => item.name === name)?.runes || [];
+    return runes.length ? runes.map((rune) => rune.symbol) : Array(6).fill("ᛟ");
+  };
+  const myFaces = facesFor(combat.myClass);
+  const theirFaces = facesFor(combat.opponentClass);
+  const formList = content?.forms?.length ? content.forms : (combat.forms || []).map((name, face) => ({ name, face, state: "", blurb: "" }));
+  const formNames = formList.map((item) => item.name);
+  const formInfo = (name) => formList.find((item) => item.name === name);
+  const awayClaimSeconds = content?.rules?.awayClaimSeconds ?? 60;
+  const dieSize = useDieSize();
+  // Both dice share the rune card, so each is a little smaller than a lone die.
+  const cardDie = Math.min(dieSize >= 100 ? 84 : 66, Math.round(dieSize * 0.8));
+  const states = combat.states || RING_ORDER;
+  const manaCap = combat.manaCap || 5;
+  const pickCost = combat.formPickCost ?? 2;
+  const rerollCost = combat.rerollManaCost ?? 1;
+  const instant = settings.reduceMotion || settings.diceAnimation === false;
+
+  const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.current.push(id); return id; };
+  const setViewBoth = (next) => { viewRef.current = next; setView(next); };
+  useEffect(() => () => { timers.current.forEach(clearTimeout); clearTimeout(pendingTimer.current); }, []);
+  useEffect(() => { const id = setTimeout(() => setRingReady(true), 80); return () => clearTimeout(id); }, []);
+
+  // A round has resolved: show the dice that were played, apply the damage, then roll next turn's dice.
+  useEffect(() => {
+    const key = rollKey(combat);
+    if (key === lastKey.current) return;
+    lastKey.current = key;
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    playing.current = true;
+    const next = combat;
+    const playedMine = normalizeRoll(next.lastRoll);
+    const playedTheirs = normalizeRoll(next.opponentRoll);
+    setViewBoth({ mine: { ...viewRef.current.mine, ...playedMine }, theirs: { ...viewRef.current.theirs, ...playedTheirs } });
+    setModes({ myRune: "landing", myForm: "landing", oppRune: "landing", oppForm: "landing" });
+    later(() => {
+      const before = shownRef.current;
+      const list = [];
+      if (next.opponentHp < before.opponentHp) list.push({ id: `${next.turn}-o`, side: "opp", type: "damage", text: `−${before.opponentHp - next.opponentHp}` });
+      if (next.myHp < before.myHp) list.push({ id: `${next.turn}-m`, side: "me", type: "damage", text: `−${before.myHp - next.myHp}` });
+      if (next.myHp > before.myHp) list.push({ id: `${next.turn}-h`, side: "me", type: "heal", text: `+${next.myHp - before.myHp}` });
+      if (next.myShield > before.myShield) list.push({ id: `${next.turn}-s`, side: "me", type: "shield", text: `+${next.myShield - before.myShield} ward` });
+      setEffects(settings.damageNumbers === false ? [] : list);
+      const iHit = next.opponentHp < before.opponentHp;
+      const theyHit = next.myHp < before.myHp;
+      const dealt = Math.max(0, before.opponentHp - next.opponentHp);
+      const taken = Math.max(0, before.myHp - next.myHp);
+      const mineState = playedMine?.state || "";
+      const theirState = playedTheirs?.state || "";
+      const clash = !mineState || !theirState || mineState === theirState ? "even" : beats(mineState, theirState) ? "won" : "lost";
+      const parts = [];
+      if (dealt) parts.push(`You deal ${dealt}`);
+      if (taken) parts.push(`You take ${taken}`);
+      if (next.myHp > before.myHp) parts.push(`You heal ${next.myHp - before.myHp}`);
+      if (next.myShield > before.myShield) parts.push(`+${next.myShield - before.myShield} shield`);
+      const fired = [next.myTalisman?.firedLastRound && `Your ${next.myTalisman.name}`, next.opponentTalisman?.firedLastRound && `${next.opponent}'s ${next.opponentTalisman.name}`].filter(Boolean);
+      setBanner({ id: next.turn, clash, mineState, theirState, detail: parts.join(" · ") || "No damage", fired });
+      if (!settings.reduceMotion && Math.max(dealt, taken) >= 6) setShake(dealt >= taken ? "opp" : "me");
+      setHit(iHit ? "opp" : theyHit ? "me" : "");
+      setAnim({ me: theyHit ? "hit" : iHit || next.myShield > before.myShield ? "cast" : "idle", opp: iHit ? "hit" : theyHit ? "cast" : "idle" });
+      const flying = [];
+      if (iHit) flying.push({ id: `${next.turn}-b1`, from: "me", cls: next.myClass });
+      if (theyHit) flying.push({ id: `${next.turn}-b2`, from: "opp", cls: next.opponentClass });
+      setBolts(flying);
+      shownRef.current = next;
+      setShown(next);
+    }, 450);
+    later(() => { setEffects([]); setHit(""); setBolts([]); setShake(""); setAnim({ me: "idle", opp: "idle" }); }, 1900);
+    later(() => setBanner(null), next.status === "finished" ? 1900 : 2700);
+    if (next.status === "finished") {
+      later(() => { playing.current = false; setSubmitted(false); setState(""); }, 1900);
+      return;
+    }
+    // Next turn: the dice tumble and land on the new roll.
+    later(() => setModes({ myRune: "rolling", myForm: "rolling", oppRune: "rolling", oppForm: "rolling" }), 2100);
+    later(() => {
+      setViewBoth({ mine: diceView(next.myDice), theirs: diceView(next.opponentDice) });
+      setModes({ myRune: "landing", myForm: "landing", oppRune: "landing", oppForm: "landing" });
+    }, 2800);
+    later(() => {
+      setModes({ myRune: "rest", myForm: "rest", oppRune: "rest", oppForm: "rest" });
+      playing.current = false;
+      setState("");
+      setPending("");
+      setSubmitted(false);
+      setFormOpen(false);
+    }, 4000);
+  }, [combat]);
+
+  // Shaping by either player during the turn: animate only the die that changed.
+  useEffect(() => {
+    if (playing.current) return;
+    shownRef.current = combat;
+    setShown(combat);
+    setSubmitted(Boolean(combat.waitingForOpponent));
+    const now = viewRef.current;
+    const mine = diceView(combat.myDice);
+    const theirs = diceView(combat.opponentDice);
+    const changes = {};
+    if (mine && now.mine && mine.symbol !== now.mine.symbol) changes.myRune = true;
+    if (mine && now.mine && mine.form !== now.mine.form) changes.myForm = true;
+    if (theirs && now.theirs && theirs.symbol !== now.theirs.symbol) changes.oppRune = true;
+    if (theirs && now.theirs && theirs.form !== now.theirs.form) changes.oppForm = true;
+    const keys = Object.keys(changes);
+    if (!keys.length || !now.mine) { setViewBoth({ mine, theirs }); return; }
+    setModes((current) => ({ ...current, ...Object.fromEntries(keys.map((k) => [k, "rolling"])) }));
+    later(() => {
+      setViewBoth({ mine, theirs });
+      setModes((current) => ({ ...current, ...Object.fromEntries(keys.map((k) => [k, "landing"])) }));
+    }, 550);
+    later(() => setModes((current) => ({ ...current, ...Object.fromEntries(keys.map((k) => [k, "rest"])) })), 1700);
+  }, [combat]);
+
+  useEffect(() => {
+    if (combat.winner || combat.status === "finished") return undefined;
+    const timer = setInterval(() => { onRefresh(); }, 2000);
+    return () => clearInterval(timer);
+  }, [combat.winner, combat.status, combat.matchId]);
+
+  // After a casual or friend duel, keep watching for the opponent's rematch answer while the window is open.
+  const rematchOpen = combat.status === "finished" && combat.rematch?.available;
+  useEffect(() => {
+    if (!rematchOpen) return undefined;
+    const timer = setInterval(() => { onRefresh(); }, 1500);
+    return () => clearInterval(timer);
+  }, [rematchOpen, combat.matchId]);
+
+  async function shape(kind, extra = {}) {
+    if (shaping) return;
+    setShaping(true);
+    setFormOpen(false);
+    await onShape({ kind, ...extra });
+    setShaping(false);
+  }
+
+  async function talismanUse() {
+    if (shaping) return;
+    setShaping(true);
+    setFormOpen(false);
+    await onTalisman?.();
+    setShaping(false);
+  }
+
+  function endTutorial(finishedDuel) {
+    if (tutorialEnded.current) return;
+    tutorialEnded.current = true;
+    setCoachStep(-1);
+    onTutorialEnd?.(finishedDuel);
+  }
+
+  // Tapping a state declares it after a short pause; tapping it again in that pause takes it back.
+  async function lockIn(name) {
+    setPending("");
+    setSubmitted(true);
+    setFormOpen(false);
+    const ok = await onSubmit({ state: name });
+    if (ok === false) { setSubmitted(false); setState(""); }
+  }
+  function choose(name) {
+    if (submitted || playing.current) return;
+    clearTimeout(pendingTimer.current);
+    if (pending === name) { setPending(""); setState(""); return; }
+    setPending(name);
+    setState(name);
+    setFormOpen(false);
+    pendingTimer.current = setTimeout(() => lockIn(name), LOCK_DELAY_MS);
+  }
+
+  const settling = Object.values(modes).some((mode) => mode !== "rest");
+  // Tutorial steps that wait for the player move on by themselves.
+  const coach = coachStep >= 0 && coachStep < TUTORIAL_STEPS.length ? TUTORIAL_STEPS[coachStep] : null;
+  useEffect(() => {
+    if (!coach) return;
+    if (coach.waitFor === "submit" && submitted) setCoachStep((n) => n + 1);
+  }, [coach, state, submitted]);
+  const roundDone = coach?.waitFor === "round" && shown.turn >= 2 && !playing.current && !submitted;
+  useEffect(() => {
+    if (tutorial && shown.status === "finished" && !playing.current) endTutorial(true);
+  }, [tutorial, shown.status, playing.current]);
+  const locked = submitted || playing.current;
+  const finished = shown.status === "finished" && !playing.current;
+  const mine = view.mine;
+  const theirs = view.theirs;
+  const myMana = shown.myMana ?? 0;
+  const isFlamecaller = combat.myClass === "Flamecaller";
+  const held = Boolean(shown.myTalisman?.stillThisTurn);
+  const freeReroll = Boolean(shown.myTalisman?.freeReroll);
+  const canReroll = !locked && !held && mine && !mine.rerolled && (freeReroll || (isFlamecaller ? shown.myHp > 1 : myMana >= rerollCost));
+  const canPick = !locked && !held && mine && !mine.picked && myMana >= pickCost;
+  const canShift = !locked && !held && mine && combat.myClass === "Fateweaver" && !mine.shifted && !mine.picked;
+  const formIndex = mine ? formNames.indexOf(mine.form) : -1;
+  const myCommit = mine?.formState || formInfo(mine?.form)?.state || "";
+  const theirCommit = theirs?.formState || formInfo(theirs?.form)?.state || "";
+  const tags = (dice) => [dice?.rerolled && "↻", dice?.picked && "★", dice?.shifted && "⇅"].filter(Boolean).join(" ");
+  const caption = (dice) => dice?.rune ? `${dice.rune} · ${dice.form}${tags(dice) ? ` ${tags(dice)}` : ""}` : "Rolling…";
+  const stateList = RING_ORDER.filter((name) => states.includes(name));
+  // One line that sums up the table, replacing the old reading panel.
+  const hint = finished ? ""
+    : playing.current ? "The round resolves…"
+    : pending ? `Declaring ${pending}… tap it again to take it back.`
+    : !state && !submitted && mine?.form && shown.turn === 1 && !tutorial ? <>Pick a state on the ring. Your {mine.form} wants <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit}</em> (+2) · {shown.opponent} shows <em className={`state-tag type-${theirCommit.toLowerCase()}`}>{theirCommit}</em></>
+    : submitted ? `${state || "State"} sealed. Waiting for ${shown.opponent}${shown.opponentLocked ? "" : " to declare"}…`
+    : !mine?.form ? "Rolling…"
+    : <>Your {mine.form} wants <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit}</em> for +2 · {shown.opponent} shows <em className={`state-tag type-${theirCommit.toLowerCase()}`}>{theirCommit}</em></>;
+
+  // Keys 1, 2 and 3 declare Break, Flow and Bind.
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.target instanceof HTMLInputElement || paused || formOpen) return;
+      const index = ["1", "2", "3"].indexOf(event.key);
+      if (index >= 0 && stateList[index] && !finished) choose(stateList[index]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  return <section className={`duel ${hit ? `hit-${hit}` : ""} ${shake ? `shake shake-${shake}` : ""}`}>
+    <header className="duel-top">
+      <div className="duel-bar">
+        <button className="hud-icon pause-button" onClick={() => setPaused(true)} aria-label="Pause combat">Ⅱ</button>
+        <div className="duel-title"><span className="eyebrow">{combat.practice ? `PRACTICE · ${combat.practice.toUpperCase()} SHADE` : "RUNE DUEL"}</span><strong>{shown.status === "finished" ? "Duel finished" : `Turn ${shown.turn}`}</strong>
+          {!finished && combat.status !== "finished" && typeof combat.turnSecondsLeft === "number" && <TurnTimer secondsLeft={combat.turnSecondsLeft} total={combat.turnSeconds} turn={combat.turn} done={submitted} />}</div>
+        <div className="duel-actions"><span className="combat-class-badge">{combat.myClass}</span><button className="hud-icon" onClick={onLeague} aria-label="View league">♜</button></div>
+      </div>
+      <div className="duel-plates">
+        <ResourceHud side="player" name={`${shown.playerName} · ${shown.myClass}`} hp={shown.myHp} shield={shown.myShield} mana={shown.myMana} manaCap={manaCap} />
+        <ResourceHud side="opponent" name={`${shown.opponent} · ${shown.opponentClass}`} hp={shown.opponentHp} shield={shown.opponentShield} mana={shown.opponentMana} manaCap={manaCap} />
+      </div>
+    </header>
+
+    <div className="duel-stage">
+      <div className={`duelist duelist-me ${hit === "me" ? "is-hit" : ""}`}>
+        <MageFigure cls={combat.myClass} pose={finished && shown.winner === "opponent" ? "down" : finished && shown.winner === "me" ? "win" : anim.me} />
+        <button type="button" className="duelist-tap" aria-label="Your class rule and gear" aria-expanded={infoOpen === "me"} onClick={() => setInfoOpen((v) => (v === "me" ? "" : "me"))} />
+        {infoOpen === "me" && <div className="duelist-info is-pop" role="dialog"><b>{combat.myClass}</b><span>{combat.myCoreRule}</span><StatChips stats={combat.myGear} attributes={content?.attributes} compact /></div>}
+        {effects.filter((e) => e.side === "me").map((effect) => <span key={effect.id} className={`duel-float ${effect.type}`}>{effect.text}</span>)}
+        {bolts.filter((b) => b.from === "opp").map((b) => <i key={`burst-${b.id}`} className={`spell-burst burst-${String(b.cls).toLowerCase()}`} aria-hidden="true"><i /><i /><i /><i /><i /><i /></i>)}
+      </div>
+      <div className="rune-field">
+        <div className="rune-card mine">
+          <span className="rune-card-who">You</span>
+          <div className="rune-card-dice">
+            <Die3D kind="d6" labels={myFaces} face={faceOf(myFaces, mine?.symbol)} mode={modes.myRune} size={cardDie} tone="die-rune" instant={instant} />
+            <Die3D kind="d8" labels={formNames} face={faceOf(formNames, mine?.form)} mode={modes.myForm} size={Math.round(cardDie * 1.05)} tone="die-form" instant={instant} />
+          </div>
+          <strong className="rune-card-rune">{mine?.rune || "…"}{tags(mine) && <i className="rune-card-marks" title="↻ rerolled · ★ form picked · ⇅ shifted">{tags(mine)}</i>}</strong>
+          <span className="rune-card-form" key={`m-${mine?.form}`}>{mine?.form || "Rolling…"}{myCommit && !finished && <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit}</em>}</span>
+          {formInfo(mine?.form)?.blurb && <small className="rune-card-blurb">{formInfo(mine?.form).blurb}</small>}
+          {!finished && shown.myTalisman && <DuelTalisman talisman={shown.myTalisman} mine disabled={locked || shaping || settling} myMana={myMana} myHp={shown.myHp} onUse={talismanUse} />}
+          {!locked && !finished && <div className="shape-tray" role="group" aria-label="Shape your rune">
+            <button type="button" disabled={!canReroll || shaping || settling} onClick={() => shape("reroll")} title={isFlamecaller ? "Flamecallers pay 1 HP to reroll their rune" : `Reroll your rune for ${rerollCost} mana`}>{mine?.rerolled ? "Rerolled" : <>↻ Reroll <b>{freeReroll ? "Free" : isFlamecaller ? "1 HP" : `${rerollCost}◈`}</b></>}</button>
+            <button type="button" disabled={!canPick || shaping || settling} onClick={() => setFormOpen((value) => !value)} aria-expanded={formOpen} title={`Choose your form for ${pickCost} mana`}>{mine?.picked ? "Face chosen" : <>★ Pick D8 <b>{pickCost}◈</b></>}</button>
+            {combat.myClass === "Fateweaver" && <span className="shift-pair">
+              <button type="button" disabled={!canShift || formIndex <= 0 || shaping || settling} onClick={() => shape("shift", { direction: -1 })} aria-label="Shift your form down one face" title="Shift your form down one face">−1</button>
+              <button type="button" disabled={!canShift || formIndex >= formNames.length - 1 || shaping || settling} onClick={() => shape("shift", { direction: 1 })} aria-label="Shift your form up one face" title="Shift your form up one face">+1</button>
+            </span>}
+          </div>}
+        </div>
+        <div className="ring-slot">
+          {banner && <div key={banner.id} className={`round-banner clash-${banner.clash}`} role="status">
+            <span className="round-banner-states">
+              <em className={`state-tag type-${banner.mineState.toLowerCase()}`}>{banner.mineState || "?"}</em>
+              <i>{banner.clash === "won" ? "beats" : banner.clash === "lost" ? "loses to" : "meets"}</i>
+              <em className={`state-tag type-${banner.theirState.toLowerCase()}`}>{banner.theirState || "?"}</em>
+            </span>
+            <strong>{banner.clash === "won" ? "Clash won" : banner.clash === "lost" ? "Clash lost" : "Even clash"}</strong>
+            <small>{banner.detail}</small>
+            {banner.fired?.length > 0 && <span className="round-banner-talisman">{banner.fired.map((name) => <em key={name}>✦ {name} took effect</em>)}</span>}
+          </div>}
+          {finished ? <div className="dice-vs">VS</div> : <StateRing states={states} info={content?.states || []} value={state} locked={locked} ready={ringReady}
+            bonus={myCommit} pending={Boolean(pending)} onPick={choose} onReopen={() => choose(state)} />}
+        </div>
+        <div className="rune-card theirs">
+          <span className="rune-card-who">{shown.opponent}{shown.opponentLocked && !finished && <b className="locked-tag">Declared ✓</b>}</span>
+          <div className="rune-card-dice">
+            <Die3D kind="d6" labels={theirFaces} face={faceOf(theirFaces, theirs?.symbol)} mode={modes.oppRune} size={cardDie} tone="die-rune" instant={instant} />
+            <Die3D kind="d8" labels={formNames} face={faceOf(formNames, theirs?.form)} mode={modes.oppForm} size={Math.round(cardDie * 1.05)} tone="die-form" instant={instant} />
+          </div>
+          <strong className="rune-card-rune">{theirs?.rune || "…"}{tags(theirs) && <i className="rune-card-marks">{tags(theirs)}</i>}</strong>
+          <span className="rune-card-form" key={`t-${theirs?.form}`}>{theirs?.form || "Rolling…"}{theirCommit && !finished && <em className={`state-tag type-${theirCommit.toLowerCase()}`}>{theirCommit}</em>}</span>
+          {formInfo(theirs?.form)?.blurb && <small className="rune-card-blurb">{formInfo(theirs?.form).blurb}</small>}
+          {!finished && shown.opponentTalisman && <DuelTalisman talisman={shown.opponentTalisman} />}
+          {!finished && <div className="shape-tray opp-tray" aria-label="Their recent states">
+            <span className="tray-label">Last played</span>
+            {(shown.opponentHistory || []).slice(-3).map((st, i) => <em key={i} className={`state-tag type-${String(st).toLowerCase()}`}>{st}</em>)}
+            {!(shown.opponentHistory || []).length && <span className="tray-none">nothing yet</span>}
+          </div>}
+        </div>
+        {!finished && <p className="duel-tip" aria-live="polite"><span className="duel-tip-label">{pending || submitted ? "STATE" : "READ"}</span><span>{hint}</span></p>}
+        {bolts.map((bolt) => <i key={bolt.id} className={`bolt bolt-from-${bolt.from} bolt-${String(bolt.cls).toLowerCase()}`} aria-hidden="true" />)}
+      </div>
+      <div className={`duelist duelist-opp ${hit === "opp" ? "is-hit" : ""}`}>
+        <MageFigure cls={combat.opponentClass} art={combat.practice ? "shade" : undefined} flip pose={finished && shown.winner === "me" ? "down" : finished && shown.winner === "opponent" ? "win" : anim.opp} />
+        <button type="button" className="duelist-tap" aria-label={`${combat.opponent}'s class rule and gear`} aria-expanded={infoOpen === "opp"} onClick={() => setInfoOpen((v) => (v === "opp" ? "" : "opp"))} />
+        {infoOpen === "opp" && <div className="duelist-info is-pop" role="dialog"><b>{combat.opponentClass}</b><span>{combat.opponentCoreRule}</span><StatChips stats={combat.opponentGear} attributes={content?.attributes} compact /></div>}
+        {effects.filter((e) => e.side === "opp").map((effect) => <span key={effect.id} className={`duel-float ${effect.type}`}>{effect.text}</span>)}
+        {bolts.filter((b) => b.from === "me").map((b) => <i key={`burst-${b.id}`} className={`spell-burst burst-${String(b.cls).toLowerCase()}`} aria-hidden="true"><i /><i /><i /><i /><i /><i /></i>)}
+      </div>
+    </div>
+
+    {!finished && combat.status !== "finished" && combat.myMissedTurns > 0 && combat.missedTurnsForfeit > 0 && !combat.opponentAway
+      ? <div className="duel-log away-log" role="status">
+          <span><strong>The timer ran out, so a state was picked for you.</strong> {combat.missedTurnsForfeit - combat.myMissedTurns > 0 ? `Miss ${combat.missedTurnsForfeit - combat.myMissedTurns} more ${combat.missedTurnsForfeit - combat.myMissedTurns === 1 ? "turn" : "turns"} in a row and you forfeit.` : ""}</span>
+        </div>
+      : null}
+    {!finished && combat.status !== "finished" && combat.opponentAway
+      ? <div className="duel-log away-log" role="status">
+          <span><strong>{combat.opponent} has left the duel.</strong> {combat.claimWinInSeconds > 0 ? `You can claim the win in ${combat.claimWinInSeconds}s if they do not return.` : "Claim the win, or keep waiting."}</span>
+          {combat.claimWinInSeconds <= 0 && <button type="button" onClick={onClaimWin}>Claim victory</button>}
+        </div>
+      : null}
+
+    <footer className="duel-controls">
+      {finished ? <div className={`duel-finished ${shown.draw ? "is-draw" : shown.winner === "me" ? "is-win" : "is-loss"}`}>
+        <span className="duel-finished-tag">{combat.practice ? "Practice duel" : combat.mode === "friend" ? "Friend duel" : combat.mode === "casual" ? "Casual duel" : "Ranked duel"}</span>
+        <h3>{shown.draw ? "Draw" : shown.winner === "me" ? "Victory!" : "Defeat"}</h3>
+        <p>{tutorial ? "Tutorial complete. You are ready for the arena." : combat.practice ? "Practice duel against the Shade. Nothing in your league or quests has changed." : combat.mode === "friend" ? "Friend duel. Nothing in your league, rating or coins has changed." : combat.mode === "casual" ? "Casual duel. No league points or rating change." : shown.draw ? "Both mages fell together. No league points change." : "The duel is over. Here is what it changed."}</p>
+        <ResultSummary combat={combat} onLoadRounds={onLoadRounds} />
+        <div className="actions"><button onClick={onHome}>Return home</button>{combat.practice ? <button className="secondary" onClick={() => onRematch?.(combat.practice === "tutorial" ? "easy" : combat.practice)}>{combat.practice === "tutorial" ? "Practice more" : "Duel again"}</button> : combat.mode && combat.mode !== "ranked" ? <RematchActions combat={combat} onAskRematch={onAskRematch} onFindCasual={onFindCasual} /> : <button className="secondary" onClick={onLeague}>View ranks</button>}</div>
+        {!combat.practice && combat.rematch?.available && combat.rematch.theirs && !combat.rematch.mine && <p className="rematch-note">{combat.opponent} wants a rematch.</p>}
+      </div> : null}
+    </footer>
+    {formOpen && !locked && <div className="form-sheet" role="dialog" aria-label="Choose your D8 face">
+      <div className="form-sheet-card">
+        <header><div><span className="eyebrow">MANA · {shown.myMana}/{manaCap}</span><h3>Choose your form</h3><p>Costs {pickCost} mana. Your D8 turns to this face.</p></div><button className="modal-close" type="button" onClick={() => setFormOpen(false)} aria-label="Close">✕</button></header>
+        <div className="form-grid">
+          {formList.map(({ name: form, state: formState, blurb }) => <button type="button" key={form} className={`form-chip type-${String(formState).toLowerCase()} ${mine?.form === form ? "is-chosen" : ""}`} onClick={() => shape("pick", { form })}><b>{form}</b><small>{formState}{blurb ? ` · ${blurb}` : ""}</small></button>)}
+        </div>
+      </div>
+    </div>}
+    {coach && !finished && (coach.waitFor !== "round" || roundDone || coachStep === TUTORIAL_STEPS.length - 1) && <Coach
+      step={coachStep + 1} total={TUTORIAL_STEPS.length} target={coach.target} title={coach.title} text={coach.text} action={coach.action}
+      waiting={coach.waitFor === "submit" ? "Tap a state on the ring" : coach.waitFor === "round" && !roundDone ? "Waiting for the round…" : ""}
+      onNext={() => setCoachStep((n) => (n + 1 >= TUTORIAL_STEPS.length ? -1 : n + 1))}
+      onSkip={() => endTutorial(false)} />}
+    {paused && <div className="pause-overlay" role="dialog" aria-modal="true" aria-label="Pause menu"><div className="pause-menu"><span className="eyebrow">RUNE DUEL</span><h2>Paused</h2>
+      {confirmLeave
+        ? <><p className="muted">{combat.practice ? "This is only practice. Ending it changes nothing in your league." : `Forfeiting counts as a loss and gives ${combat.opponent} the win.`}</p><button className="danger" onClick={() => { setConfirmLeave(false); setPaused(false); onGiveUp(); }}>Yes, forfeit</button><button className="secondary" onClick={() => setConfirmLeave(false)}>Back</button></>
+        : <><p className="muted">{combat.practice ? "You can step away and continue this practice duel from the home screen." : `You can step away and continue this duel from the home screen. If you are gone for more than ${awayClaimSeconds} seconds, your opponent may claim the win.`}</p><button onClick={() => setPaused(false)}>Resume battle</button><button className="secondary" onClick={onHome}>Step away</button><button className="secondary" onClick={() => setConfirmLeave(true)}>Forfeit match</button></>}
+    </div></div>}
+  </section>;
+}

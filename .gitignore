@@ -25,3 +25,6 @@ uploads/
 # Secrets
 .env
 .env.*
+
+# Local exports and screenshots
+Claude outputs/
