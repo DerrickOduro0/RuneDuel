@@ -4,6 +4,7 @@ import { NotificationSettings } from "./pwa";
 import { useEffect, useRef, useState } from "react";
 import { openProfile, useFriendState } from "./api";
 import { Avatar, ClassPortrait, GAME_SUBTITLE, GAME_TITLE, Ico } from "./ui";
+import { ArtPic, useSceneStyle } from "./art";
 
 export function Auth({ onSubmit, loading }) {
   const [registering, setRegistering] = useState(false);
@@ -68,8 +69,8 @@ export function WorldTopbar({ profile, onNavigate, onLogout, title, eyebrow, onB
           <div className="world-player-copy"><strong>{profile.username}</strong><span>{profile.leagueName} · {profile.points}/{profile.pointsPerLeague} pts</span><div className="world-xp"><i style={{ width: `${xpShare}%` }} /></div><small>Level {level.level}&nbsp;·&nbsp;{level.maxLevel ? "max" : `${level.xp} / ${level.xpToNext} XP`}</small></div>
         </button>}
     <div className="world-currencies">
-      <div className="pill" role="button" tabIndex={0} onClick={() => onNavigate("shop")} onKeyDown={(event) => { if (event.key === "Enter") onNavigate("shop"); }} aria-label={`${profile.gems ?? 0} gems. Open the shop`}><Ico name="gem" size={26} /><strong>{(profile.gems ?? 0).toLocaleString()}</strong><b><Ico name="plus" size={20} /></b></div>
-      <div className="pill" role="button" tabIndex={0} onClick={() => onNavigate("shop")} onKeyDown={(event) => { if (event.key === "Enter") onNavigate("shop"); }} aria-label={`${profile.coins ?? 0} coins. Open the shop`}><Ico name="coin" size={26} /><strong>{(profile.coins ?? 0).toLocaleString()}</strong><b><Ico name="plus" size={20} /></b></div>
+      <div className="pill" role="button" tabIndex={0} onClick={() => onNavigate("shop")} onKeyDown={(event) => { if (event.key === "Enter") onNavigate("shop"); }} aria-label={`${profile.gems ?? 0} gems. Open the shop`}><ArtPic kind="currency" k="gems" className="pill-pic" fallback={<Ico name="gem" size={26} />} /><strong>{(profile.gems ?? 0).toLocaleString()}</strong><b><Ico name="plus" size={20} /></b></div>
+      <div className="pill" role="button" tabIndex={0} onClick={() => onNavigate("shop")} onKeyDown={(event) => { if (event.key === "Enter") onNavigate("shop"); }} aria-label={`${profile.coins ?? 0} coins. Open the shop`}><ArtPic kind="currency" k="coins" className="pill-pic" fallback={<Ico name="coin" size={26} />} /><strong>{(profile.coins ?? 0).toLocaleString()}</strong><b><Ico name="plus" size={20} /></b></div>
       <button className="world-icon" aria-label="Messages" onClick={() => onNavigate("messages")}><Ico name="mail" size={28} /></button>
       <button className="world-icon" aria-label="Settings" onClick={() => onNavigate("settings")}><Ico name="gear" size={28} /></button>
       <button className="world-icon" aria-label="Log out" onClick={onLogout}><Ico name="logout" size={26} /></button>
@@ -124,7 +125,8 @@ export function DuelBanner({ duel, home = false, onContinue, onForfeit }) {
 }
 
 export function HomeScreen({ profile, duel, onTutorial, onSkipTutorial, onContinue, onForfeit, notice, onLogout, onMatch, onLeague, onResult, onWheel, onNavigate }) {
-  return <section className="home-world" aria-label="Rune Reign home">
+  const scene = useSceneStyle("home", "linear-gradient(180deg,#07133155 0%,#0a163000 35%,#080e2280 100%)");
+  return <section className="home-world" aria-label="Rune Reign home" style={scene}>
     <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} />
     <DuelBanner duel={duel} home onContinue={onContinue} onForfeit={onForfeit} />
     {!duel && profile.tutorialDone === false && <div className="duel-banner on-home tutorial-banner" role="region" aria-label="Tutorial">

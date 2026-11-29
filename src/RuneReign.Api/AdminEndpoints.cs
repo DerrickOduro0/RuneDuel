@@ -40,7 +40,7 @@ public static class LiveConfig
 public static class AdminEndpoints
 {
     private static readonly string[] Rarities = ["common", "rare", "epic"];
-    private const long MaxImageBytes = 1024 * 1024;
+    internal const long MaxImageBytes = 1024 * 1024;
 
     public static string UploadFolder(IWebHostEnvironment env) => Path.Combine(env.ContentRootPath, "uploads");
 
@@ -126,16 +126,9 @@ public static class AdminEndpoints
         {
             var item = await db.Items.FindAsync(key);
             if (item is null) return Error("not_found", "Item not found.", 404);
-            if (!request.HasFormContentType) return Error("no_file", "Choose an image to upload.", 400);
-            var form = await request.ReadFormAsync();
-            var file = form.Files.FirstOrDefault();
-            if (file is null || file.Length == 0) return Error("no_file", "Choose an image to upload.", 400);
-            if (file.Length > MaxImageBytes) return Error("too_large", "Images must be 1 MB or smaller. Export as WebP or a smaller PNG.", 400);
-            await using var stream = new MemoryStream();
-            await file.CopyToAsync(stream);
-            var bytes = stream.ToArray();
-            var ext = ImageExtension(bytes);
-            if (ext is null) return Error("not_an_image", "Upload a PNG, JPEG or WebP image.", 400);
+            var upload = await ReadImage(request, MaxImageBytes);
+            if (upload.Error is not null) return upload.Error;
+            var (bytes, ext) = (upload.Bytes!, upload.Extension!);
             // A new name each time so browsers do not keep showing the old picture.
             var name = $"item-{key}-{DateTime.UtcNow:yyyyMMddHHmmss}{ext}";
             await RemoveStoredFile(db, item.Image);
@@ -291,6 +284,9 @@ public static class AdminEndpoints
         AdminInsights.Map(admin);
         Forge.MapForgeAdmin(admin);
 
+        // ---- Pictures for everything else (materials, talismans, Shades, backgrounds...) ----
+        app.MapArtEndpoints(admin);
+
         // ---- Announcements: a letter in every player's mailbox ----
         admin.MapPost("/announce", async (AdminAnnouncement message, RuneDbContext db) =>
         {
@@ -315,12 +311,30 @@ public static class AdminEndpoints
     internal static string ContentTypeFor(string ext) => ext switch { ".png" => "image/png", ".webp" => "image/webp", _ => "image/jpeg" };
 
     // Deletes the picture an item used before, so replaced pictures do not fill the database.
-    private static async Task RemoveStoredFile(RuneDbContext db, string? image)
+    internal static async Task RemoveStoredFile(RuneDbContext db, string? image)
     {
         const string prefix = "/api/v1/files/";
         if (string.IsNullOrEmpty(image) || !image.StartsWith(prefix)) return;
         var old = await db.UploadedFiles.FirstOrDefaultAsync(x => x.Name == image.Substring(prefix.Length));
         if (old is not null) db.UploadedFiles.Remove(old);
+    }
+
+    internal sealed record ImageUpload(byte[]? Bytes, string? Extension, IResult? Error);
+
+    // Reads the one picture in an upload form and checks it is a real PNG, JPEG or WebP no bigger than maxBytes.
+    internal static async Task<ImageUpload> ReadImage(HttpRequest request, long maxBytes)
+    {
+        if (!request.HasFormContentType) return new(null, null, Error("no_file", "Choose an image to upload.", 400));
+        var form = await request.ReadFormAsync();
+        var file = form.Files.FirstOrDefault();
+        if (file is null || file.Length == 0) return new(null, null, Error("no_file", "Choose an image to upload.", 400));
+        if (file.Length > maxBytes)
+            return new(null, null, Error("too_large", $"Images must be {maxBytes / (1024 * 1024)} MB or smaller. Export as WebP or a smaller PNG.", 400));
+        await using var stream = new MemoryStream();
+        await file.CopyToAsync(stream);
+        var bytes = stream.ToArray();
+        var ext = ImageExtension(bytes);
+        return ext is null ? new(null, null, Error("not_an_image", "Upload a PNG, JPEG or WebP image.", 400)) : new(bytes, ext, null);
     }
 
     internal static string? ImageExtension(byte[] b)

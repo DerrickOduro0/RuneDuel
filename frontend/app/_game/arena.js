@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FriendChallengeActions } from "./friends";
 import { Ico, formatClock } from "./ui";
+import { ArtPic, useSceneStyle } from "./art";
 import { DuelBanner, WorldBottomNav, WorldTopbar } from "./world";
 
 // "3d 4h" until the Weekly Rune Trial rotates, ticking once a minute.
@@ -29,10 +30,11 @@ const QUEUE_BUTTONS = {
 };
 
 export function ArenaScreen({ profile, content, contentError, onRetryContent, onShade, onGauntlet, duel, onContinue, onForfeit, notice, onBack, onFind, challenge, onCreateChallenge, onCancelChallenge, onJoinChallenge, onNavigate, onLogout }) {
+  const scene = useSceneStyle("arena");
   const progress = Math.min(100, profile.points / profile.pointsPerLeague * 100);
   const modes = content?.arenaModes || [];
   const protectedMatches = content?.rules?.protectedBracketMatches ?? 20;
-  return <section className="home-world arena-world menu-world" aria-label="The Arena">
+  return <section className="home-world arena-world menu-world" aria-label="The Arena" style={scene}>
     <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} title="Arena" eyebrow="CHOOSE YOUR DUEL" onBack={onBack} />
     <section className="arena-content">
       <div className="arena-head">
@@ -45,7 +47,7 @@ export function ArenaScreen({ profile, content, contentError, onRetryContent, on
       <div className="arena-grid">
         <div className="arena-modes">
           {modes.map((mode) => <article className={`arena-mode ${mode.live ? "is-live" : "is-locked"}`} key={mode.key}>
-            <span className="arena-mode-icon"><Ico name={mode.icon} size={mode.live ? 54 : 38} /></span>
+            <span className="arena-mode-icon"><ArtPic kind="mode" k={mode.key} className="mode-pic" fallback={<Ico name={mode.icon} size={mode.live ? 54 : 38} />} /></span>
             <div className="arena-mode-copy"><h3>{mode.title}</h3><span className="arena-tag">{mode.tag}</span><p>{mode.description}</p>
               {mode.key === "trial" && content?.trial && <p className="trial-card-rule"><b>{content.trial.name}</b> · {content.trial.rule} <TrialCountdown rotatesAtUtc={content.trial.rotatesAtUtc} /></p>}</div>
             {!mode.live

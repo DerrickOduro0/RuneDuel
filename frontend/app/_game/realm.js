@@ -6,6 +6,7 @@ import { MasteryList } from "./mastery";
 import { FriendsPanel } from "./friends";
 import { ClassPortrait, Ico, ItemCard, MageFigure, SLOT_GLYPH, SlotTile, emptyCells, itemArt, talismanArt, useItemTip } from "./ui";
 import { WorldBottomNav, WorldTopbar } from "./world";
+import { ArtPic } from "./art";
 
 export function RealmPage({ page, content, profile, classes, league, realm, busy, notice, onAction, onBack, onNavigate, onLogout, onLeague, token, challenge, onChallengeFriend, onCancelChallenge, onAnswerInvite, onFriendsChanged }) {
   const titles = {
@@ -28,6 +29,7 @@ export function RealmPage({ page, content, profile, classes, league, realm, busy
   const attributes = content?.attributes || [];
   const slotName = Object.fromEntries((content?.slots || []).map((slot) => [slot.key, slot.name]));
   const objectiveCards = (kind) => <div className="cards">{(realm?.objectives || []).filter((item) => item.kind === kind).map((item) => <article className={`card objective is-${item.state}`} key={item.key}>
+    <ArtPic kind="quest" k={item.key} className="quest-pic" />
     <h3>{item.name}</h3>
     <p>{item.task}</p>
     <div className="objective-bar" role="progressbar" aria-valuemin={0} aria-valuemax={item.target} aria-valuenow={item.progress}><i style={{ width: `${Math.min(100, item.progress / item.target * 100)}%` }} /></div>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { request } from "./api";
+import { ArtPic } from "./art";
 import { Ico, ItemCard, SlotTile, emptyCells, itemArt, talismanArt, useItemTip } from "./ui";
 
 // The Forge: craft gear and talismans from Rune Dust and Ember Shards, or salvage what you do not use.
@@ -9,7 +10,7 @@ export const SOURCE_LABEL = { duel: "Duels", exploration: "Exploration", dungeon
 
 export const FORGE_COLUMNS = 7;
 
-export const materialArt = (m) => <span className="tile-art mat-art">{m.icon}</span>;
+export const materialArt = (m) => <span className="tile-art mat-art"><ArtPic kind="material" k={m.key} fallback={m.icon} /></span>;
 
 export function MaterialCard({ material, hint }) {
   return <ItemCard art={materialArt(material)} name={material.name} rarity={material.rarity} typeLine="Material" description={material.description} hint={hint}>
@@ -24,7 +25,7 @@ export function IngredientRow({ ing, materials, tipBind }) {
   const m = materials.find((x) => x.key === ing.key) || { ...ing, count: ing.have };
   const ok = ing.have >= ing.need;
   return <li className={`ing-row ${ok ? "is-ok" : "is-short"}`} {...(tipBind ? tipBind(<MaterialCard material={m} />) : {})}>
-    <span className={`ing-icon rarity-${ing.rarity}`}>{ing.icon}</span>
+    <span className={`ing-icon rarity-${ing.rarity}`}><ArtPic kind="material" k={ing.key} fallback={ing.icon} /></span>
     <span className="ing-name">{ing.name}</span>
     <span className="ing-count"><b>{ing.have}</b>/{ing.need}</span>
   </li>;
@@ -140,7 +141,7 @@ export function ForgePanel({ token, attributes, slotName, onChanged }) {
       {selectedMaterial && <MaterialCard material={selectedMaterial} />}
       {selectedSalvage && <ItemCard art={selectedSalvage.type === "item" ? itemArt({ key: selectedSalvage.key, icon: selectedSalvage.icon, image: selectedSalvage.imageUrl || "" }) : talismanArt(selectedSalvage)} name={selectedSalvage.name} rarity={selectedSalvage.rarity} typeLine={selectedSalvage.type === "item" ? (slotName[selectedSalvage.kind] || selectedSalvage.kind) : "Talisman"} description={selectedSalvage.description}>
         <p className="item-card-desc"><b className="item-card-label">Breaks down into</b></p>
-        <ul className="ing-list">{selectedSalvage.gives.map((g) => <li key={g.key} className="ing-row is-ok"><span className="ing-icon">{g.icon}</span><span className="ing-name">{g.name}</span><span className="ing-count"><b>+{g.count}</b></span></li>)}</ul>
+        <ul className="ing-list">{selectedSalvage.gives.map((g) => <li key={g.key} className="ing-row is-ok"><span className="ing-icon"><ArtPic kind="material" k={g.key} fallback={g.icon} /></span><span className="ing-name">{g.name}</span><span className="ing-count"><b>+{g.count}</b></span></li>)}</ul>
         <div className="item-card-actions"><button className="secondary" disabled={busy} onClick={() => salvage(selectedSalvage)}>Salvage</button></div>
       </ItemCard>}
       {!selectedRecipe && !selectedMaterial && !selectedSalvage && <div className="inv-note">

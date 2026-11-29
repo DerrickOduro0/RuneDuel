@@ -551,6 +551,7 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
     public DbSet<PlayerMastery> PlayerMasteries => Set<PlayerMastery>();
     public DbSet<SeasonReward> SeasonRewards => Set<SeasonReward>();
     public DbSet<PushSubscriptionRow> PushSubscriptions => Set<PushSubscriptionRow>();
+    public DbSet<ArtAsset> ArtAssets => Set<ArtAsset>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -650,6 +651,10 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
         builder.Entity<SeasonReward>().Property(x => x.Season).HasMaxLength(16);
         builder.Entity<SeasonReward>().Property(x => x.BadgeKey).HasMaxLength(64);
         builder.Entity<SeasonReward>().HasIndex(x => x.Season);
+        builder.Entity<ArtAsset>().HasKey(x => new { x.Kind, x.Key });
+        builder.Entity<ArtAsset>().Property(x => x.Kind).HasMaxLength(32);
+        builder.Entity<ArtAsset>().Property(x => x.Key).HasMaxLength(128);
+        builder.Entity<ArtAsset>().Property(x => x.Image).HasMaxLength(512);
         builder.Entity<PushSubscriptionRow>().ToTable("PushSubscriptions");
         builder.Entity<PushSubscriptionRow>().HasIndex(x => x.Endpoint).IsUnique();
         builder.Entity<PushSubscriptionRow>().HasIndex(x => x.PlayerId);
