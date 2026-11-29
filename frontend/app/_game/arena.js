@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { FriendChallengeActions } from "./friends";
 import { Ico, formatClock } from "./ui";
-import { ArtPic, useSceneStyle } from "./art";
+import { ArtPic, useArtUrl, useSceneStyle } from "./art";
+import "../battle.css";
 import { DuelBanner, WorldBottomNav, WorldTopbar } from "./world";
 
 // "3d 4h" until the Weekly Rune Trial rotates, ticking once a minute.
@@ -19,67 +20,108 @@ export function TrialCountdown({ rotatesAtUtc }) {
   return <span className="trial-countdown">New trial in {text}</span>;
 }
 
-// Which queue each Arena card's button joins, and its label.
+// The queue each mode's button joins.
+const QUEUE = { ranked: "ranked", casual: "casual", draft: "draft", trial: "trial" };
+// Modes that sit under "Against the Shades" instead of the PvP list.
+const SHADE_MODES = new Set(["gauntlet", "shade"]);
 
-// The button each queue mode shows on its Arena card.
-const QUEUE_BUTTONS = {
-  ranked: { mode: "ranked", label: "Find opponent", className: "arena-find" },
-  casual: { mode: "casual", label: "Find casual", className: "arena-find is-casual secondary" },
-  draft: { mode: "draft", label: "Find draft", className: "arena-find is-casual secondary" },
-  trial: { mode: "trial", label: "Enter trial", className: "arena-find is-trial" }
-};
-
+// Choose your battle: Ranked as the big card, the other duels as tiles, the Weekly Trial as a strip,
+// then the Shade modes, then duelling a friend. Every mode comes from the server (the admin can edit them).
 export function ArenaScreen({ profile, content, contentError, onRetryContent, onShade, onGauntlet, duel, onContinue, onForfeit, notice, onBack, onFind, challenge, onCreateChallenge, onCancelChallenge, onJoinChallenge, onNavigate, onLogout }) {
   const scene = useSceneStyle("arena");
-  const progress = Math.min(100, profile.points / profile.pointsPerLeague * 100);
   const modes = content?.arenaModes || [];
   const protectedMatches = content?.rules?.protectedBracketMatches ?? 20;
-  return <section className="home-world arena-world menu-world" aria-label="The Arena" style={scene}>
-    <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} title="Arena" eyebrow="CHOOSE YOUR DUEL" onBack={onBack} />
+  const busy = Boolean(duel);
+  const busyTitle = busy ? "Finish or end your current duel first" : undefined;
+  const ranked = modes.find((m) => m.key === "ranked");
+  const trial = modes.find((m) => m.key === "trial");
+  const friend = modes.find((m) => m.key === "friend");
+  const pvp = modes.filter((m) => m !== ranked && m !== trial && m !== friend && !SHADE_MODES.has(m.key));
+  const shades = modes.filter((m) => SHADE_MODES.has(m.key));
+  const find = (mode) => onFind(QUEUE[mode.key] || "ranked");
+  return <section className="home-world arena-world menu-world battle-world" aria-label="Choose your battle" style={scene}>
+    <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} title="Battle" eyebrow="CHOOSE YOUR" onBack={onBack} />
     <section className="arena-content">
-      <div className="arena-head">
-        <div><span className="eyebrow">THE ARENA</span><h2>Choose your duel</h2></div>
-        <div className="arena-head-actions"><button className="secondary" onClick={() => onNavigate("codex")}>Codex</button><button className="secondary" onClick={onBack}>Back to home</button></div>
-      </div>
-      {notice && <div className="message arena-notice" role="status">{notice}</div>}
-      <DuelBanner duel={duel} onContinue={onContinue} onForfeit={onForfeit} />
-      {!content && <div className="message arena-notice" role="alert">{contentError || "Loading duels from the server…"} {contentError && <button className="secondary" onClick={onRetryContent}>Try again</button>}</div>}
-      <div className="arena-grid">
-        <div className="arena-modes">
-          {modes.map((mode) => <article className={`arena-mode ${mode.live ? "is-live" : "is-locked"}`} key={mode.key}>
-            <span className="arena-mode-icon"><ArtPic kind="mode" k={mode.key} className="mode-pic" fallback={<Ico name={mode.icon} size={mode.live ? 54 : 38} />} /></span>
-            <div className="arena-mode-copy"><h3>{mode.title}</h3><span className="arena-tag">{mode.tag}</span><p>{mode.description}</p>
-              {mode.key === "trial" && content?.trial && <p className="trial-card-rule"><b>{content.trial.name}</b> · {content.trial.rule} <TrialCountdown rotatesAtUtc={content.trial.rotatesAtUtc} /></p>}</div>
-            {!mode.live
-              ? <button className="secondary" disabled>Locked</button>
-              : mode.key === "gauntlet"
-                ? <button className="arena-find" onClick={onGauntlet}>Enter the Gauntlet</button>
-              : mode.key === "shade"
-                ? <div className="arena-shade-actions"><button className="secondary" onClick={() => onShade("tutorial")} disabled={Boolean(duel)} title="A guided first duel">Tutorial</button><button className="secondary" onClick={() => onShade("easy")} disabled={Boolean(duel)}>Easy</button><button onClick={() => onShade("hard")} disabled={Boolean(duel)}>Hard</button></div>
-                : mode.key === "friend"
-                  ? <FriendChallengeActions challenge={challenge} busy={Boolean(duel)} onCreate={onCreateChallenge} onCancel={onCancelChallenge} onJoin={onJoinChallenge} />
-                  : (() => {
-                    const queue = QUEUE_BUTTONS[mode.key] || QUEUE_BUTTONS.ranked;
-                    return <button className={queue.className} onClick={() => onFind(queue.mode)} disabled={Boolean(duel)} title={duel ? "Finish or end your current duel first" : undefined}>{queue.label}</button>;
-                  })()}
-          </article>)}
-        </div>
-        <aside className="arena-standing" aria-label="Your standing">
-          <span className="eyebrow">YOUR STANDING</span>
-          <strong className="standing-league">{profile.leagueName}</strong>
-          <span className="standing-sub">League {profile.league} · {profile.className}</span>
-          <div className="standing-bar" role="progressbar" aria-valuemin={0} aria-valuemax={profile.pointsPerLeague} aria-valuenow={profile.points}><i style={{ width: `${progress}%` }} /></div>
-          <span className="standing-points">{profile.points} / {profile.pointsPerLeague} points to promotion</span>
-          <dl className="standing-stats">
-            <div><dt>Season matches</dt><dd>{profile.seasonMatches}</dd></div>
-            <div><dt>Season wins</dt><dd>{profile.seasonWins ?? "—"}</dd></div>
-          </dl>
-          {profile.seasonMatches < protectedMatches && <p className="standing-note">New mage protection: your first {protectedMatches} matches are matched against other new players where possible.</p>}
-        </aside>
+      <div className="bt-page">
+        {notice && <div className="message arena-notice" role="status">{notice}</div>}
+        <DuelBanner duel={duel} onContinue={onContinue} onForfeit={onForfeit} />
+        {!content && <div className="message arena-notice" role="alert">{contentError || "Loading duels from the server…"} {contentError && <button className="secondary" onClick={onRetryContent}>Try again</button>}</div>}
+
+        {ranked && <RankedCard mode={ranked} profile={profile} busy={busy} busyTitle={busyTitle} onFind={() => find(ranked)} />}
+
+        {pvp.length > 0 && <div className="bt-tiles">
+          {pvp.map((mode) => <ModeTile key={mode.key} mode={mode} disabled={!mode.live || busy} title={!mode.live ? "Locked" : busyTitle} onClick={() => find(mode)} />)}
+        </div>}
+
+        {trial && <button type="button" className="bt-trial" onClick={() => find(trial)} disabled={!trial.live || busy} title={!trial.live ? "Locked" : busyTitle}>
+          <span className="bt-trial-icon"><ArtPic kind="mode" k="trial" className="mode-pic" fallback={<Ico name={trial.icon || "rune"} size={26} />} /></span>
+          <span className="bt-trial-copy"><small>WEEKLY TRIAL</small><strong>{content?.trial?.name || trial.title}</strong>{content?.trial?.rule && <em>{content.trial.rule}</em>}</span>
+          {content?.trial?.rotatesAtUtc && <TrialCountdown rotatesAtUtc={content.trial.rotatesAtUtc} />}
+        </button>}
+
+        {shades.length > 0 && <>
+          <h2 className="bt-section">Against the Shades</h2>
+          <div className="bt-tiles">
+            {shades.map((mode) => mode.key === "gauntlet"
+              ? <ModeTile key={mode.key} mode={mode} tall disabled={!mode.live} title={!mode.live ? "Locked" : undefined} onClick={onGauntlet} />
+              : <div key={mode.key} className={`bt-tile is-tall is-shade ${mode.live ? "" : "is-locked"}`}>
+                  <ModeArt mode={mode} />
+                  <span className="bt-tile-copy"><strong>{mode.title}</strong><small>{mode.tag}</small></span>
+                  <span className="bt-shade-picks">
+                    <button type="button" onClick={() => onShade("tutorial")} disabled={!mode.live || busy} title="A guided first duel">Tutorial</button>
+                    <button type="button" onClick={() => onShade("easy")} disabled={!mode.live || busy}>Easy</button>
+                    <button type="button" onClick={() => onShade("hard")} disabled={!mode.live || busy}>Hard</button>
+                  </span>
+                </div>)}
+          </div>
+        </>}
+
+        {friend && <div className={`bt-friend ${friend.live ? "" : "is-locked"}`}>
+          <span className="bt-friend-head"><Ico name="friends" size={24} /><strong>{friend.title}</strong></span>
+          {friend.live
+            ? <FriendChallengeActions challenge={challenge} busy={busy} onCreate={onCreateChallenge} onCancel={onCancelChallenge} onJoin={onJoinChallenge} />
+            : <small>Locked</small>}
+        </div>}
+
+        {profile.seasonMatches < protectedMatches && <p className="bt-note">New mage protection: your first {protectedMatches} ranked matches are against other new players where possible.</p>}
+        <button type="button" className="bt-link" onClick={() => onNavigate("codex")}><Ico name="book" size={18} />How duels work (Codex)</button>
       </div>
     </section>
     <WorldBottomNav active="arena" onHome={onBack} onNavigate={onNavigate} />
   </section>;
+}
+
+// The uploaded picture for a mode, or its icon.
+function ModeArt({ mode }) {
+  return <span className="bt-tile-icon"><ArtPic kind="mode" k={mode.key} className="mode-pic" fallback={<Ico name={mode.icon || "swords"} size={30} />} /></span>;
+}
+
+function ModeTile({ mode, tall, disabled, title, onClick }) {
+  const art = useArtUrl("mode", mode.key);
+  return <button type="button" className={`bt-tile ${tall ? "is-tall" : ""} ${art ? "has-art" : ""} ${mode.live ? "" : "is-locked"}`} onClick={onClick} disabled={disabled} title={title}
+    style={art ? { "--tile-art": `url("${art}")` } : undefined}>
+    {!art && <ModeArt mode={mode} />}
+    <span className="bt-tile-copy"><strong>{mode.title}</strong><small>{mode.live ? mode.tag : "Locked"}</small></span>
+  </button>;
+}
+
+function RankedCard({ mode, profile, busy, busyTitle, onFind }) {
+  const art = useArtUrl("mode", "ranked");
+  const crest = useArtUrl("league", profile.league);
+  const progress = Math.min(100, profile.points / Math.max(1, profile.pointsPerLeague) * 100);
+  return <article className={`bt-ranked ${art ? "has-art" : ""}`} style={art ? { "--tile-art": `url("${art}")` } : undefined} aria-label={mode.title}>
+    {!art && <span className="bt-ranked-glyph" aria-hidden="true"><Ico name={mode.icon || "swords"} size={120} /></span>}
+    <div className="bt-ranked-copy">
+      <small>{mode.tag}</small>
+      <h2>{mode.title}</h2>
+      <span className="bt-league">
+        {crest ? <img src={crest} alt="" /> : <Ico name="crown" size={22} />}
+        <b>{profile.leagueName}</b> · {profile.points}/{profile.pointsPerLeague}
+      </span>
+      <span className="bt-bar" role="progressbar" aria-label="Points to promotion" aria-valuemin={0} aria-valuemax={profile.pointsPerLeague} aria-valuenow={profile.points}><i style={{ width: `${progress}%` }} /></span>
+      <button type="button" className="bt-go" onClick={onFind} disabled={!mode.live || busy} title={!mode.live ? "Locked" : busyTitle}>{mode.live ? "Find match" : "Locked"}</button>
+    </div>
+  </article>;
 }
 
 export function SearchScreen({ match, tips, onCancel, onShade, profile, onNavigate, onLogout }) {
