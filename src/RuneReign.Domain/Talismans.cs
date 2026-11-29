@@ -14,8 +14,13 @@ public sealed record TalismanState(string? Key, int Uses = 0, string Flags = "")
     public TalismanState Without(string flag) => this with { Flags = string.Join(",", Flags.Split(',', StringSplitOptions.RemoveEmptyEntries).Where(x => x != flag)) };
 }
 
+// How one talisman plays: which of the built-in rules it follows, and its numbers.
+// Charges: uses per duel (0 = every time, for rules that trigger on their own).
+public sealed record TalismanSpec(string Rule, int Charges, int ManaCost = 0, int HpCost = 0, int StartHp = 30, int StartManaChange = 0);
+
 // Talismans bend one rule each. They never add flat damage, health or shield.
-// The definitions (names, prices, text) live in the database; the behaviour lives here, keyed by talisman key.
+// The definitions (names, prices, text) live in the database. Each follows one of the built-in rules below;
+// an admin can make new talismans that follow a built-in rule with their own charges and costs.
 public static class Talismans
 {
     public const string LuckyKnot = "lucky-knot";       // first reroll each duel is free
@@ -34,25 +39,48 @@ public static class Talismans
     public const string FlagWindUsed = "wind";     // Second Wind already fired
     public const string FlagUsed = "used";         // an active talisman was used this turn
 
+    // The built-in rules, which are also the original eight talismans.
     public static readonly string[] All = [LuckyKnot, MirrorShard, EmberCoal, IronSeal, GamblersCoin, PatientStone, SecondWind, TwinMark];
 
-    public static bool IsKnown(string? key) => key is not null && All.Contains(key);
-
-    public static int Charges(string? key) => key switch
+    public static readonly IReadOnlyDictionary<string, TalismanSpec> BuiltIn = new Dictionary<string, TalismanSpec>
     {
-        LuckyKnot or MirrorShard or IronSeal or SecondWind or TwinMark => 1,
-        GamblersCoin or PatientStone => 2,
-        _ => 0
+        [LuckyKnot] = new(LuckyKnot, 1),
+        [MirrorShard] = new(MirrorShard, 1, ManaCost: 1),
+        [EmberCoal] = new(EmberCoal, 0, StartManaChange: -1),
+        [IronSeal] = new(IronSeal, 1, StartHp: 28),
+        [GamblersCoin] = new(GamblersCoin, 2, HpCost: 1),
+        [PatientStone] = new(PatientStone, 2),
+        [SecondWind] = new(SecondWind, 1),
+        [TwinMark] = new(TwinMark, 1, ManaCost: 2)
     };
 
-    // Active talismans are used with the Use button during shaping. The rest fire on their own.
-    public static bool IsActive(string? key) => key is MirrorShard or GamblersCoin or PatientStone or TwinMark;
+    // Rules the player triggers with the Use button while shaping. The rest fire on their own.
+    private static readonly string[] ActiveRules = [MirrorShard, GamblersCoin, PatientStone, TwinMark];
 
-    public static int UseManaCost(string? key) => key switch { MirrorShard => 1, TwinMark => 2, _ => 0 };
-    public static int UseHpCost(string? key) => key == GamblersCoin ? 1 : 0;
+    // Talismans an admin made, keyed by their own key. Replaced as a whole when the catalog reloads.
+    private static volatile IReadOnlyDictionary<string, TalismanSpec> custom = new Dictionary<string, TalismanSpec>();
 
-    public static int StartHp(string? key) => key == IronSeal ? 28 : 30;
-    public static int StartManaChange(string? key) => key == EmberCoal ? -1 : 0;
+    public static void SetCustom(IReadOnlyDictionary<string, TalismanSpec> specs) => custom = specs;
+
+    public static bool IsRule(string? rule) => rule is not null && BuiltIn.ContainsKey(rule);
+
+    public static TalismanSpec? Spec(string? key) =>
+        key is null ? null : custom.TryGetValue(key, out var made) ? made : BuiltIn.GetValueOrDefault(key);
+
+    // The built-in rule a talisman follows (its own key for the original eight).
+    public static string? RuleOf(string? key) => Spec(key)?.Rule;
+
+    public static bool IsKnown(string? key) => Spec(key) is not null;
+
+    public static int Charges(string? key) => Spec(key)?.Charges ?? 0;
+
+    public static bool IsActive(string? key) => RuleOf(key) is { } rule && ActiveRules.Contains(rule);
+
+    public static int UseManaCost(string? key) => Spec(key)?.ManaCost ?? 0;
+    public static int UseHpCost(string? key) => Spec(key)?.HpCost ?? 0;
+
+    public static int StartHp(string? key) => Spec(key)?.StartHp ?? 30;
+    public static int StartManaChange(string? key) => Spec(key)?.StartManaChange ?? 0;
 
     public static int ChargesLeft(TalismanState t) => Math.Max(0, Charges(t.Key) - t.Uses);
 
@@ -67,29 +95,37 @@ public static class Talismans
     // Shaping is blocked for the rest of the turn after Patient Stone.
     public static bool ShapingLocked(TalismanState t) => t.Has(FlagStill);
 
-    // The next reroll is free from Lucky Knot (one per duel) or Second Wind.
+    // The next reroll is free from Lucky Knot (once per charge) or Second Wind.
     public static bool RerollIsFree(TalismanState t) =>
-        (t.Key == LuckyKnot && t.Uses < 1) || t.Has(FlagFreeRoll);
+        (RuleOf(t.Key) == LuckyKnot && t.Uses < Charges(t.Key)) || t.Has(FlagFreeRoll);
 
     // Called when a reroll is made; spends the free reroll if there was one.
     public static (TalismanState State, bool Fired) SpendReroll(TalismanState t)
     {
         if (t.Has(FlagFreeRoll)) return (t.Without(FlagFreeRoll), true);
-        if (t.Key == LuckyKnot && t.Uses < 1) return (t with { Uses = t.Uses + 1 }, true);
+        if (RuleOf(t.Key) == LuckyKnot && t.Uses < Charges(t.Key)) return (t with { Uses = t.Uses + 1 }, true);
         return (t, false);
     }
 
     public static TalismanRoundEffects RoundEffects(TalismanState t) => new(
-        CommitAnyState: t.Key == TwinMark && t.Has(FlagTwin),
-        BlockWinnerBonusIfLost: t.Key == IronSeal && t.Uses < 1);
+        CommitAnyState: RuleOf(t.Key) == TwinMark && t.Has(FlagTwin),
+        BlockWinnerBonusIfLost: RuleOf(t.Key) == IronSeal && t.Uses < Charges(t.Key));
 
     // After the round: triggered talismans react. clash: 1 = this player won it, -1 = lost it, 0 = even.
     public static (TalismanState State, int Mana, bool Fired) AfterRound(TalismanState t, int clash, bool bonusBlocked, int hp, int mana)
     {
         var fired = false;
-        if (t.Key == IronSeal && bonusBlocked) { t = t with { Uses = t.Uses + 1 }; fired = true; }
-        if (t.Key == EmberCoal && clash < 0) { mana = Math.Min(CombatEngine.ManaCap, mana + 1); fired = true; }
-        if (t.Key == SecondWind && !t.Has(FlagWindUsed) && hp > 0 && hp <= 10)
+        var rule = RuleOf(t.Key);
+        var charges = Charges(t.Key);
+        if (rule == IronSeal && bonusBlocked) { t = t with { Uses = t.Uses + 1 }; fired = true; }
+        // Ember Coal: every lost clash, or only as many as its charges when it has a limit.
+        if (rule == EmberCoal && clash < 0 && (charges == 0 || t.Uses < charges))
+        {
+            mana = Math.Min(CombatEngine.ManaCap, mana + 1);
+            if (charges > 0) t = t with { Uses = t.Uses + 1 };
+            fired = true;
+        }
+        if (rule == SecondWind && !t.Has(FlagWindUsed) && hp > 0 && hp <= 10)
         {
             t = t.With(FlagWindUsed).With(FlagFreeRoll) with { Uses = t.Uses + 1 };
             mana = Math.Min(CombatEngine.ManaCap, mana + 1);

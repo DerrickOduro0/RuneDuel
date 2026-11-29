@@ -60,11 +60,11 @@ public static class ArtEndpoints
 
         return
         [
-            new("item", "Gear", "Helmets, robes, wands and the rest of the gear players wear.",
+            new("item", "Gear", "Helmets, robes, wands and the rest of the gear players wear. Square pictures fit best (512 × 512, transparent PNG).",
                 items.Select(x => new ArtEntry(x.Key, x.Name, x.Icon, x.Image)).ToList()),
             new("material", "Materials", "Ores, hides, crystals and everything else used in the Forge.",
                 materials.Select(x => E("material", x.Key, x.Name, x.Icon)).ToList()),
-            new("talisman", "Talismans", "", talismans.Select(x => E("talisman", x.Key, x.Name, x.Icon)).ToList()),
+            new("talisman", "Talismans", "Replaces the paper slip. Tall pictures fit best (about 300 × 512, transparent PNG).", talismans.Select(x => E("talisman", x.Key, x.Name, x.Icon)).ToList()),
             new("class", "Classes", "Shown on class cards and next to players.", classes.Select(x => E("class", Slug(x.Name), x.Name, "✦")).ToList()),
             new("rune", "Runes", "Each class's runes, shown on the rune die.",
                 runes.Select(x => E("rune", RuneKey(x.ClassName, x.Name), $"{x.ClassName}: {x.Name}", x.Symbol)).ToList()),

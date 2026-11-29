@@ -448,6 +448,14 @@ public sealed class TalismanDefinition
     // Allowed in ranked duels.
     public bool Ranked { get; set; } = true;
     public int SortOrder { get; set; }
+    // How it plays. Rule: the built-in rule it follows (null for the original eight, which follow their own key).
+    // The numbers override the rule's defaults; null keeps the default.
+    public string? Rule { get; set; }
+    public int? Charges { get; set; }
+    public int? ManaCost { get; set; }
+    public int? HpCost { get; set; }
+    public int? StartHp { get; set; }
+    public int? StartManaChange { get; set; }
 }
 
 public sealed class PlayerTalisman

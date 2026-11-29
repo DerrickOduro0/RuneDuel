@@ -263,7 +263,7 @@ public static class CombatEndpoints
             if (hpCost > 0 && (isA ? match.HpA : match.HpB) <= hpCost) return ApiError("not_enough_hp", "You need more HP to use your talisman.", 400);
             if (isA) { match.ManaA -= manaCost; match.HpA -= hpCost; } else { match.ManaB -= manaCost; match.HpB -= hpCost; }
             var className = isA ? match.ClassA : match.ClassB;
-            switch (tal.Key)
+            switch (Talismans.RuleOf(tal.Key))
             {
                 case Talismans.MirrorShard:
                 {

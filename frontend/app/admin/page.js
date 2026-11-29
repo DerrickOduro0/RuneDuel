@@ -622,29 +622,66 @@ function Thumb({ item, big }) {
 }
 
 /* ---------- Talismans ---------- */
+// The numbers that decide how a talisman plays, read from what the server says it does now.
+const talismanNumbers = (t) => ({ charges: t.rules.charges, manaCost: t.rules.manaCost, hpCost: t.rules.hpCost, startHp: t.rules.startHp, startManaChange: t.rules.startManaChange });
+
 function Talismans({ notify }) {
   const [rows, setRows, error] = useLoad("/admin/talismans");
+  const [rules] = useLoad("/admin/talismans/rules");
+  const [add, setAdd] = useState({ name: "", rule: "" });
+  const [busy, setBusy] = useState(false);
+  const ruleName = (key) => ({ "lucky-knot": "Free rerolls (Lucky Knot)", "mirror-shard": "Flip the D8 (Mirror Shard)", "ember-coal": "Mana on a lost clash (Ember Coal)", "iron-seal": "Block the winner's +2 (Iron Seal)", "gamblers-coin": "Reroll both dice (Gambler's Coin)", "patient-stone": "Mana now, no shaping (Patient Stone)", "second-wind": "Low-HP comeback (Second Wind)", "twin-mark": "Any state earns +2 (Twin Mark)" }[key] || key);
   const edit = (key, field, value) => setRows((r) => r.map((t) => (t.key === key ? { ...t, [field]: value, dirty: true } : t)));
+  const editNum = (t, field, value) => edit(t.key, "numbers", { ...(t.numbers || talismanNumbers(t)), [field]: value });
   async function save(t) {
+    const n = t.numbers || talismanNumbers(t);
     try {
       const saved = await call(`/admin/talismans/${t.key}`, { method: "PUT", body: JSON.stringify({
         name: t.name, icon: t.icon, effect: t.effect, drawback: t.drawback, priceCoins: Number(t.priceCoins) || 0,
-        enabled: t.enabled, ranked: t.ranked, rarity: t.rarity, budget: Number(t.budget) || 0
+        enabled: t.enabled, ranked: t.ranked, rarity: t.rarity, budget: Number(t.budget) || 0,
+        rule: t.builtIn ? undefined : t.rule,
+        charges: Number(n.charges) || 0, manaCost: Number(n.manaCost) || 0, hpCost: Number(n.hpCost) || 0,
+        startHp: Number(n.startHp) || 30, startManaChange: Number(n.startManaChange) || 0
       }) });
       setRows((r) => r.map((x) => (x.key === t.key ? saved : x)));
       notify(saved.warnings.length ? `${saved.name} saved, but its text still leaves something out.` : `${saved.name} saved. New duels use it straight away.`, saved.warnings.length > 0);
     } catch (e) { notify(e.message, true); }
   }
+  async function create() {
+    setBusy(true);
+    try {
+      const made = await call("/admin/talismans", { method: "POST", body: JSON.stringify({ name: add.name, rule: add.rule, rarity: "common", budget: 3, priceCoins: 500 }) });
+      setRows((r) => [...r, made]);
+      setAdd({ name: "", rule: "" });
+      notify(`${made.name} made. It is turned off until you write its text and turn it on.`);
+    } catch (e) { notify(e.message, true); }
+    setBusy(false);
+  }
+  async function remove(t) {
+    if (!window.confirm(`Delete ${t.name}? This cannot be undone.`)) return;
+    try { await call(`/admin/talismans/${t.key}`, { method: "DELETE" }); setRows((r) => r.filter((x) => x.key !== t.key)); notify(`${t.name} deleted.`); }
+    catch (e) { notify(e.message, true); }
+  }
   if (error) return <p className="adm-error">{error}</p>;
   if (!rows) return <p className="adm-muted">Loading…</p>;
   return <>
     <div className="adm-head"><h2>Talismans</h2>
-      <p className="adm-muted">Each card shows what the talisman really does in duels (set in the game's code), then the text players read in the shop and in duels. If the text leaves a rule out, a warning tells you what to add.</p>
+      <p className="adm-muted">Each card shows what the talisman really does in duels, then the text players read in the shop and in duels. If the text leaves a rule out, a warning tells you what to add. The symbol is drawn on the talisman's paper slip; a picture uploaded on the Pictures tab replaces the slip.</p>
     </div>
-    <div className="adm-cards">{rows.map((t) => <div key={t.key} className={`adm-card ${t.enabled ? "" : "off"}`}>
+    <div className="adm-card adm-new-talisman">
+      <div className="adm-card-head"><span className="adm-tal-icon">+</span><div><b>Make a new talisman</b><small>It follows one of the game's talisman rules, with its own name, symbol, picture, text, price and numbers. New rules need code.</small></div></div>
+      <div className="adm-grid">
+        <Field label="Name"><input value={add.name} maxLength={40} onChange={(e) => setAdd({ ...add, name: e.target.value })} placeholder="Frost Charm" /></Field>
+        <Field label="Works like"><select value={add.rule} onChange={(e) => setAdd({ ...add, rule: e.target.value })}><option value="">Choose a rule…</option>
+          {(rules || []).map((r) => <option key={r.key} value={r.key}>{ruleName(r.key)}</option>)}</select></Field>
+      </div>
+      {add.rule && <p className="adm-muted">{(rules || []).find((r) => r.key === add.rule)?.behaviour.behaviour}</p>}
+      <div className="adm-actions"><button disabled={busy || !add.name.trim() || !add.rule} onClick={create}>Make talisman</button></div>
+    </div>
+    <div className="adm-cards">{rows.map((t) => { const n = t.numbers || talismanNumbers(t); const rule = t.rule; return <div key={t.key} className={`adm-card ${t.enabled ? "" : "off"}`}>
       <div className="adm-card-head">
         <span className="adm-tal-icon">{t.icon}</span>
-        <div><b>{t.name}</b><small>{t.key} · {t.rarity} · {t.budget} power points{t.enabled ? "" : " · turned off"}{t.ranked ? "" : " · not in ranked"}</small></div>
+        <div><b>{t.name}</b><small>{t.key} · {t.rarity} · {t.budget} power points{t.builtIn ? "" : ` · works like ${ruleName(rule)}`}{t.enabled ? "" : " · turned off"}{t.ranked ? "" : " · not in ranked"}</small></div>
       </div>
 
       <div className="adm-rules">
@@ -665,7 +702,7 @@ function Talismans({ notify }) {
 
       <div className="adm-grid">
         <Field label="Name"><input value={t.name} onChange={(e) => edit(t.key, "name", e.target.value)} /></Field>
-        <Field label="Symbol"><input value={t.icon} maxLength={4} onChange={(e) => edit(t.key, "icon", e.target.value)} /></Field>
+        <Field label="Symbol on the slip (a rune works best)"><input value={t.icon} maxLength={4} onChange={(e) => edit(t.key, "icon", e.target.value)} /></Field>
         <Field label="Price in coins"><input type="number" min="0" value={t.priceCoins} onChange={(e) => edit(t.key, "priceCoins", e.target.value)} /></Field>
         <Field label="Rarity"><select value={t.rarity} onChange={(e) => edit(t.key, "rarity", e.target.value)}>{RARITIES.map((r) => <option key={r}>{r}</option>)}</select></Field>
         <Field label="Power points (budget)"><input type="number" min="0" max="10" value={t.budget} onChange={(e) => edit(t.key, "budget", e.target.value)} /></Field>
@@ -674,8 +711,17 @@ function Talismans({ notify }) {
         <Field label="Turned on (shop and duels)"><Toggle value={t.enabled} onChange={(v) => edit(t.key, "enabled", v)} /></Field>
         <Field label="Allowed in ranked"><Toggle value={t.ranked} onChange={(v) => edit(t.key, "ranked", v)} /></Field>
       </div>
-      <div className="adm-actions"><button disabled={!t.dirty} onClick={() => save(t)}>Save</button></div>
-    </div>)}</div>
+      <h3 className="adm-sub">How it plays</h3>
+      <div className="adm-grid">
+        {!t.builtIn && <Field label="Works like"><select value={rule} onChange={(e) => edit(t.key, "rule", e.target.value)}>{(rules || []).map((r) => <option key={r.key} value={r.key}>{ruleName(r.key)}</option>)}</select></Field>}
+        {rule !== "second-wind" && <Field label={rule === "ember-coal" ? "Uses per duel (0 = every time)" : "Uses per duel"}><input type="number" min={rule === "ember-coal" ? 0 : 1} max="3" value={n.charges} onChange={(e) => editNum(t, "charges", e.target.value)} /></Field>}
+        {t.rules.active && <Field label="Mana per use"><input type="number" min="0" max="3" value={n.manaCost} onChange={(e) => editNum(t, "manaCost", e.target.value)} /></Field>}
+        {t.rules.active && <Field label="HP per use"><input type="number" min="0" max="3" value={n.hpCost} onChange={(e) => editNum(t, "hpCost", e.target.value)} /></Field>}
+        <Field label="Starting HP (20–30)"><input type="number" min="20" max="30" value={n.startHp} onChange={(e) => editNum(t, "startHp", e.target.value)} /></Field>
+        <Field label="Starting mana change (−2 to +2)"><input type="number" min="-2" max="2" value={n.startManaChange} onChange={(e) => editNum(t, "startManaChange", e.target.value)} /></Field>
+      </div>
+      <div className="adm-actions"><button disabled={!t.dirty} onClick={() => save(t)}>Save</button>{!t.builtIn && <button className="ghost" onClick={() => remove(t)}>Delete</button>}</div>
+    </div>; })}</div>
   </>;
 }
 
@@ -690,6 +736,17 @@ function ForgeAdmin({ notify }) {
   }
   useEffect(() => { load(); }, []);
   const edit = (key, field, value) => setRows((r) => r.map((x) => (x.key === key ? { ...x, [field]: value, dirty: true } : x)));
+  const [mats, setMats] = useState({});
+  const editMat = (key, field, value) => setMats((m) => ({ ...m, [key]: { ...(m[key] || {}), [field]: value } }));
+  async function saveMat(m) {
+    const change = mats[m.key];
+    try {
+      const saved = await call(`/admin/materials/${m.key}`, { method: "PUT", body: JSON.stringify(change) });
+      setData((d) => ({ ...d, materials: d.materials.map((x) => (x.key === m.key ? { ...x, ...saved } : x)) }));
+      setMats((all) => { const next = { ...all }; delete next[m.key]; return next; });
+      notify(`${saved.name} saved. Players see it straight away.`);
+    } catch (e) { notify(e.message, true); }
+  }
   async function save(r) {
     try {
       const d = await call(`/admin/forge/recipes/${r.key}`, { method: "PUT", body: JSON.stringify({ ingredients: r.ingredients, coins: Number(r.coins) || 0, minLevel: Number(r.minLevel) || 1, enabled: r.enabled }) });
@@ -720,8 +777,16 @@ function ForgeAdmin({ notify }) {
       <div><b>{data.materials.length}</b><span>Materials</span></div>
       <div><b>{data.materialsHeld.reduce((sum, m) => sum + m.count, 0).toLocaleString()}</b><span>Materials held by players</span></div>
     </div>
-    <table className="adm-table"><thead><tr><th>Material</th><th>Key</th><th>Rarity</th><th>Found in</th><th>Held by players</th></tr></thead>
-      <tbody>{data.materials.map((m) => <tr key={m.key}><td><b>{m.icon} {m.name}</b><small className="adm-block">{m.hint}</small></td><td><code>{m.key}</code></td><td>{m.rarity}</td><td>{m.sources.split(",").join(", ")}</td><td>{(data.materialsHeld.find((h) => h.key === m.key)?.count || 0).toLocaleString()}</td></tr>)}</tbody></table>
+    <p className="adm-muted">Change a material's symbol, name, rarity or hint here. To give it a picture instead of a symbol, use the Pictures tab.</p>
+    <table className="adm-table"><thead><tr><th>Symbol</th><th>Material</th><th>Key</th><th>Rarity</th><th>Found in</th><th>Held by players</th><th></th></tr></thead>
+      <tbody>{data.materials.map((m) => { const c = { ...m, ...(mats[m.key] || {}) }; return <tr key={m.key}>
+        <td className="narrow"><input className="adm-icon-input" value={c.icon} maxLength={4} onChange={(e) => editMat(m.key, "icon", e.target.value)} aria-label={`${m.name} symbol`} /></td>
+        <td><input value={c.name} onChange={(e) => editMat(m.key, "name", e.target.value)} aria-label={`${m.name} name`} /><input className="adm-block" value={c.hint} onChange={(e) => editMat(m.key, "hint", e.target.value)} aria-label={`${m.name} hint`} placeholder="Where it is found" /></td>
+        <td><code>{m.key}</code></td>
+        <td><select value={c.rarity} onChange={(e) => editMat(m.key, "rarity", e.target.value)}>{["common", "rare", "epic", "legendary"].map((r) => <option key={r}>{r}</option>)}</select></td>
+        <td>{m.sources.split(",").join(", ")}</td><td>{(data.materialsHeld.find((h) => h.key === m.key)?.count || 0).toLocaleString()}</td>
+        <td className="adm-row-actions"><button disabled={!mats[m.key]} onClick={() => saveMat(m)}>Save</button></td>
+      </tr>; })}</tbody></table>
     <table className="adm-table"><thead><tr><th>Makes</th><th>Ingredients</th><th>Coins</th><th>Level</th><th>On</th><th>Owned by</th><th></th></tr></thead>
       <tbody>{rows.map((r) => <tr key={r.key} className={r.enabled ? "" : "banned"}>
         <td><b>{r.name || r.resultKey}</b><small className="adm-block">{r.resultType} · {r.rarity}{r.resultType === "item" ? (r.inShop ? " · also in shop" : " · forge only") : ""}</small></td>

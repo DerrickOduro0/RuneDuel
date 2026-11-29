@@ -13,13 +13,13 @@ public static class AdminInsights
 {
     // ---------- Talisman rules, read from the code that runs them ----------
 
-    // What each talisman does when it fires. This sits beside the code in RuneReign.Domain.Talismans and must change with it.
-    private static string Behaviour(string key) => key switch
+    // What each rule does when it fires. This sits beside the code in RuneReign.Domain.Talismans and must change with it.
+    private static string Behaviour(string key) => Talismans.RuleOf(key) switch
     {
-        Talismans.LuckyKnot => "Your first reroll of the duel costs no mana.",
+        Talismans.LuckyKnot => "Rerolls cost nothing, once per charge.",
         Talismans.MirrorShard => "Flips your D8 to its opposite face: " + string.Join(", ", FormPairs()) + ".",
-        Talismans.EmberCoal => $"Every clash you lose: +1 mana (never above the cap of {CombatEngine.ManaCap}).",
-        Talismans.IronSeal => "The first clash you lose: the winner does not get the +2 clash bonus. Used up after that.",
+        Talismans.EmberCoal => $"Each clash you lose: +1 mana (never above the cap of {CombatEngine.ManaCap}).",
+        Talismans.IronSeal => "Each clash you lose, while charges last: the winner does not get the +2 clash bonus.",
         Talismans.GamblersCoin => "Rerolls your D6 and D8 together.",
         Talismans.PatientStone => "+1 mana straight away. For the rest of that turn you cannot reroll, pick a form or shift.",
         Talismans.SecondWind => "The first time your HP falls to 10 or less (and you are still standing): +1 mana, and your next reroll is free.",
@@ -49,7 +49,7 @@ public static class AdminInsights
         if (Talismans.StartHp(key) != 30) facts.Add($"Starts the duel at {Talismans.StartHp(key)} HP instead of 30.");
         if (Talismans.StartManaChange(key) != 0) facts.Add($"Starts the duel with {Math.Abs(Talismans.StartManaChange(key))} {(Talismans.StartManaChange(key) < 0 ? "less" : "more")} mana.");
         if (mana == 0 && hp == 0 && Talismans.StartHp(key) == 30 && Talismans.StartManaChange(key) == 0) facts.Add("No cost.");
-        return new { known = Talismans.IsKnown(key), behaviour = Behaviour(key), facts, active, charges, manaCost = mana, hpCost = hp, startHp = Talismans.StartHp(key), startManaChange = Talismans.StartManaChange(key) };
+        return new { known = Talismans.IsKnown(key), rule = Talismans.RuleOf(key), behaviour = Behaviour(key), facts, active, charges, manaCost = mana, hpCost = hp, startHp = Talismans.StartHp(key), startManaChange = Talismans.StartManaChange(key) };
     }
 
     // Points out where the player-facing text leaves out or contradicts a rule, so the shop never misleads players.
@@ -67,6 +67,7 @@ public static class AdminInsights
         var charges = Talismans.Charges(t.Key);
         if (charges == 1 && !(text.Contains("once") || text.Contains("first"))) warnings.Add("The text should say it works once per duel.");
         if (charges == 2 && !text.Contains("twice")) warnings.Add("The text should say it works twice per duel.");
+        if (charges >= 3 && !text.Contains($"{charges} times")) warnings.Add($"The text should say it works {charges} times per duel.");
         if (string.IsNullOrWhiteSpace(t.Effect)) warnings.Add("The effect text is empty.");
         return warnings;
     }
