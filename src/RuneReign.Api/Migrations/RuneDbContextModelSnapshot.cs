@@ -1455,6 +1455,9 @@ namespace RuneReign.Api.Migrations
                     b.Property<int>("Budget")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("Charges")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Drawback")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -1468,10 +1471,16 @@ namespace RuneReign.Api.Migrations
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("HpCost")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Icon")
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<int?>("ManaCost")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1489,7 +1498,16 @@ namespace RuneReign.Api.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<string>("Rule")
+                        .HasColumnType("text");
+
                     b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("StartHp")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("StartManaChange")
                         .HasColumnType("integer");
 
                     b.HasKey("Key");

@@ -243,7 +243,8 @@ export const TALISMAN_RUNES = { "lucky-knot": "ᛃ", "mirror-shard": "ᛞ", "emb
 export function TalismanMedal({ talisman, size = "md" }) {
   const uploaded = useArt()?.talisman?.[talisman?.key];
   if (uploaded) return <span className={`talisman-slip talisman-pic size-${size}`} aria-hidden="true"><img src={uploaded} alt="" draggable={false} loading="lazy" /></span>;
-  const rune = TALISMAN_RUNES[talisman?.key] || talisman?.icon || "ᚱ";
+  // The admin sets the symbol drawn on the slip; the built-in rune is the fallback.
+  const rune = talisman?.icon || TALISMAN_RUNES[talisman?.key] || "ᚱ";
   const id = `slip-${talisman?.key || "x"}-${size}`;
   return <span className={`talisman-slip size-${size} ${talisman ? "" : "is-empty"}`} aria-hidden="true">
     <svg viewBox="0 0 64 112">

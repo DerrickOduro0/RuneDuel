@@ -182,3 +182,7 @@
 .adm-art-pic i{font-style:normal;font-size:2.4rem;color:#e9cf8f}
 .adm-art-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px}
 .adm-file.busy{opacity:.6}
+/* making talismans, and editing material symbols */
+.adm-new-talisman{margin-bottom:16px;border-style:dashed}
+.adm-icon-input{width:3.2em;text-align:center;font-size:1.2rem}
+.adm-table td input.adm-block{margin-top:4px;font-size:.85em}

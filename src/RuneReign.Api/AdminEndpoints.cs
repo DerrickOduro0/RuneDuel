@@ -10,7 +10,9 @@ public sealed record AdminItemEdit(
     string? Key, string? Name, string? Kind, string? Icon, string? Description, string? Rarity, string? Image,
     int? PriceCoins, int? PriceGems, bool? InShop,
     int? Power, int? Guard, int? Vigor, int? Focus, int? Grit, int? Edge, int? Pierce, int? Insight, int? Resolve, int? SortOrder);
-public sealed record AdminTalismanEdit(string? Name, string? Icon, string? Effect, string? Drawback, int? PriceCoins, bool? Enabled, bool? Ranked, int? SortOrder, string? Rarity = null, int? Budget = null);
+public sealed record AdminTalismanEdit(string? Name, string? Icon, string? Effect, string? Drawback, int? PriceCoins, bool? Enabled, bool? Ranked, int? SortOrder, string? Rarity = null, int? Budget = null,
+    string? Key = null, string? Rule = null, int? Charges = null, int? ManaCost = null, int? HpCost = null, int? StartHp = null, int? StartManaChange = null);
+public sealed record AdminMaterialEdit(string? Name, string? Icon, string? Rarity, string? Description, string? Hint);
 public sealed record AdminAttributeEdit(string? Name, string? Effect, int? Cap);
 public sealed record AdminSettingEdit(string Value);
 public sealed record AdminPlayerEdit(int? Coins, int? Gems, bool? Banned, bool? IsAdmin, Dictionary<string, int>? Materials = null);
@@ -156,24 +158,75 @@ public static class AdminEndpoints
             return Results.Ok(rows.Select(t => TalismanDto(t, stats.GetValueOrDefault(t.Key))));
         });
 
-        admin.MapPut("/talismans/{key}", async (string key, AdminTalismanEdit edit, RuneDbContext db) =>
+        // The built-in rules a new talisman can follow, with their default numbers.
+        admin.MapGet("/talismans/rules", () => Results.Ok(Talismans.All.Select(r => new
         {
-            var t = await db.Talismans.FindAsync(key);
-            if (t is null) return Error("not_found", "Talisman not found.", 404);
-            if (edit.Name is not null) { if (string.IsNullOrWhiteSpace(edit.Name)) return Error("missing", "A talisman needs a name.", 400); t.Name = edit.Name.Trim(); }
-            if (edit.Icon is not null) t.Icon = edit.Icon.Trim();
-            if (edit.Effect is not null) t.Effect = edit.Effect.Trim();
-            if (edit.Drawback is not null) t.Drawback = edit.Drawback.Trim();
-            if (edit.PriceCoins is not null) { if (edit.PriceCoins < 0) return Error("invalid_price", "Prices cannot be negative.", 400); t.PriceCoins = edit.PriceCoins.Value; }
-            if (edit.Enabled is not null) t.Enabled = edit.Enabled.Value;
-            if (edit.Ranked is not null) t.Ranked = edit.Ranked.Value;
-            if (edit.SortOrder is not null) t.SortOrder = edit.SortOrder.Value;
-            if (edit.Rarity is not null) { if (!Rarities.Contains(edit.Rarity)) return Error("invalid_rarity", "Rarity must be common, rare or epic.", 400); t.Rarity = edit.Rarity; }
-            if (edit.Budget is not null) { if (edit.Budget is < 0 or > 10) return Error("invalid_budget", "Power points must be between 0 and 10.", 400); t.Budget = edit.Budget.Value; }
+            key = r, spec = Talismans.BuiltIn[r], active = Talismans.IsActive(r), behaviour = AdminInsights.Rules(r)
+        })));
+
+        // A new talisman: its own name, icon, text and price, following one of the built-in rules with its own numbers.
+        admin.MapPost("/talismans", async (AdminTalismanEdit edit, RuneDbContext db) =>
+        {
+            if (string.IsNullOrWhiteSpace(edit.Name)) return Error("missing", "A talisman needs a name.", 400);
+            if (!Talismans.IsRule(edit.Rule)) return Error("invalid_rule", "Choose which rule the talisman follows.", 400);
+            var key = ArtEndpoints.Slug(string.IsNullOrWhiteSpace(edit.Key) ? edit.Name : edit.Key);
+            if (key.Length is < 2 or > 64) return Error("invalid_key", "The key must be 2 to 64 letters, numbers or dashes.", 400);
+            if (await db.Talismans.AnyAsync(x => x.Key == key)) return Error("exists", "There is already a talisman with that key.", 409);
+            var t = new TalismanDefinition
+            {
+                Key = key, Name = edit.Name.Trim(), Effect = "", Rule = edit.Rule, Enabled = false,
+                SortOrder = await db.Talismans.CountAsync(), Icon = "ᚱ"
+            };
+            var problem = ApplyTalisman(t, edit with { Name = null });
+            if (problem is not null) return problem;
+            db.Talismans.Add(t);
             await db.SaveChangesAsync();
             TalismanCatalog.Load(db);
             var stats = await AdminInsights.TalismanStats(db);
             return Results.Ok(TalismanDto(t, stats.GetValueOrDefault(t.Key)));
+        });
+
+        admin.MapPut("/talismans/{key}", async (string key, AdminTalismanEdit edit, RuneDbContext db) =>
+        {
+            var t = await db.Talismans.FindAsync(key);
+            if (t is null) return Error("not_found", "Talisman not found.", 404);
+            var problem = ApplyTalisman(t, edit);
+            if (problem is not null) return problem;
+            await db.SaveChangesAsync();
+            TalismanCatalog.Load(db);
+            var stats = await AdminInsights.TalismanStats(db);
+            return Results.Ok(TalismanDto(t, stats.GetValueOrDefault(t.Key)));
+        });
+
+        // Only a talisman nobody owns and no recipe makes can be deleted; otherwise turn it off instead.
+        admin.MapDelete("/talismans/{key}", async (string key, RuneDbContext db) =>
+        {
+            var t = await db.Talismans.FindAsync(key);
+            if (t is null) return Error("not_found", "Talisman not found.", 404);
+            if (Talismans.BuiltIn.ContainsKey(key)) return Error("built_in", "The original talismans cannot be deleted. Turn it off instead.", 409);
+            if (await db.PlayerTalismans.AnyAsync(x => x.TalismanKey == key)) return Error("owned", "Players own this talisman. Turn it off instead of deleting it.", 409);
+            if (await db.ForgeRecipes.AnyAsync(x => x.ResultType == "talisman" && x.ResultKey == key)) return Error("in_recipe", "A Forge recipe makes this talisman. Delete the recipe first.", 409);
+            db.Talismans.Remove(t);
+            var art = await db.ArtAssets.FindAsync("talisman", key);
+            if (art is not null) { await RemoveStoredFile(db, art.Image); db.ArtAssets.Remove(art); }
+            await db.SaveChangesAsync();
+            TalismanCatalog.Load(db);
+            return Results.Ok(new { deleted = key });
+        });
+
+        // ---- Materials: name, icon and text (pictures are on the Pictures tab) ----
+        admin.MapPut("/materials/{key}", async (string key, AdminMaterialEdit edit, RuneDbContext db) =>
+        {
+            var m = await db.Materials.FindAsync(key);
+            if (m is null) return Error("not_found", "Material not found.", 404);
+            if (edit.Name is not null) { if (string.IsNullOrWhiteSpace(edit.Name)) return Error("missing", "A material needs a name.", 400); m.Name = edit.Name.Trim(); }
+            if (edit.Icon is not null) { var icon = edit.Icon.Trim(); if (icon.Length is 0 or > 8) return Error("invalid_icon", "The icon is one symbol or emoji.", 400); m.Icon = icon; }
+            if (edit.Rarity is not null) { if (edit.Rarity is not ("common" or "rare" or "epic" or "legendary")) return Error("invalid_rarity", "Rarity must be common, rare, epic or legendary.", 400); m.Rarity = edit.Rarity; }
+            if (edit.Description is not null) m.Description = edit.Description.Trim();
+            if (edit.Hint is not null) m.Hint = edit.Hint.Trim();
+            await db.SaveChangesAsync();
+            Materials.Load(db);
+            return Results.Ok(new { m.Key, m.Name, m.Icon, m.Rarity, m.Description, m.Hint, m.Sources });
         });
 
         // ---- Attributes ----
@@ -373,9 +426,43 @@ public static class AdminEndpoints
         stats = Equipment.StatsObject(Equipment.Stats(x))
     };
 
+    // Applies an edit to a talisman, or returns the error for the first bad value.
+    private static IResult? ApplyTalisman(TalismanDefinition t, AdminTalismanEdit edit)
+    {
+        if (edit.Name is not null) { if (string.IsNullOrWhiteSpace(edit.Name)) return Error("missing", "A talisman needs a name.", 400); t.Name = edit.Name.Trim(); }
+        if (edit.Icon is not null) { var icon = edit.Icon.Trim(); if (icon.Length is 0 or > 8) return Error("invalid_icon", "The icon is one symbol, rune or emoji.", 400); t.Icon = icon; }
+        if (edit.Effect is not null) t.Effect = edit.Effect.Trim();
+        if (edit.Drawback is not null) t.Drawback = edit.Drawback.Trim();
+        if (edit.PriceCoins is not null) { if (edit.PriceCoins < 0) return Error("invalid_price", "Prices cannot be negative.", 400); t.PriceCoins = edit.PriceCoins.Value; }
+        if (edit.Enabled is not null) t.Enabled = edit.Enabled.Value;
+        if (edit.Ranked is not null) t.Ranked = edit.Ranked.Value;
+        if (edit.SortOrder is not null) t.SortOrder = edit.SortOrder.Value;
+        if (edit.Rarity is not null) { if (!Rarities.Contains(edit.Rarity)) return Error("invalid_rarity", "Rarity must be common, rare or epic.", 400); t.Rarity = edit.Rarity; }
+        if (edit.Budget is not null) { if (edit.Budget is < 0 or > 10) return Error("invalid_budget", "Power points must be between 0 and 10.", 400); t.Budget = edit.Budget.Value; }
+        // The rule can change only on a talisman an admin made; the original eight keep their own.
+        if (edit.Rule is not null && !Talismans.BuiltIn.ContainsKey(t.Key))
+        {
+            if (!Talismans.IsRule(edit.Rule)) return Error("invalid_rule", "Choose which rule the talisman follows.", 400);
+            t.Rule = edit.Rule;
+        }
+        var rule = t.Rule ?? t.Key;
+        if (edit.Charges is not null)
+        {
+            var lowest = rule == Talismans.EmberCoal ? 0 : 1;
+            if (edit.Charges < lowest || edit.Charges > 3) return Error("invalid_charges", $"Uses per duel must be {lowest} to 3{(lowest == 0 ? " (0 means every time)" : "")}.", 400);
+            t.Charges = edit.Charges;
+        }
+        if (edit.ManaCost is not null) { if (edit.ManaCost is < 0 or > 3) return Error("invalid_cost", "Mana cost must be 0 to 3.", 400); t.ManaCost = edit.ManaCost; }
+        if (edit.HpCost is not null) { if (edit.HpCost is < 0 or > 3) return Error("invalid_cost", "HP cost must be 0 to 3.", 400); t.HpCost = edit.HpCost; }
+        if (edit.StartHp is not null) { if (edit.StartHp is < 20 or > 30) return Error("invalid_start", "Starting HP must be 20 to 30.", 400); t.StartHp = edit.StartHp; }
+        if (edit.StartManaChange is not null) { if (edit.StartManaChange is < -2 or > 2) return Error("invalid_start", "Starting mana change must be -2 to +2.", 400); t.StartManaChange = edit.StartManaChange; }
+        return null;
+    }
+
     private static object TalismanDto(TalismanDefinition t, object? stats) => new
     {
         t.Key, t.Name, t.Icon, t.Effect, t.Drawback, t.Rarity, t.Budget, t.PriceCoins, t.Enabled, t.Ranked, t.SortOrder,
+        rule = t.Rule ?? t.Key, builtIn = Talismans.BuiltIn.ContainsKey(t.Key),
         rules = AdminInsights.Rules(t.Key),
         warnings = AdminInsights.TextWarnings(t),
         stats
