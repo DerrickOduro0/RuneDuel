@@ -26,7 +26,14 @@ public sealed class CodexApiTests(ApiFactory api)
         });
         var kenaz = runes.Single(r => r.GetProperty("name").GetString() == "Kenaz");
         Assert.Equal("Flamecaller", kenaz.GetProperty("className").GetString());
-        Assert.Equal("4 damage", kenaz.GetProperty("effect").GetString());
+        Assert.Equal("4 damage · Burn 2", kenaz.GetProperty("effect").GetString());
+        // Each rune lists its eight named spells, one per D8 face.
+        var spells = kenaz.GetProperty("spells").EnumerateArray().ToList();
+        Assert.Equal(8, spells.Count);
+        Assert.Equal("Fireball", spells[0].GetProperty("name").GetString());
+        Assert.Equal("Bolt", spells[0].GetProperty("form").GetString());
+        // The effects glossary.
+        Assert.Contains(Items(codex, "effects"), e => e.GetProperty("key").GetString() == "burn");
 
         // Each class has its rule, playstyle and a guide.
         var classes = Items(codex, "classes").ToList();

@@ -236,12 +236,14 @@ public static class Duels
             return false;
         var talA = match.Talisman(true);
         var talB = match.Talisman(false);
-        var result = CombatEngine.Resolve(match.ClassA, a, new CombatPlayerState(match.HpA, match.ShieldA, match.ManaA), match.ClassB, b, new CombatPlayerState(match.HpB, match.ShieldB, match.ManaB),
+        var result = CombatEngine.Resolve(match.ClassA, a, new CombatPlayerState(match.HpA, match.ShieldA, match.ManaA, MageEffects.Decode(match.EffectsA)),
+            match.ClassB, b, new CombatPlayerState(match.HpB, match.ShieldB, match.ManaB, MageEffects.Decode(match.EffectsB)),
             Equipment.ToBonuses(Equipment.Decode(match.BonusesA)), Equipment.ToBonuses(Equipment.Decode(match.BonusesB)),
             Talismans.RoundEffects(talA), Talismans.RoundEffects(talB), TrialSupport.RoundEffects(match));
         if (match.ShadeDifficulty == ShadeBot.Tutorial) result = ShadeBot.TutorialGuard(match.Turn, result);
         match.HpA = result.PlayerA.Hp; match.ShieldA = result.PlayerA.Shield; match.ManaA = result.PlayerA.Mana;
         match.HpB = result.PlayerB.Hp; match.ShieldB = result.PlayerB.Shield; match.ManaB = result.PlayerB.Mana;
+        match.EffectsA = result.PlayerA.Fx.Encode(); match.EffectsB = result.PlayerB.Fx.Encode();
         // Talismans that react to the round: Iron Seal, Ember Coal, Second Wind. Twin Mark counts as fired when it was active.
         var clashA = result.ClashWinner is null ? 0 : result.ClashWinner == 0 ? 1 : -1;
         var (nextTalA, manaA2, firedA) = Talismans.AfterRound(talA, clashA, result.BonusBlockedByA, match.HpA, match.ManaA);
@@ -254,8 +256,8 @@ public static class Duels
         match.SetTalisman(false, nextTalB);
         match.UsedRunesA = AddUsedRune(match.UsedRunesA, a.Rune, Drafts.BannedFrom(match, true));
         match.UsedRunesB = AddUsedRune(match.UsedRunesB, b.Rune, Drafts.BannedFrom(match, false));
-        match.LastRollA = JsonSerializer.Serialize(new { a.Rune, Symbol = CombatEngine.GetRuneSymbol(a.Rune), a.Form, a.State, a.D8Adjustment, Picked = match.PendingFormA is not null });
-        match.LastRollB = JsonSerializer.Serialize(new { b.Rune, Symbol = CombatEngine.GetRuneSymbol(b.Rune), b.Form, b.State, b.D8Adjustment, Picked = match.PendingFormB is not null });
+        match.LastRollA = JsonSerializer.Serialize(new { a.Rune, Symbol = CombatEngine.GetRuneSymbol(a.Rune), a.Form, Spell = SpellBook.Name(a.Rune, a.Form), a.State, a.D8Adjustment, Picked = match.PendingFormA is not null });
+        match.LastRollB = JsonSerializer.Serialize(new { b.Rune, Symbol = CombatEngine.GetRuneSymbol(b.Rune), b.Form, Spell = SpellBook.Name(b.Rune, b.Form), b.State, b.D8Adjustment, Picked = match.PendingFormB is not null });
         db.CombatRounds.Add(new CombatRound
         {
             Id = Guid.NewGuid(), MatchId = match.Id, Turn = match.Turn,
@@ -267,7 +269,8 @@ public static class Duels
             TalismanFiredA = match.TalismanFiredA, TalismanFiredB = match.TalismanFiredB,
             RerolledA = match.PendingRerollA, RerolledB = match.PendingRerollB,
             PickedFormA = match.PendingFormA is not null, PickedFormB = match.PendingFormB is not null,
-            ShiftA = a.D8Adjustment, ShiftB = b.D8Adjustment
+            ShiftA = a.D8Adjustment, ShiftB = b.D8Adjustment,
+            EffectsA = match.EffectsA, EffectsB = match.EffectsB
         });
         match.StatesA = AddHistory(match.StatesA, a.State);
         match.StatesB = AddHistory(match.StatesB, b.State);
@@ -335,7 +338,7 @@ public static class Duels
         match.PendingFormA = null; match.PendingFormB = null;
         match.SetTalisman(true, Talismans.NewTurn(match.Talisman(true)));
         match.SetTalisman(false, Talismans.NewTurn(match.Talisman(false)));
-        if (match.ShadeDifficulty is not null)
+        if (match.ShadeDifficulty is not null && !IsFrozen(match, false))
         {
             // The Shade shapes its dice in the open, before the player declares.
             var shaping = ShadeBot.Shape(match.ShadeDifficulty, match.FormB, match.ManaB, match.HpB, match.HpA, match.FormA, History(match.StatesA), History(match.StatesB));
@@ -359,16 +362,36 @@ public static class Duels
 
     public static string AddHistory(string? csv, string state) => string.Join(",", History(csv).Append(state).TakeLast(3));
 
-    // The engine writes "A: ... B: ..."; show the players' names instead.
+    // The engine writes "A: ... B: ..." and "Mage A"; show the players' names instead.
     public static string NameLog(string log, string nameA, string nameB) =>
         (log.StartsWith("A: ") ? $"{nameA}: " + log[3..].Replace(". B: ", $". {nameB}: ") : log)
-            .Replace("Mage A committed", $"{nameA} committed").Replace("Mage B committed", $"{nameB} committed")
-            .Replace("Mage A's", $"{nameA}'s").Replace("Mage B's", $"{nameB}'s");
+            .Replace("Mage A", nameA).Replace("Mage B", nameB);
+
+    public static MageEffects Effects(CombatMatch match, bool isA) => MageEffects.Decode(isA ? match.EffectsA : match.EffectsB);
+
+    // Freeze: no reroll, no D8 pick, no shift and no talisman this turn.
+    public static bool IsFrozen(CombatMatch match, bool isA) => Effects(match, isA).Frozen > 0;
+
+    // Perthro's Foresight makes the next reroll free; spent when the reroll is made.
+    public static void SpendForesight(CombatMatch match, bool isA)
+    {
+        var fx = Effects(match, isA);
+        if (!fx.Foresight) return;
+        var encoded = (fx with { Foresight = false }).Encode();
+        if (isA) match.EffectsA = encoded; else match.EffectsB = encoded;
+    }
+
+    // The effects on a mage's plate, with what each one does.
+    public static object EffectsDto(CombatMatch match, bool isA) => Effects(match, isA).Visible().Select(x => new
+    {
+        key = x.Key, name = x.Name, value = x.Value,
+        text = MageEffects.Glossary.FirstOrDefault(g => g.Key == x.Key).Text ?? ""
+    }).ToList();
 
     // Insight from gear makes rerolls cheaper. Flamecallers pay HP instead of mana.
     public static (int Mana, int Hp) RerollCost(CombatMatch match, bool isA)
     {
-        if (Talismans.RerollIsFree(match.Talisman(isA)) || TrialSupport.FreeReroll(match)) return (0, 0);
+        if (Talismans.RerollIsFree(match.Talisman(isA)) || TrialSupport.FreeReroll(match) || Effects(match, isA).Foresight) return (0, 0);
         var insight = Equipment.Decode(isA ? match.BonusesA : match.BonusesB)[Equipment.Insight];
         var flamecaller = (isA ? match.ClassA : match.ClassB) == "Flamecaller";
         return flamecaller ? (0, Math.Max(0, 1 - insight)) : (Math.Max(0, CombatEngine.RerollManaCost - insight), 0);
@@ -380,6 +403,8 @@ public static class Duels
         symbol = rune is null ? null : CombatEngine.GetRuneSymbol(rune),
         form,
         formState = form is null ? null : CombatEngine.GetFormState(form),
+        spell = rune is null || form is null ? null : SpellBook.Name(rune, form),
+        spellText = rune is null || form is null ? null : SpellBook.Describe(rune, form),
         rerolled,
         picked = picked is not null,
         shifted = shift != 0
@@ -545,6 +570,9 @@ public static class Duels
             opponentLocked = (isA ? match.PendingB : match.PendingA) is not null,
             myHistory = History(isA ? match.StatesA : match.StatesB),
             opponentHistory = History(isA ? match.StatesB : match.StatesA),
+            myEffects = EffectsDto(match, isA),
+            opponentEffects = EffectsDto(match, !isA),
+            myFrozen = IsFrozen(match, isA),
             myTalisman = TalismanCatalog.Dto(match.Talisman(isA), isA ? match.TalismanFiredA : match.TalismanFiredB),
             opponentTalisman = TalismanCatalog.Dto(match.Talisman(!isA), isA ? match.TalismanFiredB : match.TalismanFiredA),
             rerollManaCost = RerollCost(match, isA).Mana,

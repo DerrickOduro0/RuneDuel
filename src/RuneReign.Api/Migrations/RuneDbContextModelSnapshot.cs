@@ -202,6 +202,16 @@ namespace RuneReign.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("EffectsA")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("EffectsB")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
                     b.Property<string>("FormA")
                         .HasColumnType("text");
 
@@ -429,6 +439,14 @@ namespace RuneReign.Api.Migrations
 
                     b.Property<int?>("DamageToB")
                         .HasColumnType("integer");
+
+                    b.Property<string>("EffectsA")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("EffectsB")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<string>("FormA")
                         .IsRequired()

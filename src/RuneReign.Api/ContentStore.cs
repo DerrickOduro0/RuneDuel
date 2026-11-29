@@ -85,6 +85,13 @@ public static class ContentStore
         var existingKeys = db.GameSettings.Select(x => x.Key).ToHashSet();
         foreach (var (key, value, description) in settings.Concat(Progression.SettingRows).Concat(TrialSupport.SettingRows).Concat(Mastery.SettingRows).Concat(CodexSettingRows).Where(x => !existingKeys.Contains(x.Key)))
             db.GameSettings.Add(new GameSetting { Key = key, Value = value, Description = description });
+        // Codex text the admin never edited follows the new rules: a row still holding an old default is replaced.
+        var codexDefaults = CodexSettingRows.ToDictionary(x => x.Key, x => x.Value);
+        foreach (var row in db.GameSettings.Where(x => x.Key.StartsWith("Codex.")).ToList())
+            if (OldCodexDefaults.Contains(row.Value) && codexDefaults.TryGetValue(row.Key, out var fresh)) row.Value = fresh;
+        // Form text comes from the combat engine, so it always matches what the form does.
+        foreach (var form in db.SpellForms.ToList())
+            form.Blurb = SpellBook.DescribeForm(form.Name);
 
         if (!db.GameClasses.Any())
         {
@@ -104,20 +111,9 @@ public static class ContentStore
 
         if (!db.SpellForms.Any())
         {
-            var blurbs = new Dictionary<string, string>
-            {
-                ["Bolt"] = "+2 damage",
-                ["Wave"] = "−1 damage, ignores shields",
-                ["Ward"] = "turns the spell into a shield",
-                ["Drain"] = "−1 damage, heal what you deal",
-                ["Curse"] = "+1 damage",
-                ["Surge"] = "a plain strike, no modifier",
-                ["Echo"] = "a plain strike, no modifier",
-                ["Nova"] = "+4 damage, 3 recoil"
-            };
             var face = 0;
             foreach (var form in CombatEngine.GetForms())
-                db.SpellForms.Add(new SpellForm { Name = form, Face = face++, State = CombatEngine.GetFormState(form), Blurb = blurbs.GetValueOrDefault(form, "") });
+                db.SpellForms.Add(new SpellForm { Name = form, Face = face++, State = CombatEngine.GetFormState(form), Blurb = SpellBook.DescribeForm(form) });
         }
 
         if (!db.CombatStates.Any())
@@ -137,7 +133,9 @@ public static class ContentStore
                 "Mana grows by 1 each turn, up to {ManaCap}. Save it for the turn that matters.",
                 "Win the state clash with a matching form and you gain +2 damage; the losing side loses 1.",
                 "Gravebound mages grow stronger below half health. Do not count them out.",
-                "Frostwardens keep unspent shield between turns, up to 8."
+                "Frostwardens keep unspent shield between turns, up to 8.",
+                "Every rune and form makes a named spell. Kenaz + Bolt is a Fireball; Laguz + Echo chills now and freezes next round.",
+                "Curse makes a rune's effect stronger: Burn 3 instead of 2, Mark 4 instead of 3, a Hex that lasts two spells."
             };
             for (var i = 0; i < tips.Length; i++)
                 db.GameTips.Add(new GameTip { Text = tips[i], SortOrder = i });
@@ -295,7 +293,9 @@ public static class ContentStore
     // as game settings (keys starting "Codex.") so the admin can edit it. {Name} tokens are filled in.
     public static readonly (string Key, string Title, string Text)[] CodexSections =
     [
-        ("Codex.Dice", "Reading your dice", "Each turn both mages roll two dice in the open. The rune die (D6) shows one of your class's six runes and sets the spell's strength: damage, shield or healing. The form die (D8) sets what the spell does, and its tag shows the state it wants. A rune you have played will not come up again until you have played all six."),
+        ("Codex.Dice", "Reading your dice", "Each turn both mages roll two dice in the open. The rune die (D6) shows one of your class's six runes: its numbers (damage, shield or healing) and its effect, such as Burn or Chill. The form die (D8) sets how the spell is delivered, and its tag shows the state it wants. A rune you have played will not come up again until you have played all six."),
+        ("Codex.Spells", "Spells", "A rune and a form together make a spell, and every one of the 192 pairs has its own name: Kenaz + Bolt is a Fireball, Isa + Nova a Blizzard, Ingwaz + Echo a Second Sowing. The rune decides the effect and the form decides the delivery, so the same rune plays very differently on different faces. Look up any rune to see its eight spells."),
+        ("Codex.Effects", "Effects", "Rune effects outlast the round. They show as badges on each mage's plate; tap a badge to read it. Effects tick at the end of the round: Burn and Regen deal or heal their number and drop by 1, a Seed planted last round bursts, and Chill, Freeze, Hex and Wither wear off. Berkano cleanses them all."),
         ("Codex.Triangle", "The triangle", "Once the dice are shaped, both mages secretly declare Break, Flow or Bind. Break beats Flow, Flow beats Bind, Bind beats Break. The losing spell deals 1 less damage. If the winner declared the state their form wants, they gain +2 damage and +2 shield, and a winning Bind also deals 2 recoil to the loser. Declare the same state and there is no clash: both spells land as rolled."),
         ("Codex.Reading", "Reading your opponent", "Your opponent's dice are on the table too. The tag on their form shows the state it wants, and most mages chase their +2. Their last three states are shown under their dice. Declare the state that beats what they are likely to play, and remember they are reading you the same way."),
         ("Codex.Mana", "Mana and shaping", "You start a duel with {StartMana} mana and gain 1 after every round, up to {ManaCap}. Before you declare you may shape your dice: reroll your rune for {RerollManaCost} mana (once a turn, always a different rune) or choose your D8 face for {FormPickCost} mana. Your opponent sees everything you shape. Saving mana for the turn that matters is often the strongest play."),
@@ -308,10 +308,20 @@ public static class ContentStore
     // How each class plays, shown in the codex and in the tutorial's class lesson. Keys are "Codex.Class.<Name>".
     public static readonly (string ClassName, string Text)[] CodexClassGuides =
     [
-        ("Flamecaller", "The hardest hitter, and its biggest runes burn you too. Rerolls cost 1 HP instead of mana, so you can reroll every turn and keep your mana for choosing your D8. Mind your health."),
-        ("Frostwarden", "Raise shields with Algiz, Othala or Ward and keep whatever you do not use, up to {MaxShield}. Build a wall early, then trade blows while it soaks up the damage. Wave ignores your shield, so watch for it."),
-        ("Fateweaver", "Once a turn, shift your D8 one face up or down for free. Use it to reach the form whose state you want to declare. A face you chose with mana cannot be shifted."),
-        ("Gravebound", "Last Stand: at {HalfHp} HP or less, every spell gets +2 damage. Play safe early, take a few hits, then turn the duel around when it counts.")
+        ("Flamecaller", "Burn and burst. Kenaz and Nauthiz set the enemy Burning, Dagaz Ignites that Burn for a big hit, and Hagalaz shatters any shield. The biggest runes burn you too, and rerolls cost 1 HP instead of mana, so keep an eye on your health."),
+        ("Frostwarden", "Chill and Freeze. Isa and Laguz Chill the enemy so their next spell hits for 2 less, and Laguz Freezes a mage who is already Chilled so they cannot shape their dice. Raise shield with Algiz, Othala or Ward and keep whatever you do not use, up to {MaxShield}; Uruz turns that stored shield into damage. Wave and Hagalaz go through it."),
+        ("Fateweaver", "Control. Once a turn, shift your D8 one face up or down for free (not a face you chose with mana). Mannaz Marks the enemy for a bigger next hit, Ansuz Hexes their next rune, Gebo takes their mana, and Fehu and Perthro feed your own shaping."),
+        ("Gravebound", "Comeback. Every round you lose 4 or more HP you gain a Soul (up to 5): Raidho hits harder with each one and Jera spends them all to heal. Last Stand: at {HalfHp} HP or less every damaging spell gets +2. Ingwaz plants Seeds that ignore shields, and Eihwaz cheats death once.")
+    ];
+
+    // Codex texts shipped before rune effects. A row still holding one of these was never edited, so it is updated.
+    private static readonly HashSet<string> OldCodexDefaults =
+    [
+        "Each turn both mages roll two dice in the open. The rune die (D6) shows one of your class's six runes and sets the spell's strength: damage, shield or healing. The form die (D8) sets what the spell does, and its tag shows the state it wants. A rune you have played will not come up again until you have played all six.",
+        "The hardest hitter, and its biggest runes burn you too. Rerolls cost 1 HP instead of mana, so you can reroll every turn and keep your mana for choosing your D8. Mind your health.",
+        "Raise shields with Algiz, Othala or Ward and keep whatever you do not use, up to {MaxShield}. Build a wall early, then trade blows while it soaks up the damage. Wave ignores your shield, so watch for it.",
+        "Once a turn, shift your D8 one face up or down for free. Use it to reach the form whose state you want to declare. A face you chose with mana cannot be shifted.",
+        "Last Stand: at {HalfHp} HP or less, every spell gets +2 damage. Play safe early, take a few hits, then turn the duel around when it counts."
     ];
 
     public static IEnumerable<(string Key, string Value, string Description)> CodexSettingRows =>
@@ -428,7 +438,7 @@ public static class ContentStore
             season = new { number = server.SeasonNumber, title = server.SeasonTitle },
             classes = rules.Classes,
             leagues = rules.Leagues,
-            forms = forms.Select(x => new { x.Name, x.Face, x.State, x.Blurb }),
+            forms = forms.Select(x => new { x.Name, x.Face, x.State, blurb = SpellBook.DescribeForm(x.Name) }),
             states = states.Select(x => new { x.Name, x.Beats, x.LosesTo }),
             tips = tips.Select(x => Fill(x.Text, tokens)),
             attributes = await db.Attributes.AsNoTracking().OrderBy(x => x.SortOrder).Select(x => new { x.Key, x.Name, x.Icon, x.Effect, x.Cap }).ToListAsync(),
@@ -462,7 +472,13 @@ public static class ContentStore
             codex = new
             {
                 sections = CodexSections.Select(x => new { key = x.Key[(x.Key.IndexOf('.') + 1)..].ToLowerInvariant(), x.Title, text = Codex(x.Key, x.Text) }),
-                runes = rules.Classes.SelectMany(c => c.Runes.Select(r => new { r.Name, r.Symbol, r.Meaning, className = c.Name, effect = CombatEngine.DescribeRune(r.Name) })),
+                runes = rules.Classes.SelectMany(c => c.Runes.Select(r => new
+                {
+                    r.Name, r.Symbol, r.Meaning, className = c.Name, effect = CombatEngine.DescribeRune(r.Name),
+                    // The rune's eight spells, in D8 order.
+                    spells = CombatEngine.GetForms().Select(f => new { form = f, name = SpellBook.Name(r.Name, f), state = CombatEngine.GetFormState(f) })
+                })),
+                effects = MageEffects.Glossary.Select(x => new { x.Key, x.Name, x.Text }),
                 classes = rules.Classes.Select(c => new
                 {
                     c.Name,

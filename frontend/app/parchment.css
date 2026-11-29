@@ -1487,3 +1487,25 @@ button.world-player:focus-visible{outline:2px solid #6c8cff;outline-offset:2px}
 .profile-badges{display:flex;flex-wrap:wrap;gap:6px}
 .season-badge{padding:4px 10px;border-radius:999px;background:#e6c46b22;color:#e6c46b;font-size:.78rem;font-weight:700}
 .result-mastery{background:#e6c46b1f;color:#e6c46b}
+
+/* rune effects: the spell's own name on each rune card, and effect badges under each mage's plate */
+.rune-card-spell{font:700 1.02rem/1.15 var(--pc-font);letter-spacing:.03em;color:#e9d9a8;text-shadow:0 1px 0 #05080a;animation:rune-form-in .45s ease-out}
+.round-banner-spells{font:700 .82rem var(--pc-font);letter-spacing:.03em;color:#e9d9a8;text-align:center;max-width:30ch}
+.fx-badges{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0;padding:0;list-style:none}
+.opponent-hud .fx-badges{justify-content:flex-end}
+.fx-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;border:1px solid #ffffff22;background:#1b2026;font:700 .68rem var(--pc-font);letter-spacing:.04em;color:#d7dde3;cursor:help;white-space:nowrap}
+.fx-badge b{font-size:.72rem;color:#fff}
+.fx-badge:focus-visible{outline:2px solid #e9d9a8;outline-offset:1px}
+.fx-burn{background:#5a1f10;border-color:#d2643a}
+.fx-chill{background:#173246;border-color:#6fb4e0}
+.fx-freeze{background:#1d4660;border-color:#bfe6ff;color:#fff}
+.fx-mark{background:#4a2f0c;border-color:#e0a84a}
+.fx-hex{background:#33204a;border-color:#a77ad8}
+.fx-wither{background:#2e3416;border-color:#9aa54a}
+.fx-regen{background:#173a24;border-color:#5fc483}
+.fx-seed{background:#2c3a14;border-color:#a9d05a}
+.fx-soul{background:#26223a;border-color:#9c92e8}
+.fx-momentum{background:#3a2a18;border-color:#d8a46a}
+.fx-foresight{background:#22303e;border-color:#9ab8d6}
+.fx-echo{background:#1f2c33;border-color:#7fc2c9}
+@media(max-width:600px){.fx-badge{padding:1px 6px;font-size:.62rem}.rune-card-spell{font-size:.86rem}}

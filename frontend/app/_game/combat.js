@@ -54,7 +54,7 @@ export function StateRing({ states, info = [], value, locked, onPick, onReopen, 
 
 export function normalizeRoll(roll) {
   if (!roll) return null;
-  return { rune: roll.rune ?? roll.Rune ?? "", symbol: roll.symbol ?? roll.Symbol ?? "", form: roll.form ?? roll.Form ?? "", state: roll.state ?? roll.State ?? "", picked: Boolean(roll.picked ?? roll.Picked) };
+  return { rune: roll.rune ?? roll.Rune ?? "", symbol: roll.symbol ?? roll.Symbol ?? "", form: roll.form ?? roll.Form ?? "", spell: roll.spell ?? roll.Spell ?? "", state: roll.state ?? roll.State ?? "", picked: Boolean(roll.picked ?? roll.Picked) };
 }
 
 export const rollKey = (combat) => {
@@ -73,8 +73,18 @@ export const MAX_HP = 30;
 
 export const MAX_SHIELD = 8;
 
+// The lasting rune effects on a mage (Burn, Chill, Soul...). Each badge carries its rule as a tooltip.
+export function EffectBadges({ effects }) {
+  if (!effects?.length) return null;
+  return <ul className="fx-badges" aria-label="Effects">
+    {effects.map((e) => <li key={e.key} className={`fx-badge fx-${e.key}`} title={e.text} tabIndex={0}>
+      <span>{e.name}</span>{e.value > 1 || ["burn", "mark", "regen", "seed", "soul", "momentum"].includes(e.key) ? <b>{e.value}</b> : null}
+    </li>)}
+  </ul>;
+}
+
 // maxHp: lower in a Glass Mages trial, so the bar still starts full.
-export function ResourceHud({ side, name, hp, shield, mana, manaCap = 5, maxHp = MAX_HP }) {
+export function ResourceHud({ side, name, hp, shield, mana, manaCap = 5, maxHp = MAX_HP, effects }) {
   const hpPct = Math.max(0, Math.min(100, hp / maxHp * 100));
   return <div className={`combat-health-hud hud-plate ${side}-hud ${hp <= maxHp / 3 ? "is-low" : ""}`}>
     <strong className="hud-name">{name}</strong>
@@ -94,6 +104,7 @@ export function ResourceHud({ side, name, hp, shield, mana, manaCap = 5, maxHp =
         <span className="pool-label">Shield</span>
       </div>
     </div>
+    <EffectBadges effects={effects} />
   </div>;
 }
 
@@ -194,7 +205,7 @@ export function Coach({ eyebrow, target, title, text, action, waiting, onNext, o
 
 export function diceView(dice) {
   if (!dice) return null;
-  return { rune: dice.rune || "", symbol: dice.symbol || "", form: dice.form || "", formState: dice.formState || "", rerolled: Boolean(dice.rerolled), picked: Boolean(dice.picked), shifted: Boolean(dice.shifted) };
+  return { rune: dice.rune || "", symbol: dice.symbol || "", form: dice.form || "", formState: dice.formState || "", spell: dice.spell || "", spellText: dice.spellText || "", rerolled: Boolean(dice.rerolled), picked: Boolean(dice.picked), shifted: Boolean(dice.shifted) };
 }
 
 // Roll first, then decide: both players' dice are rolled in the open at the start of every turn.
@@ -355,8 +366,9 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
       if (taken) parts.push(`You take ${taken}`);
       if (next.myHp > before.myHp) parts.push(`You heal ${next.myHp - before.myHp}`);
       if (next.myShield > before.myShield) parts.push(`+${next.myShield - before.myShield} shield`);
+      const spells = [playedMine?.spell && `Your ${playedMine.spell}`, playedTheirs?.spell && `their ${playedTheirs.spell}`].filter(Boolean).join(" meets ");
       const fired = [next.myTalisman?.firedLastRound && `Your ${next.myTalisman.name}`, next.opponentTalisman?.firedLastRound && `${next.opponent}'s ${next.opponentTalisman.name}`].filter(Boolean);
-      setBanner({ id: next.turn, clash, mineState, theirState, detail: parts.join(" · ") || "No damage", fired });
+      setBanner({ id: next.turn, clash, mineState, theirState, spells, detail: parts.join(" · ") || "No damage", fired });
       if (!settings.reduceMotion && Math.max(dealt, taken) >= 6) setShake(dealt >= taken ? "opp" : "me");
       setHit(iHit ? "opp" : theyHit ? "me" : "");
       setAnim({ me: theyHit ? "hit" : iHit || next.myShield > before.myShield ? "cast" : "idle", opp: iHit ? "hit" : theyHit ? "cast" : "idle" });
@@ -492,8 +504,10 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
   const theirs = view.theirs;
   const myMana = shown.myMana ?? 0;
   const isFlamecaller = combat.myClass === "Flamecaller";
-  const held = Boolean(shown.myTalisman?.stillThisTurn);
-  const freeReroll = Boolean(shown.myTalisman?.freeReroll);
+  // Frozen: the server refuses any shaping this turn, so the buttons go quiet too.
+  const frozen = Boolean(shown.myFrozen);
+  const held = Boolean(shown.myTalisman?.stillThisTurn) || frozen;
+  const freeReroll = Boolean(shown.myTalisman?.freeReroll) || (shown.myEffects || []).some((e) => e.key === "foresight");
   const canReroll = !locked && !held && mine && !mine.rerolled && (freeReroll || (isFlamecaller ? shown.myHp > 1 : myMana >= rerollCost));
   const canPick = !locked && !held && mine && !mine.picked && myMana >= pickCost;
   const canShift = !locked && !held && mine && combat.myClass === "Fateweaver" && !mine.shifted && !mine.picked;
@@ -526,6 +540,7 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
     : playing.current ? "The round resolves…"
     : pending ? `Declaring ${pending}… tap it again to take it back.`
     : !state && !submitted && mine?.form && shown.turn === 1 && !tutorial ? <>Pick a state on the ring. Your {mine.form} wants <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit}</em> (+2) · {shown.opponent} shows <em className={`state-tag type-${theirCommit.toLowerCase()}`}>{theirCommit}</em></>
+    : frozen && !submitted ? "You are Frozen: no shaping this turn. Read the table and declare."
     : submitted ? `${state || "State"} sealed. Waiting for ${shown.opponent}${shown.opponentLocked ? "" : " to declare"}…`
     : !mine?.form ? "Rolling…"
     : <>Your {mine.form} wants <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit}</em> for +2 · {shown.opponent} shows <em className={`state-tag type-${theirCommit.toLowerCase()}`}>{theirCommit}</em></>;
@@ -551,8 +566,8 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
         <div className="duel-actions"><span className="combat-class-badge">{combat.myClass}</span><button className="hud-icon" onClick={onLeague} aria-label="View league">♜</button></div>
       </div>
       <div className="duel-plates">
-        <ResourceHud side="player" name={`${shown.playerName} · ${shown.myClass}`} hp={shown.myHp} shield={shown.myShield} mana={shown.myMana} manaCap={manaCap} maxHp={combat.trial?.maxHp} />
-        <ResourceHud side="opponent" name={`${shown.opponent} · ${shown.opponentClass}`} hp={shown.opponentHp} shield={shown.opponentShield} mana={shown.opponentMana} manaCap={manaCap} maxHp={combat.trial?.maxHp} />
+        <ResourceHud side="player" name={`${shown.playerName} · ${shown.myClass}`} hp={shown.myHp} shield={shown.myShield} mana={shown.myMana} manaCap={manaCap} maxHp={combat.trial?.maxHp} effects={shown.myEffects} />
+        <ResourceHud side="opponent" name={`${shown.opponent} · ${shown.opponentClass}`} hp={shown.opponentHp} shield={shown.opponentShield} mana={shown.opponentMana} manaCap={manaCap} maxHp={combat.trial?.maxHp} effects={shown.opponentEffects} />
       </div>
     </header>
 
@@ -571,11 +586,12 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
             <Die3D kind="d6" labels={myFaces} face={faceOf(myFaces, mine?.symbol)} mode={modes.myRune} size={cardDie} tone="die-rune" instant={instant} />
             <Die3D kind="d8" labels={formNames} face={faceOf(formNames, mine?.form)} mode={modes.myForm} size={Math.round(cardDie * 1.05)} tone="die-form" instant={instant} />
           </div>
+          {mine?.spell && <b className="rune-card-spell" key={`ms-${mine.spell}`}>{mine.spell}</b>}
           <strong className="rune-card-rune">{mine?.rune || "…"}{tags(mine) && <i className="rune-card-marks" title="↻ rerolled · ★ form picked · ⇅ shifted">{tags(mine)}</i>}</strong>
           <span className="rune-card-form" key={`m-${mine?.form}`}>{mine?.form || "Rolling…"}{myCommit && !finished && <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit}</em>}</span>
-          {formInfo(mine?.form)?.blurb && <small className="rune-card-blurb">{formInfo(mine?.form).blurb}</small>}
+          {(mine?.spellText || formInfo(mine?.form)?.blurb) && <small className="rune-card-blurb">{mine?.spellText || formInfo(mine?.form).blurb}</small>}
           {!finished && <RuneStrip runes={classRunes(content, combat.myClass)} banned={combat.draft?.bannedFromMe} label="Your rune die" />}
-          {!finished && shown.myTalisman && <DuelTalisman talisman={shown.myTalisman} mine disabled={locked || shaping || settling} myMana={myMana} myHp={shown.myHp} onUse={talismanUse} />}
+          {!finished && shown.myTalisman && <DuelTalisman talisman={shown.myTalisman} mine disabled={locked || shaping || settling || frozen} myMana={myMana} myHp={shown.myHp} onUse={talismanUse} />}
           {!locked && !finished && <div className="shape-tray" role="group" aria-label="Shape your rune">
             <button type="button" disabled={!canReroll || shaping || settling} onClick={() => shape("reroll")} title={isFlamecaller ? "Flamecallers pay 1 HP to reroll their rune" : `Reroll your rune for ${rerollCost} mana`}>{mine?.rerolled ? "Rerolled" : <>↻ Reroll <b>{freeReroll ? "Free" : isFlamecaller ? "1 HP" : `${rerollCost}◈`}</b></>}</button>
             <button type="button" disabled={!canPick || shaping || settling} onClick={() => setFormOpen((value) => !value)} aria-expanded={formOpen} title={`Choose your form for ${pickCost} mana`}>{mine?.picked ? "Face chosen" : <>★ Pick D8 <b>{pickCost}◈</b></>}</button>
@@ -593,6 +609,7 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
               <em className={`state-tag type-${banner.theirState.toLowerCase()}`}>{banner.theirState || "?"}</em>
             </span>
             <strong>{banner.clash === "won" ? "Clash won" : banner.clash === "lost" ? "Clash lost" : "Even clash"}</strong>
+            {banner.spells && <span className="round-banner-spells">{banner.spells}</span>}
             <small>{banner.detail}</small>
             {banner.fired?.length > 0 && <span className="round-banner-talisman">{banner.fired.map((name) => <em key={name}>✦ {name} took effect</em>)}</span>}
           </div>}
@@ -605,9 +622,10 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
             <Die3D kind="d6" labels={theirFaces} face={faceOf(theirFaces, theirs?.symbol)} mode={modes.oppRune} size={cardDie} tone="die-rune" instant={instant} />
             <Die3D kind="d8" labels={formNames} face={faceOf(formNames, theirs?.form)} mode={modes.oppForm} size={Math.round(cardDie * 1.05)} tone="die-form" instant={instant} />
           </div>
+          {theirs?.spell && <b className="rune-card-spell" key={`ts-${theirs.spell}`}>{theirs.spell}</b>}
           <strong className="rune-card-rune">{theirs?.rune || "…"}{tags(theirs) && <i className="rune-card-marks">{tags(theirs)}</i>}</strong>
           <span className="rune-card-form" key={`t-${theirs?.form}`}>{theirs?.form || "Rolling…"}{theirCommit && !finished && <em className={`state-tag type-${theirCommit.toLowerCase()}`}>{theirCommit}</em>}</span>
-          {formInfo(theirs?.form)?.blurb && <small className="rune-card-blurb">{formInfo(theirs?.form).blurb}</small>}
+          {(theirs?.spellText || formInfo(theirs?.form)?.blurb) && <small className="rune-card-blurb">{theirs?.spellText || formInfo(theirs?.form).blurb}</small>}
           {!finished && <RuneStrip runes={classRunes(content, combat.opponentClass)} banned={combat.draft?.myBan} label={`${combat.opponent}'s rune die`} />}
           {!finished && shown.opponentTalisman && <DuelTalisman talisman={shown.opponentTalisman} />}
           {!finished && <div className="shape-tray opp-tray" aria-label="Their recent states">

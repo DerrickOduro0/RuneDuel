@@ -25,7 +25,8 @@ public static class MatchReplayEndpoints
             var myName = player.Username;
             var theirName = await OpponentName(db, match, player.Id);
             var start = StartingState(match);
-            var replay = Replay(match, rounds, isA);
+            var replay = Replay(match, rounds, isA)
+                .Select(r => r with { Log = NameLog(r.Log, isA ? myName : theirName, isA ? theirName : myName) }).ToList();
             return Results.Ok(new MatchReplay(
                 HistoryEntry(match, player.Id, names),
                 Side(myName, isA ? match.ClassA : match.ClassB, isA ? match.TalismanA : match.TalismanB),
@@ -104,10 +105,10 @@ public static class MatchReplayEndpoints
         {
             var a = new ReplaySide(r.RuneA, CombatEngine.GetRuneSymbol(r.RuneA), r.FormA, CombatEngine.GetFormState(r.FormA), r.StateA,
                 CombatEngine.GetFormState(r.FormA) == r.StateA, r.RerolledA, r.PickedFormA, r.ShiftA, r.TalismanFiredA,
-                r.HpA, r.ShieldA, r.ManaA, r.DamageToA ?? Math.Max(0, prevA - r.HpA));
+                r.HpA, r.ShieldA, r.ManaA, r.DamageToA ?? Math.Max(0, prevA - r.HpA), SpellBook.Name(r.RuneA, r.FormA));
             var b = new ReplaySide(r.RuneB, CombatEngine.GetRuneSymbol(r.RuneB), r.FormB, CombatEngine.GetFormState(r.FormB), r.StateB,
                 CombatEngine.GetFormState(r.FormB) == r.StateB, r.RerolledB, r.PickedFormB, r.ShiftB, r.TalismanFiredB,
-                r.HpB, r.ShieldB, r.ManaB, r.DamageToB ?? Math.Max(0, prevB - r.HpB));
+                r.HpB, r.ShieldB, r.ManaB, r.DamageToB ?? Math.Max(0, prevB - r.HpB), SpellBook.Name(r.RuneB, r.FormB));
             var me = isA ? a : b;
             var them = isA ? b : a;
             list.Add(new ReplayRound(r.Turn, me, them, Clash(me.State, them.State), r.Log));
@@ -198,7 +199,7 @@ public sealed record ReplayResources(int Hp, int? Shield, int? Mana);
 public sealed record ReplaySide(
     string Rune, string Symbol, string Form, string FormState, string State, bool Committed,
     bool Rerolled, bool PickedForm, int Shift, string? TalismanFired,
-    int Hp, int? Shield, int? Mana, int DamageTaken);
+    int Hp, int? Shield, int? Mana, int DamageTaken, string? Spell = null);
 public sealed record ReplayRound(int Turn, ReplaySide Me, ReplaySide Them, string Clash, string Log);
 public sealed record MatchReplay(
     object Match, ReplayPlayer Me, ReplayPlayer Them, IReadOnlyList<string> Forms, ReplayResources MyStart, ReplayResources TheirStart,

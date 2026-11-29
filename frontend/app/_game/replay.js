@@ -126,6 +126,7 @@ function ReplaySideView({ side, faces, forms, size, who }) {
       <Die3D kind="d8" labels={forms} face={formFace} mode={side ? "landing" : "rest"} size={Math.round(size * 1.05)} tone="die-form" />
     </div>
     {side && <>
+      {side.spell && <p className="replay-spell"><b>{side.spell}</b></p>}
       <p className="replay-spell">{side.rune} · {side.form}</p>
       <p><em className={`state-tag type-${side.state.toLowerCase()}`}>{side.state}</em>{side.committed && <i className="round-commit" title="Form matched state"> ★</i>}</p>
       <p className={`replay-damage ${side.damageTaken ? "is-hit" : ""}`}>{side.damageTaken ? `−${side.damageTaken} HP` : "No damage"}</p>

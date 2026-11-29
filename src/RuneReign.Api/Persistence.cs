@@ -148,6 +148,9 @@ public sealed class CombatMatch
     public string TalismanFlagsB { get; set; } = "";
     public string? TalismanFiredA { get; set; }
     public string? TalismanFiredB { get; set; }
+    // Lasting rune effects on each mage (Burn, Chill, Mark, Soul, a pending Echo...), as MageEffects.Encode() writes them.
+    public string EffectsA { get; set; } = "";
+    public string EffectsB { get; set; } = "";
     // "ranked", "casual" or "friend". Only ranked duels change league points and rating.
     public string Mode { get; set; } = DuelMode.Ranked;
     // The Weekly Rune Trial this duel is played under, fixed when it starts so it survives the weekly rotation. Null outside trials.
@@ -230,6 +233,9 @@ public sealed class CombatRound
     public bool PickedFormB { get; set; }
     public int ShiftA { get; set; }
     public int ShiftB { get; set; }
+    // Each side's lasting effects after the round. Null on rounds saved before rune effects existed.
+    public string? EffectsA { get; set; }
+    public string? EffectsB { get; set; }
 }
 
 public sealed class HallOfFameEntry
@@ -567,6 +573,10 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
         builder.Entity<CombatRound>().Property(x => x.StateB).HasMaxLength(8);
         builder.Entity<CombatRound>().Property(x => x.TalismanFiredA).HasMaxLength(64);
         builder.Entity<CombatRound>().Property(x => x.TalismanFiredB).HasMaxLength(64);
+        builder.Entity<CombatRound>().Property(x => x.EffectsA).HasMaxLength(256);
+        builder.Entity<CombatRound>().Property(x => x.EffectsB).HasMaxLength(256);
+        builder.Entity<CombatMatch>().Property(x => x.EffectsA).HasMaxLength(256);
+        builder.Entity<CombatMatch>().Property(x => x.EffectsB).HasMaxLength(256);
         builder.Entity<MatchQueueEntry>().Property(x => x.Mode).HasMaxLength(16);
         builder.Entity<CombatMatch>().Property(x => x.Mode).HasMaxLength(16);
         builder.Entity<FriendChallenge>().HasIndex(x => x.Code).IsUnique();
