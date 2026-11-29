@@ -26,7 +26,7 @@ async function call(path, options = {}) {
 }
 
 const TABS = [
-  ["overview", "Overview"], ["maintenance", "Maintenance"], ["players", "Players"], ["matches", "Matches"], ["items", "Items"], ["talismans", "Talismans"], ["forge", "Forge"],
+  ["overview", "Overview"], ["maintenance", "Maintenance"], ["players", "Players"], ["matches", "Matches"], ["art", "Pictures"], ["items", "Items"], ["talismans", "Talismans"], ["forge", "Forge"],
   ["attributes", "Attributes"], ["settings", "Game settings"], ["announce", "Announce"]
 ];
 const STATS = ["power", "guard", "vigor", "focus", "grit", "edge", "pierce", "insight", "resolve"];
@@ -88,6 +88,7 @@ export default function AdminPage() {
       {tab === "maintenance" && <MaintenanceTab {...shared} onState={setMaintenanceOn} />}
       {tab === "players" && <Players {...shared} />}
       {tab === "matches" && <Matches {...shared} />}
+      {tab === "art" && <Art {...shared} />}
       {tab === "items" && <Items {...shared} />}
       {tab === "talismans" && <Talismans {...shared} />}
       {tab === "forge" && <ForgeAdmin {...shared} />}
@@ -831,4 +832,73 @@ function Field({ label, wide, children }) {
 
 function Toggle({ value, onChange, disabled }) {
   return <button type="button" className={`adm-toggle ${value ? "on" : ""}`} aria-pressed={Boolean(value)} disabled={disabled} onClick={() => onChange(!value)}><i /></button>;
+}
+
+/* ---------- Pictures for everything ---------- */
+// One place to give any thing in the game a picture: gear, materials, talismans, classes, Shades, floors,
+// modes, crests, quests, backgrounds and more. Pictures show in the game wherever that thing appears.
+function Art({ notify }) {
+  const [groups, setGroups, error] = useLoad("/admin/art");
+  const [kind, setKind] = useState("item");
+  const [missingOnly, setMissingOnly] = useState(false);
+  const [search, setSearch] = useState("");
+  const [busyKey, setBusyKey] = useState("");
+
+  function replace(entryKind, key, image) {
+    setGroups((all) => all.map((g) => g.kind !== entryKind ? g : { ...g, entries: g.entries.map((e) => e.key === key ? { ...e, image } : e) }));
+  }
+
+  async function upload(entry, file) {
+    if (!file) return;
+    setBusyKey(entry.key);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const saved = await call(`/admin/art/${kind}/${encodeURIComponent(entry.key)}`, { method: "POST", body });
+      replace(kind, entry.key, saved.image);
+      notify(`Picture saved for ${entry.name}. Players see it on their next refresh.`);
+    } catch (e) { notify(e.message, true); }
+    setBusyKey("");
+  }
+
+  async function remove(entry) {
+    if (!window.confirm(`Remove the picture for ${entry.name}? The game goes back to showing its symbol.`)) return;
+    setBusyKey(entry.key);
+    try {
+      await call(`/admin/art/${kind}/${encodeURIComponent(entry.key)}`, { method: "DELETE" });
+      replace(kind, entry.key, "");
+      notify(`Picture removed from ${entry.name}.`);
+    } catch (e) { notify(e.message, true); }
+    setBusyKey("");
+  }
+
+  if (error) return <p className="adm-error">{error}</p>;
+  if (!groups) return <p className="adm-muted">Loading…</p>;
+  const group = groups.find((g) => g.kind === kind) || groups[0];
+  const q = search.trim().toLowerCase();
+  const entries = group.entries.filter((e) => (!missingOnly || !e.image) && (!q || e.name.toLowerCase().includes(q) || e.key.includes(q)));
+  const isScene = group.kind === "scene";
+  return <>
+    <div className="adm-head"><h2>Pictures</h2></div>
+    <p className="adm-muted">Upload a picture for anything in the game. PNG, JPEG or WebP; {isScene ? "backgrounds up to 3 MB" : "up to 1 MB"}. Transparent PNG or WebP works best for icons. Without a picture the game shows the symbol.</p>
+    <div className="adm-art-kinds">{groups.map((g) => {
+      const done = g.entries.filter((e) => e.image).length;
+      return <button key={g.kind} className={g.kind === group.kind ? "on" : ""} onClick={() => setKind(g.kind)}>{g.label}<small>{done}/{g.entries.length}</small></button>;
+    })}</div>
+    {group.hint && <p className="adm-hint">{group.hint}</p>}
+    <div className="adm-filters">
+      <input placeholder={`Search ${group.label.toLowerCase()}`} value={search} onChange={(e) => setSearch(e.target.value)} />
+      <label className="adm-check"><input type="checkbox" checked={missingOnly} onChange={(e) => setMissingOnly(e.target.checked)} /> Only ones without a picture</label>
+    </div>
+    {entries.length === 0 && <p className="adm-muted">Nothing to show.</p>}
+    <div className={`adm-art-grid ${isScene ? "wide" : ""}`}>{entries.map((e) => <div key={e.key} className={`adm-art-card ${e.image ? "has" : ""}`}>
+      <span className={`adm-art-pic ${isScene ? "wide" : ""}`}>{e.image ? <img src={e.image} alt="" /> : <i>{e.icon}</i>}</span>
+      <b>{e.name}</b>
+      <small>{e.image ? "Has a picture" : "No picture yet"}</small>
+      <div className="adm-art-actions">
+        <label className={`adm-file ${busyKey === e.key ? "busy" : ""}`}><input type="file" accept="image/png,image/jpeg,image/webp" disabled={!!busyKey} onChange={(ev) => { upload(e, ev.target.files?.[0]); ev.target.value = ""; }} />{busyKey === e.key ? "Saving…" : e.image ? "Replace" : "Upload"}</label>
+        {e.image && <button className="ghost" disabled={!!busyKey} onClick={() => remove(e)}>Remove</button>}
+      </div>
+    </div>)}</div>
+  </>;
 }

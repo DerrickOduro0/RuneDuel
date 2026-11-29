@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { WorldBottomNav, WorldTopbar } from "./world";
+import { ArtPic } from "./art";
 import { MasteryLevelUp } from "./mastery";
 import { DuelHabits, ReplayButton } from "./replay";
 
@@ -25,7 +26,7 @@ export function RankScreen({ league, content, profile, loadHistory, loadRounds, 
         <button className="secondary" onClick={onBack}>Back to home</button>
       </div>
       <div className="rank-summary">
-        <div className={`rank-emblem ${tierClass(profile.league)}`}><span>{profile.league}</span></div>
+        <div className={`rank-emblem ${tierClass(profile.league)}`}><ArtPic kind="league" k={profile.league} className="crest-pic" alt={profile.leagueName} fallback={<span>{profile.league}</span>} /></div>
         <div className="rank-summary-copy">
           <strong>{profile.leagueName}</strong>
           <span>League {profile.league} of {tiers.length || 10} · {myIndex >= 0 ? `Server rank #${myIndex + 1}` : "Unranked on the board yet"}</span>
@@ -40,7 +41,7 @@ export function RankScreen({ league, content, profile, loadHistory, loadRounds, 
       {!league && <p className="muted">Loading ranks…</p>}
       {league && tab === "ladder" && <ol className="ladder">
         {tiers.map((tier) => <li key={tier.number} className={`ladder-row ${tierClass(tier.number)} ${tier.number === profile.league ? "is-me" : ""}`}>
-          <span className="ladder-num">{tier.number}</span>
+          <span className="ladder-num"><ArtPic kind="league" k={tier.number} className="crest-pic" alt={tier.name} fallback={tier.number} /></span>
           <strong>{tier.name}</strong>
           <span className="ladder-count">{countIn(tier.number)} mage{countIn(tier.number) === 1 ? "" : "s"}</span>
           {tier.number === profile.league && <span className="ladder-you">YOU ARE HERE</span>}
@@ -96,10 +97,10 @@ export function ResultSummary({ combat, onLoadRounds }) {
       {combat.mode !== "friend" && <div><dt>Coins</dt><dd className="is-up">+{result.coins}</dd></div>}
       <div><dt>Experience</dt><dd className="is-xp">+{result.xp ?? 0} XP</dd></div>
       {result.masteryXp > 0 && <div><dt>Mastery</dt><dd className="is-xp">+{result.masteryXp} {combat.myClass} XP</dd></div>}
-      {result.drops?.length > 0 && <div><dt>Materials</dt><dd className="is-forge result-drops">{result.drops.map((d) => <span key={d.key} className={`drop-chip rarity-${d.rarity}`} title={d.name}><i>{d.icon}</i>{d.name} ×{d.count}</span>)}</dd></div>}
+      {result.drops?.length > 0 && <div><dt>Materials</dt><dd className="is-forge result-drops">{result.drops.map((d) => <span key={d.key} className={`drop-chip rarity-${d.rarity}`} title={d.name}><i><ArtPic kind="material" k={d.key} fallback={d.icon} /></i>{d.name} ×{d.count}</span>)}</dd></div>}
       <div><dt>Turns</dt><dd>{result.turns}</dd></div>
     </dl>}
-    {result && combat.practice && (result.xp > 0 || result.coins > 0) && <dl className="result-rows">{result.coins > 0 && <div><dt>Coins</dt><dd className="is-up">+{result.coins}</dd></div>}<div><dt>Experience</dt><dd className="is-xp">+{result.xp} XP</dd></div>{result.drops?.length > 0 && <div><dt>Materials</dt><dd className="is-forge result-drops">{result.drops.map((d) => <span key={d.key} className={`drop-chip rarity-${d.rarity}`} title={d.name}><i>{d.icon}</i>{d.name} ×{d.count}</span>)}</dd></div>}</dl>}
+    {result && combat.practice && (result.xp > 0 || result.coins > 0) && <dl className="result-rows">{result.coins > 0 && <div><dt>Coins</dt><dd className="is-up">+{result.coins}</dd></div>}<div><dt>Experience</dt><dd className="is-xp">+{result.xp} XP</dd></div>{result.drops?.length > 0 && <div><dt>Materials</dt><dd className="is-forge result-drops">{result.drops.map((d) => <span key={d.key} className={`drop-chip rarity-${d.rarity}`} title={d.name}><i><ArtPic kind="material" k={d.key} fallback={d.icon} /></i>{d.name} ×{d.count}</span>)}</dd></div>}</dl>}
     {result?.levelUp && <p className="result-levelup"><b>Level {result.levelUp.level}!</b> +{result.levelUp.coins} coins{result.levelUp.gems ? ` · +${result.levelUp.gems} gems` : ""}</p>}
     <MasteryLevelUp levelUp={result?.masteryLevelUp} />
     {result?.leagueChange > 0 && <p className="result-promo">Promoted! You climbed {result.leagueChange} league{result.leagueChange > 1 ? "s" : ""}.</p>}

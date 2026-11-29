@@ -132,6 +132,18 @@ public sealed class TestPlayer(ApiFactory api, HttpClient client, string usernam
     public Task<HttpResponseMessage> Post(string path, object? body = null, string? token = null) => Client.SendAsync(Request(HttpMethod.Post, path, body ?? new { }, token));
     public Task<HttpResponseMessage> Put(string path, object body, string? token = null) => Client.SendAsync(Request(HttpMethod.Put, path, body, token));
 
+    public Task<HttpResponseMessage> Delete(string path) => Client.SendAsync(Request(HttpMethod.Delete, path, null, null));
+
+    // Sends one file as a form upload, the way the admin page does.
+    public Task<HttpResponseMessage> Upload(string path, byte[] bytes, string fileName)
+    {
+        var request = Request(HttpMethod.Post, path, null, null);
+        var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(bytes), "file", fileName);
+        request.Content = form;
+        return Client.SendAsync(request);
+    }
+
     public async Task<JsonElement> GetOk(string path) => await ApiFactory.Ok(await Get(path));
     public async Task<JsonElement> PostOk(string path, object? body = null) => await ApiFactory.Ok(await Post(path, body));
     public async Task<HttpStatusCode> Status(string path, string? token = null) => (await Get(path, token)).StatusCode;

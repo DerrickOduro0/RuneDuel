@@ -55,6 +55,29 @@ namespace RuneReign.Api.Migrations
                     b.ToTable("ArenaModes");
                 });
 
+            modelBuilder.Entity("RuneReign.Api.ArtAsset", b =>
+                {
+                    b.Property<string>("Kind")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Image")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.HasKey("Kind", "Key");
+
+                    b.ToTable("ArtAssets");
+                });
+
             modelBuilder.Entity("RuneReign.Api.AttributeDefinition", b =>
                 {
                     b.Property<string>("Key")

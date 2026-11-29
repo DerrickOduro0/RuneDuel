@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { checkStatus, localTime, wakeListeners } from "./api";
+import { slug, useArt } from "./art";
 
 // Players see this instead of the game while maintenance is on. It checks again by itself.
 export function MaintenanceScreen({ state, onLogout, onAdminSignIn }) {
@@ -161,7 +162,9 @@ export function ItemArt({ item, className }) {
 // The class picture at /characters/<class>.png on a class card, or its rune until a picture exists.
 export function ClassPortrait({ item }) {
   const key = item.name.toLowerCase();
+  const uploaded = useArt()?.class?.[slug(item.name)];
   const [failed, setFailed] = useState(missingArt.has(key));
+  if (uploaded) return <div className="class-portrait" aria-hidden="true"><img src={uploaded} alt="" draggable={false} loading="lazy" /></div>;
   if (failed) return <div className="class-glyph">{item.runes?.[0]?.symbol || item.name.slice(0, 1)}</div>;
   return <div className="class-portrait" aria-hidden="true">
     <img src={`/characters/${key}.png`} alt="" draggable={false} loading="lazy" onError={() => { missingArt.add(key); setFailed(true); }} />
@@ -175,6 +178,17 @@ export function MageFigure({ cls, flip, pose, art: forced }) {
   const pick = () => [forced, key, "hero"].filter(Boolean).find((name) => !missingArt.has(name)) || null;
   const [art, setArt] = useState(pick);
   useEffect(() => { setArt(pick()); }, [key, forced]);
+  // A picture uploaded on the admin page wins: the class art, or for the Shade any Shade portrait.
+  const all = useArt();
+  const uploaded = forced ? (all?.shade?.hard || all?.shade?.easy || all?.shade?.master || "") : (all?.class?.[slug(cls || "Flamecaller")] || "");
+  const [uploadFailed, setUploadFailed] = useState(false);
+  useEffect(() => { setUploadFailed(false); }, [uploaded]);
+  if (uploaded && !uploadFailed) {
+    return <div className={`mage mage-${key} has-art art-${forced || key} ${flip ? "is-flipped" : ""}`} data-pose={pose || "idle"} aria-hidden="true">
+      <i className="mage-shadow" />
+      <img className="mage-svg mage-art" src={uploaded} alt="" draggable={false} onError={() => setUploadFailed(true)} />
+    </div>;
+  }
   if (art) {
     return <div className={`mage mage-${key} has-art art-${art} ${flip ? "is-flipped" : ""}`} data-pose={pose || "idle"} aria-hidden="true">
       <i className="mage-shadow" />
@@ -226,6 +240,8 @@ export function MageFigure({ cls, flip, pose, art: forced }) {
 export const TALISMAN_RUNES = { "lucky-knot": "ᛃ", "mirror-shard": "ᛞ", "ember-coal": "ᚲ", "iron-seal": "ᛉ", "gamblers-coin": "ᛈ", "patient-stone": "ᛁ", "second-wind": "ᛒ", "twin-mark": "ᛗ" };
 
 export function TalismanMedal({ talisman, size = "md" }) {
+  const uploaded = useArt()?.talisman?.[talisman?.key];
+  if (uploaded) return <span className={`talisman-slip talisman-pic size-${size}`} aria-hidden="true"><img src={uploaded} alt="" draggable={false} loading="lazy" /></span>;
   const rune = TALISMAN_RUNES[talisman?.key] || talisman?.icon || "ᚱ";
   const id = `slip-${talisman?.key || "x"}-${size}`;
   return <span className={`talisman-slip size-${size} ${talisman ? "" : "is-empty"}`} aria-hidden="true">

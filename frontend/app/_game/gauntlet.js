@@ -4,13 +4,14 @@
 import { useState } from "react";
 import "../gauntlet.css";
 import { WorldBottomNav, WorldTopbar } from "./world";
+import { ArtPic, useSceneStyle } from "./art";
 
 const DIFFICULTY = { easy: "Easy Shade", hard: "Hard Shade", master: "Master Shade" };
 
 function Rewards({ coins, materials }) {
   return <span className="gauntlet-rewards">
-    {coins > 0 && <span className="drop-chip"><i>🪙</i>{coins}</span>}
-    {(materials || []).map((d) => <span key={d.key} className={`drop-chip rarity-${d.rarity}`} title={d.name}><i>{d.icon}</i>{d.name} ×{d.count}</span>)}
+    {coins > 0 && <span className="drop-chip"><i><ArtPic kind="currency" k="coins" fallback="🪙" /></i>{coins}</span>}
+    {(materials || []).map((d) => <span key={d.key} className={`drop-chip rarity-${d.rarity}`} title={d.name}><i><ArtPic kind="material" k={d.key} fallback={d.icon} /></i>{d.name} ×{d.count}</span>)}
   </span>;
 }
 
@@ -22,7 +23,8 @@ export function GauntletScreen({ profile, gauntlet, error, busy, duel, onStart, 
   const current = run ? floors.find((f) => f.number === run.floor) : null;
   // Another duel (ranked, practice) blocks starting a floor; the run's own duel does not.
   const otherDuel = Boolean(duel) && (!run || duel.matchId !== run.matchId);
-  return <section className="home-world arena-world menu-world gauntlet-world" aria-label="Shade Gauntlet">
+  const scene = useSceneStyle("gauntlet");
+  return <section className="home-world arena-world menu-world gauntlet-world" aria-label="Shade Gauntlet" style={scene}>
     <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} title="Shade Gauntlet" eyebrow="PVE LADDER" onBack={onBack} />
     <section className="arena-content">
       <div className="arena-head">
@@ -36,6 +38,7 @@ export function GauntletScreen({ profile, gauntlet, error, busy, duel, onStart, 
           <article className="gauntlet-run" aria-live="polite">
             {run ? <>
               <span className="eyebrow">RUN IN PROGRESS · {run.floorsCleared} CLEARED</span>
+              <ArtPic kind="floor" k={current?.number} className="gauntlet-portrait" alt={current?.name} fallback={<ArtPic kind="shade" k={current?.difficulty} className="gauntlet-portrait" />} />
               <h3>{current?.name}</h3>
               <p className="gauntlet-mod">{DIFFICULTY[current?.difficulty] || "Shade"} · {current?.modifier}</p>
               <div className="gauntlet-hp" role="meter" aria-label="Your HP for this floor" aria-valuemin={0} aria-valuemax={gauntlet.maxHp} aria-valuenow={run.startHp}>
@@ -62,7 +65,7 @@ export function GauntletScreen({ profile, gauntlet, error, busy, duel, onStart, 
             {floors.map((f) => {
               const state = run ? (f.number < run.floor ? "is-cleared" : f.number === run.floor ? "is-current" : "is-ahead") : "is-ahead";
               return <li key={f.number} className={`gauntlet-floor ${state}`} aria-current={state === "is-current" ? "step" : undefined}>
-                <span className="gauntlet-floor-num">{state === "is-cleared" ? "✓" : f.number}</span>
+                <span className="gauntlet-floor-num"><ArtPic kind="floor" k={f.number} className="floor-pic" fallback={state === "is-cleared" ? "✓" : f.number} /></span>
                 <div className="gauntlet-floor-copy"><strong>{f.name}</strong><small>{DIFFICULTY[f.difficulty]} · {f.modifier}</small></div>
                 <Rewards coins={f.rewardCoins} materials={f.rewards} />
               </li>;
