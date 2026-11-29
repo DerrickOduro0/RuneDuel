@@ -63,7 +63,8 @@ export const ICONS = {
   swords: "M4 4l11 11 M13 17l4-4 M15 15l4 4 M20 4L9 15 M7 13l4 4 M9 15l-4 4 M19.6 19.6h.01 M4.4 19.6h.01",
   crown: "M3 18h18 M4 18L3 8l5 4 4-7 4 7 5-4-1 10",
   book: "M12 6c-2-2-5-2.5-8-2v14c3-.5 6 0 8 2 2-2 5-2.5 8-2V4c-3-.5-6 0-8 2z M12 6v14",
-  rune: "M9 3v18 M9 8l7-5 M9 13l7 5 M5 21h8"
+  rune: "M9 3v18 M9 8l7-5 M9 13l7 5 M5 21h8",
+  check: "M5 12l5 5 9-10"
 };
 
 export function Ico({ name, size = 28 }) {
