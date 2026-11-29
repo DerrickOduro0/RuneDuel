@@ -130,7 +130,12 @@ public static class SqliteSchema
             ["PickedFormA"] = "INTEGER NOT NULL DEFAULT 0", ["PickedFormB"] = "INTEGER NOT NULL DEFAULT 0",
             ["ShiftA"] = "INTEGER NOT NULL DEFAULT 0", ["ShiftB"] = "INTEGER NOT NULL DEFAULT 0"
         });
-        AddMissingColumns(connection, "CombatMatches", new Dictionary<string, string> { ["TrialKey"] = "TEXT NULL" });
+        AddMissingColumns(connection, "CombatMatches", new Dictionary<string, string>
+        {
+            ["TrialKey"] = "TEXT NULL",
+            ["EffectsA"] = "TEXT NOT NULL DEFAULT ''", ["EffectsB"] = "TEXT NOT NULL DEFAULT ''"
+        });
+        AddMissingColumns(connection, "CombatRounds", new Dictionary<string, string> { ["EffectsA"] = "TEXT NULL", ["EffectsB"] = "TEXT NULL" });
         AddMissingColumns(connection, "PlayerSettings", new Dictionary<string, string>
         {
             ["NoTurnPush"] = "INTEGER NOT NULL DEFAULT 0", ["NoMatchPush"] = "INTEGER NOT NULL DEFAULT 0",

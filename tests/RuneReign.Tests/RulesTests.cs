@@ -11,9 +11,9 @@ public class CombatRulesTests
     [Fact]
     public void Ward_shield_blocks_damage_in_the_same_turn_for_every_class()
     {
-        // Same state on both sides, so no clash bonus. Kenaz + Ward raises a 4 shield; Isa + Bolt deals 5.
+        // Same state on both sides, so no clash bonus. Kenaz + Ward raises a 4 shield; Isa + Bolt deals 6.
         var result = Duel("Flamecaller", new("Kenaz", "Ward", "Flow"), "Frostwarden", new("Isa", "Bolt", "Flow"));
-        Assert.Equal(29, result.PlayerA.Hp);
+        Assert.Equal(28, result.PlayerA.Hp);
         Assert.Equal(0, result.PlayerA.Shield);
         Assert.Equal(30, result.PlayerB.Hp);
     }
@@ -21,14 +21,15 @@ public class CombatRulesTests
     [Fact]
     public void Wave_ignores_shields()
     {
+        // Isa + Wave deals 3 straight through the 4 shield.
         var result = Duel("Flamecaller", new("Kenaz", "Ward", "Flow"), "Frostwarden", new("Isa", "Wave", "Flow"));
-        Assert.Equal(28, result.PlayerA.Hp);
+        Assert.Equal(27, result.PlayerA.Hp);
     }
 
     [Fact]
     public void Frostwarden_keeps_unused_shield()
     {
-        // Algiz + Ward = 7 shield. Kenaz + Curse deals 5, leaving 2.
+        // Algiz + Ward = 3 + 2 = 5 shield. Kenaz + Curse deals 4 - 1 = 3, leaving 2.
         var result = Duel("Frostwarden", new("Algiz", "Ward", "Bind"), "Flamecaller", new("Kenaz", "Curse", "Bind"));
         Assert.Equal(30, result.PlayerA.Hp);
         Assert.Equal(2, result.PlayerA.Shield);
@@ -44,28 +45,29 @@ public class CombatRulesTests
     [Fact]
     public void A_spell_never_deals_more_than_twelve()
     {
-        // Dagaz 8 + Nova 4 = 12, plus the +2 clash bonus, is still capped at 12.
-        var result = Duel("Flamecaller", new("Dagaz", "Nova", "Break"), "Frostwarden", new("Isa", "Surge", "Flow"));
+        // Hagalaz 6 + Nova 4 + 2 Power = 12, plus the +2 clash bonus, is still capped at 12.
+        var result = CombatEngine.Resolve("Flamecaller", new("Hagalaz", "Nova", "Break"), new CombatPlayerState(),
+            "Frostwarden", new("Isa", "Surge", "Flow"), new CombatPlayerState(), new CombatBonuses(Power: 2));
         Assert.Equal(18, result.PlayerB.Hp);
     }
 
     [Fact]
     public void Committed_clash_winner_gets_plus_two_and_loser_minus_one()
     {
-        // Break beats Flow and Bolt is a Break form: 4 + 2 + 2 = 8. Isa + Surge = 3, minus 1 = 2,
-        // which the winner's +2 clash shield then blocks.
+        // Break beats Flow and Bolt is a Break form: 4 + 2 + 2 = 8. Isa + Surge = 4, minus 1 = 3,
+        // and the winner's +2 clash shield blocks 2 of it.
         var result = Duel("Flamecaller", new("Kenaz", "Bolt", "Break"), "Frostwarden", new("Isa", "Surge", "Flow"));
         Assert.Equal(22, result.PlayerB.Hp);
-        Assert.Equal(30, result.PlayerA.Hp);
+        Assert.Equal(29, result.PlayerA.Hp);
     }
 
     [Fact]
     public void Uncommitted_clash_winner_gets_no_bonus_but_loser_still_loses_one()
     {
-        // Break beats Flow, but Surge is a Flow form, so A gets no bonus: 4. B: 3 - 1 = 2.
+        // Break beats Flow, but Surge is a Flow form, so A gets no bonus: 4. B: 4 - 1 = 3.
         var result = Duel("Flamecaller", new("Kenaz", "Surge", "Break"), "Frostwarden", new("Isa", "Surge", "Flow"));
         Assert.Equal(26, result.PlayerB.Hp);
-        Assert.Equal(28, result.PlayerA.Hp);
+        Assert.Equal(27, result.PlayerA.Hp);
     }
 
     [Fact]
@@ -73,8 +75,9 @@ public class CombatRulesTests
     {
         var healthy = Duel("Gravebound", new("Wunjo", "Surge", "Flow"), "Frostwarden", new("Isa", "Surge", "Flow"), new CombatPlayerState(Hp: 20));
         var wounded = Duel("Gravebound", new("Wunjo", "Surge", "Flow"), "Frostwarden", new("Isa", "Surge", "Flow"), new CombatPlayerState(Hp: 15));
-        Assert.Equal(26, healthy.PlayerB.Hp);
-        Assert.Equal(24, wounded.PlayerB.Hp);
+        // Wunjo 4, +2 because the Gravebound has less HP; Last Stand adds 2 more at 15 HP.
+        Assert.Equal(24, healthy.PlayerB.Hp);
+        Assert.Equal(22, wounded.PlayerB.Hp);
     }
 
     [Fact]
@@ -157,7 +160,8 @@ public class EquipmentBonusTests
     [Fact]
     public void Power_does_not_push_a_spell_past_twelve()
     {
-        var result = Duel(new("Dagaz", "Nova", "Flow"), new("Isa", "Surge", "Flow"), new CombatBonuses(Power: 2));
+        // Hagalaz 6 + Nova 4 + 4 Power = 14, capped at 12.
+        var result = Duel(new("Hagalaz", "Nova", "Flow"), new("Isa", "Surge", "Flow"), new CombatBonuses(Power: 4));
         Assert.Equal(18, result.PlayerB.Hp);
     }
 
@@ -171,7 +175,7 @@ public class EquipmentBonusTests
     [Fact]
     public void Guard_adds_to_raised_shields()
     {
-        // Kenaz + Ward = 4 shield, +2 Guard = 6. Isa + Bolt = 5, fully blocked.
+        // Kenaz + Ward = 4 shield, +2 Guard = 6. Isa + Bolt = 6, fully blocked.
         var result = Duel(new("Kenaz", "Ward", "Flow"), new("Isa", "Bolt", "Flow"), new CombatBonuses(Guard: 2));
         Assert.Equal(30, result.PlayerA.Hp);
     }
@@ -179,15 +183,15 @@ public class EquipmentBonusTests
     [Fact]
     public void Vigor_adds_to_healing()
     {
-        // Sowilo heals 2, +1 Vigor = 3. Isa + Surge deals 3.
+        // Sowilo heals 2, +1 Vigor = 3. Isa + Surge deals 4.
         var result = Duel(new("Sowilo", "Surge", "Flow"), new("Isa", "Surge", "Flow"), new CombatBonuses(Vigor: 1), new CombatPlayerState(Hp: 20));
-        Assert.Equal(20, result.PlayerA.Hp);
+        Assert.Equal(19, result.PlayerA.Hp);
     }
 
     [Fact]
     public void Grit_reduces_recoil()
     {
-        // Nova recoil 3 + Dagaz 2 = 5, Grit 2 leaves 3. Isa + Surge deals 3.
+        // Nova recoil 3 + Dagaz 1 = 4, Grit 2 leaves 2. Isa + Surge deals 4.
         var plain = Duel(new("Dagaz", "Nova", "Flow"), new("Isa", "Surge", "Flow"));
         var gritty = Duel(new("Dagaz", "Nova", "Flow"), new("Isa", "Surge", "Flow"), new CombatBonuses(Grit: 2));
         Assert.Equal(22, plain.PlayerA.Hp);

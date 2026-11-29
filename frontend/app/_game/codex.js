@@ -11,6 +11,7 @@ const GROUPS = [
   ["basics", "Basics"],
   ["runes", "Runes"],
   ["forms", "Forms"],
+  ["effects", "Effects"],
   ["classes", "Classes"],
   ["talismans", "Talismans"],
   ["league", "League"]
@@ -50,12 +51,18 @@ export function codexEntries(content) {
     costs.flat().join(" "));
   addSection("health", "basics");
 
+  addSection("spells", "runes");
   for (const rune of codex.runes || []) {
+    const spells = rune.spells || [];
     entries.push({
       id: `r-${rune.name}`, group: "runes", title: rune.name, sub: rune.className,
-      search: `${rune.name} ${rune.meaning} ${rune.className} ${rune.effect} rune`,
-      body: <div className="codex-rune"><span className={`codex-glyph glyph-${String(rune.className).toLowerCase()}`} aria-hidden="true">{rune.symbol}</span>
+      // Spell names are searchable, so "Fireball" finds Kenaz.
+      search: `${rune.name} ${rune.meaning} ${rune.className} ${rune.effect} rune spell ${spells.map((sp) => `${sp.name} ${sp.form}`).join(" ")}`,
+      body: <><div className="codex-rune"><span className={`codex-glyph glyph-${String(rune.className).toLowerCase()}`} aria-hidden="true">{rune.symbol}</span>
         <div><p className="codex-meaning">“{rune.meaning}”</p><p>{rune.effect}</p></div></div>
+        {spells.length > 0 && <ul className="codex-spells" aria-label={`${rune.name} spells`}>
+          {spells.map((sp) => <li key={sp.form}><b>{sp.name}</b><span>{sp.form}</span><StateTag name={sp.state} /></li>)}
+        </ul>}</>
     });
   }
 
@@ -64,6 +71,15 @@ export function codexEntries(content) {
       id: `f-${form.name}`, group: "forms", title: form.name, sub: `D8 face ${form.face + 1}`,
       search: `${form.name} ${form.state} ${form.blurb} form d8`,
       body: <p><StateTag name={form.state} /> {form.blurb}</p>
+    });
+  }
+
+  addSection("effects", "effects");
+  for (const fx of codex.effects || []) {
+    entries.push({
+      id: `e-${fx.key}`, group: "effects", title: fx.name, sub: "Effect",
+      search: `${fx.name} ${fx.text} effect status`,
+      body: <p><span className={`fx-badge fx-${fx.key}`}>{fx.name}</span> {fx.text}</p>
     });
   }
 

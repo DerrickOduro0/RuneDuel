@@ -24,8 +24,9 @@ public class TrialRuleTests
     {
         var rule = WeeklyTrials.Find("double-mana")!;
         Assert.Equal(2, rule.StartManaBonus);
-        var a = new CombatAction("Kenaz", "Surge", "Bind");
-        var b = new CombatAction("Isa", "Surge", "Bind");
+        // Bolt, not Surge: Surge would add a mana of its own.
+        var a = new CombatAction("Kenaz", "Bolt", "Bind");
+        var b = new CombatAction("Isa", "Bolt", "Bind");
         var normal = CombatEngine.Resolve("Flamecaller", a, Fresh, "Frostwarden", b, Fresh);
         var trial = CombatEngine.Resolve("Flamecaller", a, Fresh, "Frostwarden", b, Fresh, trial: rule.ForRound(1));
         Assert.Equal(1, normal.PlayerA.Mana);
@@ -40,20 +41,20 @@ public class TrialRuleTests
     public void Glass_mages_start_at_twenty_and_cannot_heal_above_it()
     {
         Assert.Equal(20, WeeklyTrials.Find("glass-mages")!.StartHp);
-        // Berkano heals 4; the Flamecaller's Ward deals nothing.
+        // Berkano heals 3; the Flamecaller's Ward deals nothing.
         var a = new CombatAction("Berkano", "Surge", "Bind");
         var b = new CombatAction("Kenaz", "Ward", "Bind");
         var hurt = Fresh with { Hp = 19 };
         var normal = CombatEngine.Resolve("Frostwarden", a, hurt, "Flamecaller", b, Fresh);
         var trial = CombatEngine.Resolve("Frostwarden", a, hurt, "Flamecaller", b, Fresh, trial: Round("glass-mages"));
-        Assert.Equal(23, normal.PlayerA.Hp);
+        Assert.Equal(22, normal.PlayerA.Hp);
         Assert.Equal(20, trial.PlayerA.Hp);
     }
 
     [Fact]
     public void No_shields_means_nothing_blocks_and_nothing_is_kept()
     {
-        // Algiz raises 5 shield; Kenaz + Surge hits for 4. A Frostwarden normally keeps the leftover.
+        // Algiz raises 4 shield; Kenaz + Surge hits for 4. A Frostwarden normally keeps the leftover.
         var a = new CombatAction("Algiz", "Surge", "Bind");
         var b = new CombatAction("Kenaz", "Surge", "Bind");
         var stored = Fresh with { Shield = 3 };
@@ -90,14 +91,14 @@ public class TrialRuleTests
         Assert.Equal(1, Round("sudden-ruin", 8).DamageBonus);
         Assert.Equal(1, Round("sudden-ruin", 20).DamageBonus);
 
-        var a = new CombatAction("Isa", "Surge", "Bind");    // 3 damage
+        var a = new CombatAction("Isa", "Surge", "Bind");    // 4 damage
         var b = new CombatAction("Kenaz", "Surge", "Bind");  // 4 damage
         var early = CombatEngine.Resolve("Frostwarden", a, Fresh, "Flamecaller", b, Fresh, trial: Round("sudden-ruin", 7));
         var late = CombatEngine.Resolve("Frostwarden", a, Fresh, "Flamecaller", b, Fresh, trial: Round("sudden-ruin", 8));
         Assert.Equal(26, early.PlayerA.Hp);
-        Assert.Equal(27, early.PlayerB.Hp);
+        Assert.Equal(26, early.PlayerB.Hp);
         Assert.Equal(25, late.PlayerA.Hp);
-        Assert.Equal(26, late.PlayerB.Hp);
+        Assert.Equal(25, late.PlayerB.Hp);
     }
 
     [Fact]

@@ -172,6 +172,8 @@ public static class CombatEndpoints
             var form = (isA ? match.FormA : match.FormB)!;
             if (Talismans.ShapingLocked(match.Talisman(isA)))
                 return ApiError("talisman_locked", "Your Patient Stone holds your dice still this turn.", 409);
+            if (IsFrozen(match, isA))
+                return ApiError("frozen", "You are Frozen: your dice cannot be shaped this turn.", 409);
 
             switch (request.Kind)
             {
@@ -191,8 +193,10 @@ public static class CombatEndpoints
                         if (mana < manaCost) return ApiError("not_enough_mana", $"Rerolling your rune costs {manaCost} mana.", 400);
                         if (isA) match.ManaA -= manaCost; else match.ManaB -= manaCost;
                     }
-                    // A free reroll from a talisman is spent here, unless a Wild Runes trial already made it free.
-                    if (!TrialSupport.FreeReroll(match))
+                    // A free reroll from a talisman or Foresight is spent here, unless a Wild Runes trial already made it free.
+                    var foresight = Effects(match, isA).Foresight;
+                    if (foresight && !TrialSupport.FreeReroll(match) && !Talismans.RerollIsFree(match.Talisman(isA))) SpendForesight(match, isA);
+                    else if (!TrialSupport.FreeReroll(match))
                     {
                         var (talismanAfter, _) = Talismans.SpendReroll(match.Talisman(isA));
                         match.SetTalisman(isA, talismanAfter);
@@ -252,6 +256,7 @@ public static class CombatEndpoints
             if (!Talismans.IsActive(tal.Key)) return ApiError("no_talisman", "You have no talisman to use.", 400);
             if (Talismans.ChargesLeft(tal) <= 0) return ApiError("talisman_spent", "Your talisman has no charges left this duel.", 409);
             if (tal.Has(Talismans.FlagUsed)) return ApiError("talisman_used", "You can use your talisman once per turn.", 409);
+            if (IsFrozen(match, isA)) return ApiError("frozen", "You are Frozen: you cannot use your talisman this turn.", 409);
             var manaCost = Talismans.UseManaCost(tal.Key);
             var hpCost = Talismans.UseHpCost(tal.Key);
             if ((isA ? match.ManaA : match.ManaB) < manaCost) return ApiError("not_enough_mana", $"Your talisman costs {manaCost} mana.", 400);

@@ -45,3 +45,10 @@
   .codex-list{grid-template-columns:1fr}
 }
 .arena-head-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+/* a rune's eight spells, in D8 order */
+.codex-spells{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin:10px 0 0;padding:10px 0 0;list-style:none;border-top:1px solid rgba(255,255,255,.08)}
+.codex-spells li{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px}
+.codex-spells b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--r-text,#e8ecf1)}
+.codex-spells span{color:var(--r-mute,#9aa4b2);font-size:12px}
+.codex-spells .state-tag{font-size:10px}
+@media(max-width:420px){.codex-spells{grid-template-columns:1fr}}
