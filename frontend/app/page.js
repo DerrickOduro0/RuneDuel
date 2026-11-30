@@ -462,6 +462,41 @@ export default function Home() {
   const [profileView, setProfileView] = useState(null);
   useEffect(() => { profileOpeners.add(setProfileView); return () => profileOpeners.delete(setProfileView); }, []);
 
+  // Android's Back gesture (and a browser's Back button) steps back inside the game instead of closing it.
+  // While there is somewhere to step back to, one extra history entry sits on top; Back pops it and it is handled here.
+  const backState = useRef({});
+  backState.current = { screen, codexOpen, settingsOpen, profileView, openArena };
+  const rootScreen = (s) => s === screens.home || s === screens.auth || s === screens.classes;
+  const canGoBack = codexOpen || settingsOpen || Boolean(profileView) || !rootScreen(screen);
+  const skipPop = useRef(false);
+  useEffect(() => {
+    const ours = window.history.state?.runeBack;
+    if (canGoBack && !ours) window.history.pushState({ runeBack: true }, "");
+    // Back at a top screen by tapping a button: drop the extra entry so the next Back closes the app as expected.
+    if (!canGoBack && ours) { skipPop.current = true; window.history.back(); }
+  }, [canGoBack]);
+  useEffect(() => {
+    const onPop = () => {
+      if (skipPop.current) { skipPop.current = false; return; }
+      const s = backState.current;
+      const overlays = [s.profileView, s.codexOpen, s.settingsOpen].filter(Boolean).length;
+      let stillBack;
+      if (s.profileView) { setProfileView(null); stillBack = overlays > 1 || !rootScreen(s.screen); }
+      else if (s.codexOpen) { setCodexOpen(false); stillBack = overlays > 1 || !rootScreen(s.screen); }
+      else if (s.settingsOpen) { setSettingsOpen(false); stillBack = !rootScreen(s.screen); }
+      // In a duel, Back opens (or closes) the pause menu; leaving is a choice made there.
+      else if (s.screen === screens.combat) { window.dispatchEvent(new Event("rune:back")); stillBack = true; }
+      // While searching for a match, Back does nothing: the Cancel button stops the search.
+      else if (s.screen === screens.match) stillBack = true;
+      else if (s.screen === screens.gauntlet) { s.openArena(); stillBack = true; }
+      else if (rootScreen(s.screen)) stillBack = false;
+      else { setScreen(screens.home); stillBack = false; }
+      if (stillBack) window.history.pushState({ runeBack: true }, "");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
   // Friends: refresh the badge and invites every 30 seconds while signed in.
   const refreshFriends = useCallback(async (currentToken = token) => {
     if (!currentToken) return;
