@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import "./admin.css";
+import { ImageCropper, shapeFor } from "./cropper";
 
 // The admin page. Only accounts marked as admin on the server can load or change anything here;
 // the server checks every request, so this page cannot be used by anyone else.
@@ -532,6 +533,8 @@ function Items({ notify }) {
     setBusy(false);
   }
 
+  // A chosen file opens the crop window first; the cropped picture is what gets uploaded.
+  const [cropFile, setCropFile] = useState(null);
   async function upload(file) {
     if (!file || form.isNew) return;
     setBusy(true);
@@ -588,7 +591,8 @@ function Items({ notify }) {
             <div>
               <p className="adm-muted">{form.image ? "Uploaded picture" : "Default file: /items/" + (form.key || "<key>") + ".png"}</p>
               {form.isNew ? <p className="adm-muted">Save the item first, then upload its picture.</p> : <>
-                <label className="adm-file"><input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />Upload picture</label>
+                <label className="adm-file"><input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => { setCropFile(e.target.files?.[0] || null); e.target.value = ""; }} />Upload picture</label>
+                {cropFile && <ImageCropper file={cropFile} shape="square" onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); upload(f); }} />}
                 {form.image && <button className="ghost" disabled={busy} onClick={resetImage}>Use default file</button>}
               </>}
               <p className="adm-hint">PNG, JPEG or WebP, up to 1 MB. Square works best; WebP keeps files small.</p>
@@ -908,6 +912,7 @@ function Art({ notify }) {
   const [missingOnly, setMissingOnly] = useState(false);
   const [search, setSearch] = useState("");
   const [busyKey, setBusyKey] = useState("");
+  const [crop, setCrop] = useState(null); // { entry, file } while the crop window is open
 
   function replace(entryKind, key, image) {
     setGroups((all) => all.map((g) => g.kind !== entryKind ? g : { ...g, entries: g.entries.map((e) => e.key === key ? { ...e, image } : e) }));
@@ -961,9 +966,10 @@ function Art({ notify }) {
       <b>{e.name}</b>
       <small>{e.image ? "Has a picture" : "No picture yet"}</small>
       <div className="adm-art-actions">
-        <label className={`adm-file ${busyKey === e.key ? "busy" : ""}`}><input type="file" accept="image/png,image/jpeg,image/webp" disabled={!!busyKey} onChange={(ev) => { upload(e, ev.target.files?.[0]); ev.target.value = ""; }} />{busyKey === e.key ? "Saving…" : e.image ? "Replace" : "Upload"}</label>
+        <label className={`adm-file ${busyKey === e.key ? "busy" : ""}`}><input type="file" accept="image/png,image/jpeg,image/webp" disabled={!!busyKey} onChange={(ev) => { const f = ev.target.files?.[0]; if (f) setCrop({ entry: e, file: f }); ev.target.value = ""; }} />{busyKey === e.key ? "Saving…" : e.image ? "Replace" : "Upload"}</label>
         {e.image && <button className="ghost" disabled={!!busyKey} onClick={() => remove(e)}>Remove</button>}
       </div>
     </div>)}</div>
+    {crop && <ImageCropper file={crop.file} shape={shapeFor(group.kind)} onCancel={() => setCrop(null)} onDone={(f) => { const entry = crop.entry; setCrop(null); upload(entry, f); }} />}
   </>;
 }

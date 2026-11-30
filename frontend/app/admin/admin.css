@@ -186,3 +186,21 @@
 .adm-new-talisman{margin-bottom:16px;border-style:dashed}
 .adm-icon-input{width:3.2em;text-align:center;font-size:1.2rem}
 .adm-table td input.adm-block{margin-top:4px;font-size:.85em}
+
+/* the crop window: drag and zoom a picture inside its frame before it is uploaded */
+.adm-crop-scrim{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.7)}
+.adm-crop{display:grid;gap:10px;justify-items:center;width:min(420px,100%);max-height:100%;overflow:auto;padding:18px;border-radius:12px;background:#1b1f24;border:1px solid #333a42;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.adm-crop h3{margin:0;justify-self:start}
+.adm-crop>p{margin:0;justify-self:start}
+.adm-crop-shapes{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.adm-crop-shapes button{padding:4px 10px;font-size:.85rem}
+.adm-crop-frame{position:relative;max-width:100%;overflow:hidden;border-radius:6px;cursor:grab;touch-action:none;outline:2px solid #f2d27a;outline-offset:2px;
+  background:repeating-conic-gradient(#2a3038 0 25%,#20252b 0 50%) 0 0/16px 16px}
+.adm-crop-frame:active{cursor:grabbing}
+.adm-crop-frame:focus-visible{outline-color:#fff}
+.adm-crop-frame img{position:absolute;left:50%;top:50%;max-width:none;user-select:none;pointer-events:none}
+.adm-crop-zoom{display:flex;align-items:center;gap:8px;width:100%}
+.adm-crop-zoom input{flex:1}
+.adm-crop-zoom button{width:34px;padding:4px 0}
+.adm-crop-quick{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.adm-crop .adm-actions{justify-self:stretch;justify-content:flex-end;flex-wrap:wrap}
