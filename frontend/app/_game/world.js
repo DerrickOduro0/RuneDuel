@@ -55,28 +55,38 @@ export function FriendInviteBanner({ onAnswer }) {
   </div>;
 }
 
-// On the home screen the top bar shows the player card. On menu pages (title given) it becomes
-// a slim full-width bar with a back button and the page title; the wallet is on every page.
-export function WorldTopbar({ profile, onNavigate, onLogout, title, eyebrow, onBack }) {
+// The top bar on every page: the player (portrait, name, level and class), the wallet, mail and settings.
+// On inner pages (title given) a second line holds a back button and the page's title.
+const shortNumber = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e5 ? `${Math.round(n / 1e3)}K` : n.toLocaleString());
+
+export function WorldTopbar({ profile, onNavigate, title, eyebrow, onBack }) {
   const level = profile.progress || { level: 1, xp: 0, xpToNext: 100 };
   const xpShare = level.maxLevel ? 100 : Math.min(100, (level.xp / Math.max(1, level.xpToNext)) * 100);
-  return <header className={`world-topbar ${title ? "is-menu" : ""}`}>
-    {title
-      ? <div className="menu-head">
-          {onBack && <button className="world-icon menu-back" onClick={onBack} aria-label="Back"><span aria-hidden="true">‹</span></button>}
-          <div className="menu-title">{eyebrow && <span className="eyebrow">{eyebrow}</span>}<strong>{title}</strong></div>
-        </div>
-      : <button type="button" className="world-player" onClick={() => openProfile()} aria-label="Open your profile">
-          <span className="world-avatar-wrap"><Avatar url={profile.avatarUrl} name={profile.username} size={null} className="world-avatar" /><b className="level-badge">{level.level}</b></span>
-          <div className="world-player-copy"><strong>{profile.username}</strong><span>{profile.leagueName} · {profile.points}/{profile.pointsPerLeague} pts</span><div className="world-xp"><i style={{ width: `${xpShare}%` }} /></div><small>Level {level.level}&nbsp;·&nbsp;{level.maxLevel ? "max" : `${level.xp} / ${level.xpToNext} XP`}</small></div>
-        </button>}
-    <div className="world-currencies">
-      <div className="pill" role="button" tabIndex={0} onClick={() => onNavigate("shop")} onKeyDown={(event) => { if (event.key === "Enter") onNavigate("shop"); }} aria-label={`${profile.gems ?? 0} gems. Open the shop`}><ArtPic kind="currency" k="gems" className="pill-pic" fallback={<Ico name="gem" size={26} />} /><strong>{(profile.gems ?? 0).toLocaleString()}</strong><b><Ico name="plus" size={20} /></b></div>
-      <div className="pill" role="button" tabIndex={0} onClick={() => onNavigate("shop")} onKeyDown={(event) => { if (event.key === "Enter") onNavigate("shop"); }} aria-label={`${profile.coins ?? 0} coins. Open the shop`}><ArtPic kind="currency" k="coins" className="pill-pic" fallback={<Ico name="coin" size={26} />} /><strong>{(profile.coins ?? 0).toLocaleString()}</strong><b><Ico name="plus" size={20} /></b></div>
-      <button className="world-icon" aria-label="Messages" onClick={() => onNavigate("messages")}><Ico name="mail" size={28} /></button>
-      <button className="world-icon" aria-label="Settings" onClick={() => onNavigate("settings")}><Ico name="gear" size={28} /></button>
-      <button className="world-icon" aria-label="Log out" onClick={onLogout}><Ico name="logout" size={26} /></button>
+  const wallet = (kind, amount, label, icon) => <button type="button" className="hud-pill" onClick={() => onNavigate("shop")} aria-label={`${amount.toLocaleString()} ${label}. Open the shop`}>
+    <ArtPic kind="currency" k={kind} className="hud-pill-pic" fallback={<Ico name={icon} size={18} />} />
+    <strong>{shortNumber(amount)}</strong><b aria-hidden="true">+</b>
+  </button>;
+  return <header className={`world-topbar hud-top ${title ? "is-menu" : ""}`}>
+    <div className="hud-row">
+      <button type="button" className="hud-player" onClick={() => openProfile()} aria-label={`Your profile: ${profile.username}, level ${level.level} ${profile.className || ""}`}>
+        <span className="hud-portrait"><Avatar url={profile.avatarUrl} name={profile.username} size={null} className="hud-avatar" /></span>
+        <span className="hud-who">
+          <strong>{profile.username}</strong>
+          <span>Lv. {level.level}{profile.className ? <> · {profile.className}</> : null}</span>
+          <i className="hud-xp"><i style={{ width: `${xpShare}%` }} /></i>
+        </span>
+      </button>
+      <div className="hud-wallet">
+        {wallet("coins", profile.coins ?? 0, "coins", "coin")}
+        {wallet("gems", profile.gems ?? 0, "gems", "gem")}
+        <button type="button" className="hud-icon" aria-label="Messages" onClick={() => onNavigate("messages")}><Ico name="mail" size={22} /></button>
+        <button type="button" className="hud-icon" aria-label="Settings" onClick={() => onNavigate("settings")}><Ico name="gear" size={22} /></button>
+      </div>
     </div>
+    {title && <div className="hud-page">
+      {onBack && <button type="button" className="hud-back" onClick={onBack} aria-label="Back"><span aria-hidden="true">‹</span></button>}
+      <div className="hud-title">{eyebrow && <small>{eyebrow}</small>}<strong>{title}</strong></div>
+    </div>}
   </header>;
 }
 
@@ -96,11 +106,14 @@ export function WorldRail({ onNavigate }) {
 // under Quests; class lore is reached from the Character screen.
 export const NAV_GROUP = { missions: "quests", rewards: "quests", characters: "inventory" };
 
-export function WorldBottomNav({ active, onHome, onNavigate }) {
-  const items = [["home", "Home", "home"], ["inventory", "Character", "helmet"], ["arena", "Arena", "swords"], ["shop", "Shop", "cart"], ["quests", "Quests", "scroll"]];
+export function WorldBottomNav({ active, onNavigate }) {
+  const items = [["quests", "Quests"], ["inventory", "Character"], ["shop", "Market"], ["rankings", "Ranks"]];
   active = NAV_GROUP[active] || active;
-  return <nav className="world-bottom-nav" aria-label="Main navigation">
-    {items.map(([key, label, icon]) => <button key={key} className={active === key ? "selected" : ""} aria-current={active === key ? "page" : undefined} onClick={() => key === "home" ? onHome() : onNavigate(key)}><span><Ico name={icon} size={42} /></span>{label}</button>)}
+  return <nav className="world-bottom-nav hud-bar" aria-label="Main navigation">
+    {items.map(([key, label]) => <button type="button" key={key} className={`hud-bar-item ${active === key ? "selected" : ""}`} aria-current={active === key ? "page" : undefined} onClick={() => onNavigate(key)}>
+      <PlaceIcon opens={key} size={26} /><span>{label}</span>
+    </button>)}
+    <button type="button" className={`hud-battle ${active === "arena" ? "selected" : ""}`} aria-current={active === "arena" ? "page" : undefined} onClick={() => onNavigate("arena")}><PlaceIcon opens="arena" size={34} /><span>Battle</span></button>
   </nav>;
 }
 
@@ -127,9 +140,8 @@ export function DuelBanner({ duel, home = false, onContinue, onForfeit }) {
 }
 
 // Home is the world: a tall map the player drags around, where each building opens a part of the game.
-// The bar along the bottom of the world: the everyday places, and Battle.
-const WORLD_BAR = [["quests", "Quests"], ["inventory", "Character"], ["shop", "Market"], ["rankings", "Ranks"]];
-const WORLD_BAR_H = 86;
+// The height of the bottom bar, so the bottom of the world can be pulled up above it.
+const WORLD_BAR_H = 84;
 
 const shortTime = (seconds) => {
   const d = Math.floor(seconds / 86400), h = Math.floor((seconds % 86400) / 3600), m = Math.floor((seconds % 3600) / 60);
@@ -145,7 +157,7 @@ export function HomeScreen({ profile, content, duel, onTutorial, onSkipTutorial,
   const trial = content?.trial;
   return <section className="home-world is-map" aria-label="Your world">
     <WorldMap profile={profile} friendBadge={friendBadge} onOpen={open} bottomInset={WORLD_BAR_H} />
-    <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} />
+    <WorldTopbar profile={profile} onNavigate={onNavigate} />
     {trial && <button type="button" className="wm-event" onClick={() => onNavigate("arena")} aria-label={`Weekly Trial: ${trial.name}. ${shortTime(trial.rotatesInSeconds)} left`}>
       <span className="wm-event-art">{trialArt ? <img src={trialArt} alt="" /> : <PlaceIcon opens="story" size={30} />}</span>
       <span className="wm-event-copy"><small>WEEKLY TRIAL</small><strong>{trial.name}</strong><em>{shortTime(trial.rotatesInSeconds)} left</em></span>
@@ -154,12 +166,7 @@ export function HomeScreen({ profile, content, duel, onTutorial, onSkipTutorial,
       <span className="wm-gift-art">{giftArt ? <img src={giftArt} alt="" /> : <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#f0d59a" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="1.5" fill="#7a1f1f" /><path d="M3 13h18M12 9v12" /><path d="M8 9c-2-3 1-5 4 0 3-5 6-3 4 0" /></svg>}</span>
       <span className="wm-gift-tag">Rewards</span>
     </button>
-    <nav className="wm-bar" aria-label="Main" style={{ height: WORLD_BAR_H }}>
-      {WORLD_BAR.map(([place, label]) => <button type="button" key={place} className="wm-bar-item" onClick={() => onNavigate(place)}>
-        <PlaceIcon opens={place} size={28} /><span>{label}</span>
-      </button>)}
-      <button type="button" className="wm-battle" onClick={() => onNavigate("arena")}><PlaceIcon opens="arena" size={40} /><span>Battle</span></button>
-    </nav>
+    <WorldBottomNav active="home" onNavigate={onNavigate} />
     <DuelBanner duel={duel} home onContinue={onContinue} onForfeit={onForfeit} />
     {!duel && profile.tutorialDone === false && <div className="duel-banner on-home tutorial-banner" role="region" aria-label="Tutorial">
       <div className="duel-banner-copy"><span className="eyebrow">NEW TO THE ARENA?</span><strong>Learn to duel</strong><small>A guided practice match against a training Shade. Finish it for 150 coins.</small></div>

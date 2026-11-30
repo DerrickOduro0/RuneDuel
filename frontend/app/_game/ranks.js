@@ -54,7 +54,7 @@ export function RankScreen({ league, content, profile, loadHistory, loadRounds, 
       {tab === "history" && <><DuelHabits loadStats={loadStats} /><HistoryList loadHistory={loadHistory} loadRounds={loadRounds} /></>}
       {league && tab === "fame" && <div className="hall-card"><div className="hall-icon">✦</div><div><div className="eyebrow">HALL OF FAME</div><h3>Past champions</h3>{league.hallOfFame.length ? <ul>{league.hallOfFame.map((item) => <li key={`${item.seasonName}-${item.username}`}><strong>{item.username}</strong><span>{item.seasonName}</span></li>)}</ul> : <p className="muted">The first crown is waiting. Finish a season at #1 with at least {content?.rules?.minimumChampionMatches ?? 30} matches to claim it.</p>}</div></div>}
     </section>
-    <WorldBottomNav active="" onHome={onBack} onNavigate={onNavigate} />
+    <WorldBottomNav active="rankings" onNavigate={onNavigate} />
   </section>;
 }
 
