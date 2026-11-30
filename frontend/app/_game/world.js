@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { openProfile, useFriendState } from "./api";
 import { Avatar, ClassPortrait, GAME_SUBTITLE, GAME_TITLE, Ico } from "./ui";
 import { ArtPic, useSceneStyle } from "./art";
+import { WorldMap } from "./worldmap";
 
 export function Auth({ onSubmit, loading }) {
   const [registering, setRegistering] = useState(false);
@@ -124,9 +125,13 @@ export function DuelBanner({ duel, home = false, onContinue, onForfeit }) {
   </div>;
 }
 
-export function HomeScreen({ profile, duel, onTutorial, onSkipTutorial, onContinue, onForfeit, notice, onLogout, onMatch, onLeague, onResult, onWheel, onNavigate }) {
-  const scene = useSceneStyle("home", "linear-gradient(180deg,#07133155 0%,#0a163000 35%,#080e2280 100%)");
-  return <section className="home-world" aria-label="Rune Reign home" style={scene}>
+// Home is the world: a tall map the player drags around, where each building opens a part of the game.
+export function HomeScreen({ profile, duel, onTutorial, onSkipTutorial, onContinue, onForfeit, notice, onLogout, onTower, onResult, onWheel, onNavigate }) {
+  const friends = useFriendState();
+  const friendBadge = friends.requests + friends.invites.length;
+  const open = (place) => (place === "tower" ? onTower() : onNavigate(place));
+  return <section className="home-world is-map" aria-label="Your world">
+    <WorldMap profile={profile} friendBadge={friendBadge} onOpen={open} />
     <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} />
     <DuelBanner duel={duel} home onContinue={onContinue} onForfeit={onForfeit} />
     {!duel && profile.tutorialDone === false && <div className="duel-banner on-home tutorial-banner" role="region" aria-label="Tutorial">
@@ -134,17 +139,6 @@ export function HomeScreen({ profile, duel, onTutorial, onSkipTutorial, onContin
       <div className="duel-banner-actions"><button onClick={onTutorial}>Start tutorial</button><button className="secondary" onClick={onSkipTutorial}>Skip</button></div>
     </div>}
     {notice && <div className="toast" role="status">{notice}</div>}
-    <WorldRail onNavigate={onNavigate} />
-    <div className="world-logo" aria-hidden="true"><span className="world-logo-name">{GAME_TITLE}</span><span className="world-logo-sub">{GAME_SUBTITLE}</span></div>
-    <p className="world-tagline">A greater journey awaits…<br />Are you ready?</p>
-
-    <section className="world-actions" aria-label="Choose a game mode">
-      <button className="world-mode mode-match" onClick={onMatch}><span className="mode-sigil"><Ico name="swords" size={72} /></span><span><strong>Arena</strong><small>PvP duels · ranked</small></span><b><Ico name="chevron" size={30} /></b></button>
-      <button className="world-mode mode-campaign" onClick={onLeague}><span className="mode-sigil"><Ico name="crown" size={52} /></span><span><strong>League Hall</strong><small>{profile.points} points · {profile.seasonMatches} matches</small></span><b><Ico name="chevron" size={26} /></b></button>
-      <button className="world-mode mode-story" onClick={() => onNavigate("story")}><span className="mode-sigil"><Ico name="book" size={52} /></span><span><strong>Story Mode</strong><small>Uncover the truth</small></span><b><Ico name="chevron" size={26} /></b></button>
-    </section>
-
-    <WorldBottomNav active="home" onHome={() => {}} onNavigate={onNavigate} />
     {process.env.NODE_ENV !== "production" && <details className="dev-tools world-dev"><summary>Development test controls</summary><p className="muted">These controls are disabled by the API in production.</p><div className="actions"><button className="secondary" onClick={() => onResult(true)}>Record win</button><button className="secondary" onClick={() => onResult(false)}>Record loss</button><button className="secondary" onClick={onWheel}>Turn Wheel</button></div></details>}
   </section>;
 }

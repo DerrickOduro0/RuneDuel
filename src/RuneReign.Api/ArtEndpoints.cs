@@ -25,7 +25,7 @@ public static class ArtEndpoints
     // Fixed things that are not rows in a table.
     private static readonly (string Key, string Name, string Icon)[] Scenes =
     [
-        ("home", "Home screen", "⌂"), ("arena", "Battle select", "⚔"), ("duel", "Duel table", "✦"),
+        ("world", "World map (tall, 1000 × 2600)", "⛰"), ("home", "Home screen", "⌂"), ("arena", "Battle select", "⚔"), ("duel", "Duel table", "✦"),
         ("gauntlet", "Gauntlet tower", "♜"), ("victory", "Victory", "♕"), ("defeat", "Defeat", "☠"),
         ("login", "Sign-in screen", "✉"), ("market", "Market", "⚖"), ("forge", "Forge", "⚒")
     ];
@@ -34,7 +34,7 @@ public static class ArtEndpoints
     private static readonly (string Key, string Name, string Icon)[] Shades =
         [(ShadeBot.Easy, "Easy Shade", "☾"), (ShadeBot.Hard, "Hard Shade", "☾"), (ShadeBot.Master, "Master Shade", "☾"), (ShadeBot.Tutorial, "Tutorial Shade", "☾")];
 
-    public static readonly string[] Kinds = ["item", "material", "talisman", "class", "rune", "shade", "floor", "mode", "league", "state", "spell", "quest", "chapter", "slot", "currency", "scene"];
+    public static readonly string[] Kinds = ["building", "item", "material", "talisman", "class", "rune", "shade", "floor", "mode", "league", "state", "spell", "quest", "chapter", "slot", "currency", "scene"];
 
     public static bool IsKind(string kind) => Kinds.Contains(kind);
 
@@ -60,6 +60,8 @@ public static class ArtEndpoints
 
         return
         [
+            new("building", "World buildings", "Each building on the home world. Transparent PNG, drawn standing on its spot; move buildings on the World tab.",
+                WorldMap.Load(db).Buildings.Select(x => E("building", x.Key, x.Name, "⌂")).ToList()),
             new("item", "Gear", "Helmets, robes, wands and the rest of the gear players wear. Square pictures fit best (512 × 512, transparent PNG).",
                 items.Select(x => new ArtEntry(x.Key, x.Name, x.Icon, x.Image)).ToList()),
             new("material", "Materials", "Ores, hides, crystals and everything else used in the Forge.",

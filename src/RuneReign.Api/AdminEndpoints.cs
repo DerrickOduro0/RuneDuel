@@ -339,6 +339,7 @@ public static class AdminEndpoints
 
         // ---- Pictures for everything else (materials, talismans, Shades, backgrounds...) ----
         app.MapArtEndpoints(admin);
+        app.MapWorldEndpoints(admin);
 
         // ---- Announcements: a letter in every player's mailbox ----
         admin.MapPost("/announce", async (AdminAnnouncement message, RuneDbContext db) =>

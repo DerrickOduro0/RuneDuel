@@ -204,3 +204,15 @@
 .adm-crop-zoom button{width:34px;padding:4px 0}
 .adm-crop-quick{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .adm-crop .adm-actions{justify-self:stretch;justify-content:flex-end;flex-wrap:wrap}
+
+/* World tab: a small copy of the home map with draggable buildings */
+.adm-world{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.adm-world-map{position:relative;flex:none;border-radius:10px;border:1px solid #333a42;overflow:hidden;touch-action:none;
+  background:linear-gradient(180deg,#0b0e13,#141920 40%,#1b2028);background-size:100% 100%}
+.adm-world-pin{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:2px;padding:0;background:none;border:0;box-shadow:none;cursor:grab;touch-action:none;min-width:24px}
+.adm-world-pin i{display:block;width:100%;height:10px;border-radius:4px;background:rgba(138,164,255,.35);border:1px solid #8aa4ff}
+.adm-world-pin span{padding:1px 6px;border-radius:6px;background:#1c222b;border:1px solid #3a434f;color:#e8ebf0;font-size:11px;white-space:nowrap}
+.adm-world-pin.on i{background:#f0c66e;border-color:#f0c66e}
+.adm-world-pin.on span{border-color:#f0c66e}
+.adm-world-side{flex:1 1 280px;min-width:0;display:grid;gap:12px}
+.adm-world-pin,.adm-world-pin:hover{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:0!important;color:inherit!important;transform:translate(-50%,-100%)!important}

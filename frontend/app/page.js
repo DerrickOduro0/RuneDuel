@@ -488,7 +488,6 @@ export default function Home() {
       else if (s.screen === screens.combat) { window.dispatchEvent(new Event("rune:back")); stillBack = true; }
       // While searching for a match, Back does nothing: the Cancel button stops the search.
       else if (s.screen === screens.match) stillBack = true;
-      else if (s.screen === screens.gauntlet) { s.openArena(); stillBack = true; }
       else if (rootScreen(s.screen)) stillBack = false;
       else { setScreen(screens.home); stillBack = false; }
       if (stillBack) window.history.pushState({ runeBack: true }, "");
@@ -851,10 +850,10 @@ export default function Home() {
       {error && <div className="message" role="alert">{error}</div>}
       {screen === screens.auth && <Auth onSubmit={submitAuth} loading={loading} />}
       {screen === screens.classes && <ClassSelection classes={classes} loading={loading} onChoose={chooseClass} />}
-      {screen === screens.home && profile && <HomeScreen profile={profile} duel={activeDuel} onTutorial={() => startShade("tutorial")} onSkipTutorial={() => finishTutorial(false)} onContinue={continueDuel} onForfeit={forfeitDuel} notice={matchNotice} onLogout={logout} onMatch={openArena} onLeague={openLeague} onResult={recordResult} onWheel={turnWheel} onNavigate={openRealm} />}
+      {screen === screens.home && profile && <HomeScreen profile={profile} duel={activeDuel} onTutorial={() => startShade("tutorial")} onSkipTutorial={() => finishTutorial(false)} onContinue={continueDuel} onForfeit={forfeitDuel} notice={matchNotice} onLogout={logout} onTower={() => openGauntlet()} onResult={recordResult} onWheel={turnWheel} onNavigate={openRealm} />}
       {screen === screens.build && profile && <BuildScreen profile={profile} content={content} realm={realm} busy={realmBusy} notice={realmNotice} onAction={realmAction} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
       {screen === screens.arena && profile && <ArenaScreen profile={profile} content={content} contentError={contentError} onRetryContent={loadContent} duel={activeDuel} onContinue={continueDuel} onForfeit={forfeitDuel} notice={matchNotice} onBack={() => setScreen(screens.home)} onFind={findMatch} onShade={startShade} onGauntlet={() => openGauntlet()} challenge={challenge} onCreateChallenge={createChallenge} onCancelChallenge={cancelChallenge} onJoinChallenge={joinChallenge} onNavigate={openRealm} onLogout={logout} />}
-      {screen === screens.gauntlet && profile && <GauntletScreen profile={profile} gauntlet={gauntlet} error={gauntletError} busy={gauntletBusy} duel={activeDuel} onStart={() => gauntletAction("start")} onContinue={() => gauntletAction("continue")} onAbandon={() => gauntletAction("abandon")} onRetry={() => loadGauntlet()} onBack={openArena} onHome={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
+      {screen === screens.gauntlet && profile && <GauntletScreen profile={profile} gauntlet={gauntlet} error={gauntletError} busy={gauntletBusy} duel={activeDuel} onStart={() => gauntletAction("start")} onContinue={() => gauntletAction("continue")} onAbandon={() => gauntletAction("abandon")} onRetry={() => loadGauntlet()} onBack={() => setScreen(screens.home)} onHome={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
       {screen === screens.match && <>
         <SearchScreen match={match} tips={content?.tips || []} onCancel={cancelMatch} onShade={shadeFromSearch} profile={profile} onNavigate={openRealm} onLogout={logout} />
         {match.status === "found" && <MatchFoundOverlay match={match} error={error} onAccept={acceptMatch} onDecline={cancelMatch} />}
