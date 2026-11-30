@@ -3,12 +3,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace RuneReign.Api;
 
-// One building on the home world. X and Y are map units (the map is Width x Height); Y is where the building
-// stands (its bottom edge), so it is drawn upward from there. Size is the building's width in map units.
-// Opens names the part of the game a tap opens.
-public sealed record WorldBuilding(string Key, string Name, string Opens, int X, int Y, int Size);
+// One place on the home world. X and Y are thousandths of the map's width and height (0-1000 each), so a place
+// stays on its spot whatever size the uploaded map picture is. Y is where the place stands: a drawn building is
+// drawn upward from it; on an uploaded picture the badge and name plate sit there. Size is a drawn building's
+// width in thousandths of the map width. Opens names the part of the game a tap opens. Hidden leaves it off the map.
+public sealed record WorldBuilding(string Key, string Name, string Opens, int X, int Y, int Size, bool Hidden = false);
 public sealed record WorldLayout(int Width, int Height, List<WorldBuilding> Buildings);
-public sealed record WorldBuildingEdit(string Key, string? Name, int? X, int? Y, int? Size);
+public sealed record WorldBuildingEdit(string Key, string? Name, int? X, int? Y, int? Size, bool? Hidden = null);
 public sealed record WorldLayoutEdit(List<WorldBuildingEdit> Buildings);
 
 // The home world: a tall map the player drags around, with the Tower at the far top.
@@ -16,22 +17,24 @@ public sealed record WorldLayoutEdit(List<WorldBuildingEdit> Buildings);
 public static class WorldMap
 {
     public const string SettingKey = "World.Layout";
+    // Positions are thousandths of the map in both directions.
     public const int Width = 1000;
-    public const int Height = 2600;
+    public const int Height = 1000;
 
-    // The buildings, from the top of the world to the bottom (where the player starts).
+    // The places, from the top of the world to the bottom (where the player starts).
     public static readonly WorldBuilding[] Defaults =
     [
-        new("tower", "The Tower", "tower", 500, 840, 340),
-        new("library", "Library", "codex", 215, 1130, 220),
-        new("hall", "Hall of Ranks", "rankings", 780, 1210, 260),
-        new("shrine", "Old Shrine", "story", 500, 1420, 190),
-        new("forge", "Forge", "forge", 235, 1700, 250),
-        new("market", "Market", "shop", 770, 1760, 260),
-        new("tavern", "Tavern", "friends", 225, 2110, 230),
-        new("quests", "Quest Board", "quests", 790, 2140, 170),
-        new("armory", "Armory", "inventory", 150, 2440, 210),
-        new("arena", "Arena", "arena", 520, 2470, 360)
+        new("tower", "The Tower", "tower", 500, 323, 340),
+        new("library", "Library", "codex", 215, 435, 220),
+        new("hall", "Hall of Ranks", "rankings", 780, 465, 260),
+        new("shrine", "Old Shrine", "story", 500, 546, 190),
+        new("training", "Training Ground", "practice", 820, 600, 200, Hidden: true),
+        new("forge", "Forge", "forge", 235, 654, 250),
+        new("market", "Market", "shop", 770, 677, 260),
+        new("tavern", "Tavern", "friends", 225, 812, 230),
+        new("quests", "Quest Board", "quests", 790, 823, 170),
+        new("armory", "Armory", "inventory", 150, 938, 210),
+        new("arena", "Arena", "arena", 520, 950, 360)
     ];
 
     public static WorldLayout Load(RuneDbContext db)
@@ -51,7 +54,7 @@ public static class WorldMap
     // and a building added to the game later appears at its default spot.
     private static WorldLayout Merge(List<WorldBuilding> saved) =>
         new(Width, Height, Defaults.Select(d => saved.FirstOrDefault(s => s.Key == d.Key) is { } s
-            ? d with { Name = string.IsNullOrWhiteSpace(s.Name) ? d.Name : s.Name, X = s.X, Y = s.Y, Size = s.Size }
+            ? d with { Name = string.IsNullOrWhiteSpace(s.Name) ? d.Name : s.Name, X = Math.Clamp(s.X, 0, Width), Y = Math.Clamp(s.Y, 0, Height), Size = s.Size, Hidden = s.Hidden }
             : d).ToList());
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -82,6 +85,7 @@ public static class WorldMap
                 if (change.X is int x) { if (x is < 0 or > Width) return Error("invalid_position", "A building must stay on the map.", 400); b = b with { X = x }; }
                 if (change.Y is int y) { if (y is < 0 or > Height) return Error("invalid_position", "A building must stay on the map.", 400); b = b with { Y = y }; }
                 if (change.Size is int size) { if (size is < 80 or > 600) return Error("invalid_size", "A building is 80 to 600 map units wide.", 400); b = b with { Size = size }; }
+                if (change.Hidden is bool hidden) b = b with { Hidden = hidden };
                 buildings[change.Key] = b;
             }
             var json = JsonSerializer.Serialize(buildings.Values.ToList(), JsonOptions);

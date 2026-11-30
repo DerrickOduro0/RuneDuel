@@ -25,7 +25,7 @@ public static class ArtEndpoints
     // Fixed things that are not rows in a table.
     private static readonly (string Key, string Name, string Icon)[] Scenes =
     [
-        ("world", "World map (tall, 1000 × 2600)", "⛰"), ("home", "Home screen", "⌂"), ("arena", "Battle select", "⚔"), ("duel", "Duel table", "✦"),
+        ("world", "World map (your painted home scene)", "⛰"), ("home", "Home screen", "⌂"), ("arena", "Battle select", "⚔"), ("duel", "Duel table", "✦"),
         ("gauntlet", "Gauntlet tower", "♜"), ("victory", "Victory", "♕"), ("defeat", "Defeat", "☠"),
         ("login", "Sign-in screen", "✉"), ("market", "Market", "⚖"), ("forge", "Forge", "⚒")
     ];

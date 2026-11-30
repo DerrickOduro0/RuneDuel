@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { openProfile, useFriendState } from "./api";
 import { Avatar, ClassPortrait, GAME_SUBTITLE, GAME_TITLE, Ico } from "./ui";
 import { ArtPic, useSceneStyle } from "./art";
-import { WorldMap } from "./worldmap";
+import { PlaceIcon, WorldMap } from "./worldmap";
+import { useArtUrl } from "./art";
 
 export function Auth({ onSubmit, loading }) {
   const [registering, setRegistering] = useState(false);
@@ -126,13 +127,39 @@ export function DuelBanner({ duel, home = false, onContinue, onForfeit }) {
 }
 
 // Home is the world: a tall map the player drags around, where each building opens a part of the game.
-export function HomeScreen({ profile, duel, onTutorial, onSkipTutorial, onContinue, onForfeit, notice, onLogout, onTower, onResult, onWheel, onNavigate }) {
+// The bar along the bottom of the world: the everyday places, and Battle.
+const WORLD_BAR = [["quests", "Quests"], ["inventory", "Character"], ["shop", "Market"], ["rankings", "Ranks"]];
+const WORLD_BAR_H = 86;
+
+const shortTime = (seconds) => {
+  const d = Math.floor(seconds / 86400), h = Math.floor((seconds % 86400) / 3600), m = Math.floor((seconds % 3600) / 60);
+  return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+};
+
+export function HomeScreen({ profile, content, duel, onTutorial, onSkipTutorial, onContinue, onForfeit, notice, onLogout, onTower, onResult, onWheel, onNavigate }) {
   const friends = useFriendState();
   const friendBadge = friends.requests + friends.invites.length;
-  const open = (place) => (place === "tower" ? onTower() : onNavigate(place));
+  const trialArt = useArtUrl("mode", "trial");
+  const giftArt = useArtUrl("quest", "rewards");
+  const open = (place) => (place === "tower" ? onTower() : onNavigate(place === "practice" ? "arena" : place));
+  const trial = content?.trial;
   return <section className="home-world is-map" aria-label="Your world">
-    <WorldMap profile={profile} friendBadge={friendBadge} onOpen={open} />
+    <WorldMap profile={profile} friendBadge={friendBadge} onOpen={open} bottomInset={WORLD_BAR_H} />
     <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} />
+    {trial && <button type="button" className="wm-event" onClick={() => onNavigate("arena")} aria-label={`Weekly Trial: ${trial.name}. ${shortTime(trial.rotatesInSeconds)} left`}>
+      <span className="wm-event-art">{trialArt ? <img src={trialArt} alt="" /> : <PlaceIcon opens="story" size={30} />}</span>
+      <span className="wm-event-copy"><small>WEEKLY TRIAL</small><strong>{trial.name}</strong><em>{shortTime(trial.rotatesInSeconds)} left</em></span>
+    </button>}
+    <button type="button" className="wm-gift" onClick={() => onNavigate("rewards")} aria-label="Rewards">
+      <span className="wm-gift-art">{giftArt ? <img src={giftArt} alt="" /> : <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#f0d59a" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="1.5" fill="#7a1f1f" /><path d="M3 13h18M12 9v12" /><path d="M8 9c-2-3 1-5 4 0 3-5 6-3 4 0" /></svg>}</span>
+      <span className="wm-gift-tag">Rewards</span>
+    </button>
+    <nav className="wm-bar" aria-label="Main" style={{ height: WORLD_BAR_H }}>
+      {WORLD_BAR.map(([place, label]) => <button type="button" key={place} className="wm-bar-item" onClick={() => onNavigate(place)}>
+        <PlaceIcon opens={place} size={28} /><span>{label}</span>
+      </button>)}
+      <button type="button" className="wm-battle" onClick={() => onNavigate("arena")}><PlaceIcon opens="arena" size={40} /><span>Battle</span></button>
+    </nav>
     <DuelBanner duel={duel} home onContinue={onContinue} onForfeit={onForfeit} />
     {!duel && profile.tutorialDone === false && <div className="duel-banner on-home tutorial-banner" role="region" aria-label="Tutorial">
       <div className="duel-banner-copy"><span className="eyebrow">NEW TO THE ARENA?</span><strong>Learn to duel</strong><small>A guided practice match against a training Shade. Finish it for 150 coins.</small></div>

@@ -7,12 +7,13 @@ export const CROP_SHAPES = {
   square: { label: "Square", out: [512, 512] },
   tall: { label: "Tall (talisman)", out: [300, 512] },
   wide: { label: "Wide (background)", out: [1600, 900] },
-  map: { label: "World map", out: [1000, 2600] }
+  map: { label: "World map (tall)", out: [1000, 2600] },
+  phone: { label: "Phone screen", out: [1080, 1920] }
 };
 
 // The shape that fits each kind of picture on the Pictures tab.
 export function shapeFor(kind, key) {
-  if (kind === "scene" && key === "world") return "map";
+  if (kind === "scene" && key === "world") return "phone";
   if (kind === "talisman" || (kind === "building" && key === "tower")) return "tall";
   if (["scene", "mode", "floor", "chapter"].includes(kind)) return "wide";
   return "square";
