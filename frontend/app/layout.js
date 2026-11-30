@@ -3,6 +3,7 @@ import "./globals.css";
 import "./parchment.css";
 import "./refine.css";
 import "./mobile.css";
+import "./hud.css";
 
 export const metadata = {
   title: "Rune Duel",

@@ -1,0 +1,112 @@
+/* ---------- The top bar and bottom bar on every page ----------
+   Loaded last. Our dark theme with white trim (no gold): a small portrait with a white ring, the name in Cinzel,
+   level and class with a thin level bar, compact wallet pills, plain mail and settings icons.
+   The game's general button style uses !important, so every rule here is anchored under the bar and uses it too. */
+
+:root{
+  --hud-ink:#f4f6fa;
+  --hud-mute:#aab3c2;
+  --hud-line:rgba(255,255,255,.22);
+  --hud-glass:rgba(12,15,20,.72);
+  --hud-bar-h:84px;
+  --menu-h:108px;
+  --pc-nav-h:var(--hud-bar-h);
+}
+@media (max-width:600px){:root{--menu-h:100px;--pc-nav-h:var(--hud-bar-h)}}
+
+/* every button in the bars starts plain */
+.home-world .hud-top button,.hud-top button,.home-world .hud-bar button,.hud-bar button{
+  background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;min-height:0!important;min-width:0!important;
+  border-radius:0!important;transform:none!important;filter:none!important;text-transform:none!important;letter-spacing:normal!important;color:var(--hud-ink)!important;
+  font:inherit!important;cursor:pointer;-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+.hud-top button:focus-visible,.hud-bar button:focus-visible{outline:2px solid var(--hud-ink)!important;outline-offset:2px}
+
+/* ---- top bar ---- */
+.home-world .world-topbar.hud-top,.search-screen .world-topbar.hud-top,.world-topbar.hud-top{
+  position:absolute!important;z-index:6!important;inset:0 0 auto 0!important;height:auto!important;display:block!important;margin:0!important;
+  padding:calc(8px + env(safe-area-inset-top,0px)) 10px 0!important;
+  background:linear-gradient(180deg,rgba(8,10,14,.92),rgba(8,10,14,.55) 70%,rgba(8,10,14,0))!important;border:0!important;box-shadow:none!important;color:var(--hud-ink)}
+.home-world .world-topbar.hud-top.is-menu,.world-topbar.hud-top.is-menu{background:linear-gradient(180deg,#0f1318,#141920)!important;border-bottom:1px solid var(--hud-line)!important;padding-bottom:6px!important}
+.hud-top .hud-row{display:flex;align-items:center;gap:8px;min-width:0}
+
+.home-world .hud-top .hud-player,.hud-top .hud-player{display:flex!important;align-items:center!important;gap:8px!important;flex:1 1 auto;min-width:0!important;text-align:left!important}
+.hud-top .hud-portrait{position:relative;flex:none;width:46px;height:46px;border-radius:50%;padding:2px;box-sizing:border-box;
+  background:linear-gradient(160deg,#ffffff,#9aa4b4);box-shadow:0 0 0 1px rgba(0,0,0,.6),0 4px 10px rgba(0,0,0,.55),0 0 12px rgba(255,255,255,.12)}
+.hud-top .hud-portrait .hud-avatar{display:grid;place-items:center;width:100%!important;height:100%!important;border-radius:50%;overflow:hidden;background:#1c222b;color:var(--hud-ink);font:800 18px var(--r-display,Cinzel,serif);border:2px solid #0b0e13;box-sizing:border-box}
+.hud-top .hud-portrait .hud-avatar img{width:100%;height:100%;object-fit:cover}
+.hud-top .hud-who{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+.hud-top .hud-who strong{font:700 15px var(--r-display,Cinzel,serif);letter-spacing:.02em;color:var(--hud-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000;text-transform:none}
+.hud-top .hud-who>span{font:700 12px var(--r-ui,Manrope,sans-serif);color:var(--hud-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud-top .hud-xp{display:block;width:92px;max-width:100%;height:3px;margin-top:4px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}
+.hud-top .hud-xp>i{display:block;height:100%;background:linear-gradient(90deg,#c9d2e0,#ffffff);box-shadow:0 0 6px rgba(255,255,255,.6)}
+
+.hud-top .hud-wallet{display:flex;align-items:center;gap:6px;flex:none}
+.home-world .hud-top .hud-pill,.hud-top .hud-pill{display:inline-flex!important;align-items:center!important;gap:5px!important;height:28px!important;padding:0 3px 0 7px!important;border-radius:999px!important;
+  background:var(--hud-glass)!important;border:1px solid var(--hud-line)!important;font:800 13px var(--r-ui,Manrope,sans-serif)!important;font-variant-numeric:tabular-nums}
+.hud-top .hud-pill .hud-pill-pic{width:18px;height:18px;object-fit:contain}
+.hud-top .hud-pill b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--hud-line);font:700 14px/1 var(--r-ui,Manrope,sans-serif);color:var(--hud-ink)}
+.home-world .hud-top .hud-icon,.hud-top .hud-icon{display:grid!important;place-items:center!important;width:32px!important;height:32px!important;border-radius:50%!important}
+.hud-top .hud-icon svg{filter:drop-shadow(0 1px 2px #000)}
+
+/* inner pages: the back button and the title under the player */
+.hud-top .hud-page{display:flex;align-items:center;gap:10px;margin-top:8px;min-width:0}
+.home-world .hud-top .hud-back,.hud-top .hud-back{display:grid!important;place-items:center!important;flex:none;width:36px!important;height:36px!important;border-radius:50%!important;border:1px solid var(--hud-line)!important;background:var(--hud-glass)!important}
+.hud-top .hud-back span{font:700 24px/1 var(--r-ui,Manrope,sans-serif);margin-top:-3px}
+.hud-top .hud-title{display:flex;flex-direction:column;min-width:0;line-height:1.1}
+.hud-top .hud-title small{font:800 10px var(--r-ui,Manrope,sans-serif);letter-spacing:.16em;color:var(--hud-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud-top .hud-title strong{font:800 19px var(--r-display,Cinzel,serif);letter-spacing:.03em;color:var(--hud-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* the world's own top elements sit under the new bar */
+.home-world.is-map .wm-event{top:calc(64px + env(safe-area-inset-top,0px))!important}
+.home-world.is-map .wm-gift{top:calc(64px + env(safe-area-inset-top,0px))!important}
+
+/* ---- bottom bar ---- */
+.home-world .world-bottom-nav.hud-bar,.world-bottom-nav.hud-bar{
+  position:absolute!important;z-index:6!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;height:auto!important;min-height:0!important;
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr)) 1.3fr!important;align-items:end!important;gap:5px!important;
+  padding:6px 8px calc(7px + env(safe-area-inset-bottom,0px))!important;margin:0!important;
+  background:linear-gradient(180deg,rgba(11,14,19,.15),rgba(11,14,19,.97) 26%)!important;border:0!important;border-top:1px solid var(--hud-line)!important;box-shadow:none!important}
+.home-world .hud-bar .hud-bar-item,.hud-bar .hud-bar-item{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;height:62px!important;border-radius:8px!important;
+  background:linear-gradient(180deg,#1f252e,#14181e)!important;border:1px solid rgba(255,255,255,.14)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)!important}
+.hud-bar .hud-bar-item span{font:700 11.5px/1.1 var(--r-display,Cinzel,serif);letter-spacing:.01em;color:var(--hud-ink);text-align:center}
+.hud-bar .hud-bar-item svg{opacity:.9}
+.home-world .hud-bar .hud-bar-item.selected,.hud-bar .hud-bar-item.selected{border-color:#ffffff!important;box-shadow:0 0 0 1px rgba(255,255,255,.5),0 0 14px rgba(255,255,255,.18)!important}
+.home-world .hud-bar .hud-battle,.hud-bar .hud-battle{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:1px!important;height:76px!important;margin-top:-12px!important;border-radius:10px!important;
+  background:radial-gradient(circle at 50% 28%,#7d97ff,#3b56c9 78%)!important;border:2px solid #ffffff!important;
+  box-shadow:0 0 0 2px #0b0e13,0 6px 18px rgba(0,0,0,.6),0 0 20px rgba(108,140,255,.45)!important}
+.hud-bar .hud-battle span{font:800 17px/1 var(--r-display,Cinzel,serif);letter-spacing:.03em;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.6)}
+.home-world .hud-bar .hud-bar-item:active,.home-world .hud-bar .hud-battle:active,.hud-bar .hud-bar-item:active,.hud-bar .hud-battle:active{transform:translateY(1px)!important}
+@media (max-width:380px){.hud-bar .hud-bar-item span{font-size:10.5px}.hud-bar .hud-battle span{font-size:15px}.hud-top .hud-xp{width:74px}.hud-top .hud-who strong{font-size:14px}}
+@media (max-width:350px){.hud-top .hud-pill b{display:none}.home-world .hud-top .hud-pill,.hud-top .hud-pill{padding-right:8px!important}}
+
+/* ---- the world's badges, plates and frames: white trim instead of gold ---- */
+.wm-medal{color:#ffffff;background:radial-gradient(circle at 50% 35%,#2a313c,#0f1318 72%);
+  box-shadow:0 0 0 2px #d6dbe4,0 0 0 4px #0f1318,0 0 0 5px rgba(255,255,255,.45),0 8px 16px rgba(0,0,0,.6)}
+.wm-spot:hover .wm-medal,.wm-spot:focus-visible .wm-medal{box-shadow:0 0 0 2px #ffffff,0 0 0 4px #0f1318,0 0 0 5px #ffffff,0 0 18px rgba(255,255,255,.45)}
+.wm-tag{background:linear-gradient(180deg,rgba(22,27,35,.94),rgba(11,14,19,.94));border:1px solid rgba(255,255,255,.35);color:#f4f6fa}
+.home-world .wm-event{background:linear-gradient(90deg,rgba(28,34,43,.95),rgba(14,17,22,.92))!important;border:1px solid rgba(255,255,255,.3)!important}
+.wm-event-art{background:#1c222b;color:#ffffff;border-color:rgba(255,255,255,.25)}
+.wm-event-copy small{color:var(--hud-mute)}
+.wm-event-copy em{color:#ffffff}
+.wm-gift-tag{background:rgba(11,14,19,.9);border-color:rgba(255,255,255,.3);color:#f4f6fa}
+.wm-gift-art svg{stroke:#ffffff}
+.wm-gift-art svg rect{fill:#3b56c9}
+
+/* ---- phone fit: room for the name and class, labels that fit, a smaller event card ---- */
+.hud-top .hud-wallet{gap:4px}
+.home-world .hud-top .hud-pill,.hud-top .hud-pill{height:26px!important;gap:4px!important;padding:0 2px 0 6px!important;font-size:12px!important}
+.hud-top .hud-pill .hud-pill-pic,.hud-top .hud-pill svg{width:16px;height:16px}
+.hud-top .hud-pill b{width:18px;height:18px;font-size:13px}
+.home-world .hud-top .hud-icon,.hud-top .hud-icon{width:28px!important;height:28px!important}
+.hud-top .hud-icon svg{width:20px;height:20px}
+.hud-top .hud-portrait{width:44px;height:44px}
+.hud-top .hud-who strong{font-size:14px}
+.hud-top .hud-who>span{font-size:11.5px}
+.hud-bar .hud-bar-item span{font:700 11px/1.1 var(--r-ui,Manrope,sans-serif)!important;letter-spacing:.01em}
+.hud-bar .hud-battle span{font:800 15px/1 var(--r-display,Cinzel,serif)!important}
+.home-world .wm-event{max-width:190px!important;padding:4px 10px 4px 4px!important;gap:6px!important}
+.wm-event-art{width:40px;height:40px}
+.wm-event-copy strong{font-size:13px}
+.wm-event-copy small{font-size:9px}
+.wm-event-copy em{font-size:11px}
+@media (max-width:440px){.hud-top .hud-pill b{display:none}.home-world .hud-top .hud-pill,.hud-top .hud-pill{padding:0 8px 0 6px!important}}
