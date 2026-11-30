@@ -1,27 +1,61 @@
-// The home world: one tall map the player drags around with a finger (or the mouse wheel), with the Tower
-// at the far top. Each building opens a part of the game. The admin uploads the map and building pictures
-// (Pictures tab) and moves buildings (World tab); until then everything is drawn here.
+// The home world: one map the player drags around with a finger (or the mouse wheel), with the Tower at the top.
+// With an uploaded map picture (Pictures tab, Backgrounds > World map) the world is that painting, and each place
+// is a round badge with a name plate the admin pins onto it (World tab). Without one, a tall world is drawn here.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useArtUrl } from "./art";
 import "../worldmap.css";
 
 // Mirrors the server's defaults (WorldMap.cs), so the world draws at once and still works offline.
+// Positions are thousandths of the map's width and height.
 export const DEFAULT_WORLD = {
-  width: 1000, height: 2600,
+  width: 1000, height: 1000,
   buildings: [
-    { key: "tower", name: "The Tower", opens: "tower", x: 500, y: 840, size: 340 },
-    { key: "library", name: "Library", opens: "codex", x: 215, y: 1130, size: 220 },
-    { key: "hall", name: "Hall of Ranks", opens: "rankings", x: 780, y: 1210, size: 260 },
-    { key: "shrine", name: "Old Shrine", opens: "story", x: 500, y: 1420, size: 190 },
-    { key: "forge", name: "Forge", opens: "forge", x: 235, y: 1700, size: 250 },
-    { key: "market", name: "Market", opens: "shop", x: 770, y: 1760, size: 260 },
-    { key: "tavern", name: "Tavern", opens: "friends", x: 225, y: 2110, size: 230 },
-    { key: "quests", name: "Quest Board", opens: "quests", x: 790, y: 2140, size: 170 },
-    { key: "armory", name: "Armory", opens: "inventory", x: 150, y: 2440, size: 210 },
-    { key: "arena", name: "Arena", opens: "arena", x: 520, y: 2470, size: 360 }
+    { key: "tower", name: "The Tower", opens: "tower", x: 500, y: 323, size: 340 },
+    { key: "library", name: "Library", opens: "codex", x: 215, y: 435, size: 220 },
+    { key: "hall", name: "Hall of Ranks", opens: "rankings", x: 780, y: 465, size: 260 },
+    { key: "shrine", name: "Old Shrine", opens: "story", x: 500, y: 546, size: 190 },
+    { key: "training", name: "Training Ground", opens: "practice", x: 820, y: 600, size: 200, hidden: true },
+    { key: "forge", name: "Forge", opens: "forge", x: 235, y: 654, size: 250 },
+    { key: "market", name: "Market", opens: "shop", x: 770, y: 677, size: 260 },
+    { key: "tavern", name: "Tavern", opens: "friends", x: 225, y: 812, size: 230 },
+    { key: "quests", name: "Quest Board", opens: "quests", x: 790, y: 823, size: 170 },
+    { key: "armory", name: "Armory", opens: "inventory", x: 150, y: 938, size: 210 },
+    { key: "arena", name: "Arena", opens: "arena", x: 520, y: 950, size: 360 }
   ]
 };
+
+// The drawn world is this many times taller than wide.
+const DRAWN_ASPECT = 2.6;
+
+// The gold line icons on the round badges, by the part of the game a place opens.
+const ICON_PATHS = {
+  tower: "M12 2l2 4h-1v3l2 2v11H9V11l2-2V6h-1z M11 14h2 M11 18h2",
+  arena: "M4 20L18 6M14 4h5v5M5 4l5 5M15 15l5 5M17 21l4-4M3 17l4 4",
+  forge: "M3 9h13a4 4 0 004-4v4a6 6 0 01-6 6H9l-2 4H5l1-4a3 3 0 01-3-3z M8 19h8",
+  shop: "M12 3v18 M5 21h14 M4 7h16 M4 7l-2 6a3 3 0 006 0L6 7 M20 7l-2 6a3 3 0 006 0z",
+  rankings: "M7 4h10v4a5 5 0 01-10 0zM7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4M12 13v4M8 21h8M9 17h6",
+  friends: "M5 9h11v8a4 4 0 01-4 4H9a4 4 0 01-4-4z M16 11h2a2 2 0 010 4h-2 M8 3c0 2 2 2 2 4 M12 3c0 2 2 2 2 4",
+  quests: "M7 3h11a2 2 0 012 2v2h-3 M7 3a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V7 M9 9h6M9 13h6M9 17h4",
+  codex: "M12 6c-2-2-5-2.5-8-2v14c3-.5 6 0 8 2 2-2 5-2.5 8-2V4c-3-.5-6 0-8 2z M12 6v14",
+  story: "M12 2l3 7h7l-5.5 4.5 2 7.5L12 16.5 5.5 21l2-7.5L2 9h7z",
+  inventory: "M12 3l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z M9 12l2 2 4-4",
+  practice: "M12 3c-4 0-6 3-6 7v4l2 2v5h8v-5l2-2v-4c0-4-2-7-6-7z M9 11h6 M12 11v6"
+};
+export function PlaceIcon({ opens, size = 26 }) {
+  return <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON_PATHS[opens] || ICON_PATHS.story} /></svg>;
+}
+
+// A place on an uploaded map picture: a round badge with a name plate, centred on its spot.
+function Spot({ b, worldW, worldH, status, badge, onTap, suppress }) {
+  return <button type="button" className={`wm-spot wm-${b.key}`}
+    style={{ left: b.x / 1000 * worldW, top: b.y / 1000 * worldH }}
+    onClick={(e) => { if (suppress.current) { e.preventDefault(); return; } onTap(b); }}
+    aria-label={`${b.name}${status ? `: ${status}` : ""}${badge ? `, ${badge} new` : ""}`}>
+    <span className="wm-medal"><PlaceIcon opens={b.opens} />{badge > 0 && <b className="wm-badge">{badge}</b>}</span>
+    <span className="wm-tag">{b.name}</span>
+  </button>;
+}
 
 let cachedWorld = null;
 export function useWorldLayout() {
@@ -63,13 +97,13 @@ const SHAPES = {
   arena: { ratio: .7, svg: <svg viewBox="0 0 150 104" aria-hidden="true"><ellipse cx="75" cy="92" rx="72" ry="12" fill="#11151b" /><path d="M8 40h134v52H8z" fill="#232a35" stroke="#f0c66e" strokeWidth="2.5" /><path d="M8 40c20-14 114-14 134 0" fill="none" stroke="#f0c66e" strokeWidth="2.5" /><path d="M24 50v34M44 50v36M64 50v38M86 50v38M106 50v36M126 50v34" stroke="#8aa4ff" strokeWidth="3" /><path d="M60 22L75 4l15 18M75 4v28" fill="none" stroke="#ffe2a0" strokeWidth="2.5" /></svg> }
 };
 
-function Building({ b, scale, status, badge, highlight, onTap, suppress }) {
+function Building({ b, worldW, worldH, status, badge, highlight, onTap, suppress }) {
   const art = useArtUrl("building", b.key);
   const shape = SHAPES[b.key] || SHAPES.tavern;
-  const w = b.size * scale;
+  const w = b.size / 1000 * worldW;
   const [ratio, setRatio] = useState(shape.ratio);
   return <button type="button" className={`wm-building wm-${b.key} ${highlight ? "is-main" : ""}`}
-    style={{ left: b.x * scale, top: b.y * scale, width: w, "--art-h": `${w * ratio}px` }}
+    style={{ left: b.x / 1000 * worldW, top: b.y / 1000 * worldH, width: w, "--art-h": `${w * ratio}px` }}
     onClick={(e) => { if (suppress.current) { e.preventDefault(); return; } onTap(b); }}
     aria-label={`${b.name}${status ? `: ${status}` : ""}${badge ? `, ${badge} new` : ""}`}>
     <span className="wm-art" style={{ height: w * ratio }}>
@@ -80,7 +114,8 @@ function Building({ b, scale, status, badge, highlight, onTap, suppress }) {
   </button>;
 }
 
-export function WorldMap({ profile, friendBadge = 0, onOpen }) {
+// bottomInset: the height of the bar along the bottom of the screen, so the bottom of the world can clear it.
+export function WorldMap({ profile, friendBadge = 0, onOpen, bottomInset = 0 }) {
   const world = useWorldLayout();
   const mapArt = useArtUrl("scene", "world");
   const viewRef = useRef(null);
@@ -91,15 +126,33 @@ export function WorldMap({ profile, friendBadge = 0, onOpen }) {
   const suppress = useRef(false);
   const anim = useRef(0);
   const [nearTop, setNearTop] = useState(false);
+  // The uploaded picture's own size, so the world takes its shape.
+  const [picture, setPicture] = useState(null);
+  useEffect(() => {
+    if (!mapArt) { setPicture(null); return undefined; }
+    const img = new Image();
+    let live = true;
+    img.onload = () => { if (live && img.naturalWidth) setPicture({ w: img.naturalWidth, h: img.naturalHeight }); };
+    img.src = mapArt;
+    return () => { live = false; };
+  }, [mapArt]);
 
-  // A little wider than the phone, so the world can also be nudged sideways; centred on wide screens.
-  const scale = clamp(size.w * 1.12, 340, 1000) / world.width;
-  const worldW = world.width * scale;
-  const worldH = world.height * scale;
+  let worldW, worldH, maxY, minY;
+  if (picture) {
+    // The painting covers the screen; whatever it has beyond the screen is reached by dragging.
+    // The bottom bar sits over the picture, so the bottom can be pulled up above it.
+    const aspect = picture.h / picture.w;
+    worldW = Math.max(size.w, size.h / aspect);
+    worldH = worldW * aspect;
+    maxY = 0; minY = Math.min(0, size.h - worldH) - bottomInset;
+  } else {
+    // The drawn world: a little wider than the phone, so it can also be nudged sideways; centred on wide screens.
+    // It can be pulled past each end so the top bar does not hide the Tower's spire and the Arena clears the bar.
+    worldW = clamp(size.w * 1.12, 340, 1000);
+    worldH = worldW * DRAWN_ASPECT;
+    maxY = 150; minY = Math.min(0, size.h - worldH) - 70 - bottomInset;
+  }
   const minX = Math.min(0, size.w - worldW); // negative or 0
-  // The map can be pulled a little past each end: the top bar must not hide the Tower's spire,
-  // and the Arena's name plate must clear the bottom edge.
-  const maxY = 150, minY = Math.min(0, size.h - worldH - 70);
 
   const apply = useCallback((x, y) => {
     const cx = worldW <= size.w ? (size.w - worldW) / 2 : clamp(x, minX, 0);
@@ -121,13 +174,17 @@ export function WorldMap({ profile, friendBadge = 0, onOpen }) {
   }, []);
 
   // Start where the player left off, or at the bottom of the world (the Arena and village).
+  // When the world changes shape (the map picture finished loading), start again from the centre bottom.
+  const shapeKey = picture ? `${picture.w}x${picture.h}` : "drawn";
+  const lastShape = useRef(shapeKey);
   useLayoutEffect(() => {
     let saved = null;
     try { saved = JSON.parse(sessionStorage.getItem(CAMERA_KEY) || "null"); } catch { /* private mode */ }
+    if (lastShape.current !== shapeKey) { lastShape.current = shapeKey; cam.current = null; saved = null; }
     if (cam.current) apply(cam.current.x, cam.current.y);
     else if (saved && typeof saved.fy === "number") apply((worldW - size.w) / -2, -saved.fy * worldH);
     else apply((worldW - size.w) / -2, minY);
-  }, [apply, worldW, worldH, size.w, minY]);
+  }, [apply, worldW, worldH, size.w, minY, shapeKey]);
 
   const remember = () => { try { sessionStorage.setItem(CAMERA_KEY, JSON.stringify({ fy: -cam.current.y / worldH })); } catch { /* ignore */ } };
 
@@ -200,7 +257,7 @@ export function WorldMap({ profile, friendBadge = 0, onOpen }) {
     const btn = e.target.closest?.(".wm-building");
     if (!btn) return;
     const b = world.buildings.find((x) => btn.classList.contains(`wm-${x.key}`));
-    if (b) glideTo((size.w / 2) - b.x * scale, (size.h * 0.6) - b.y * scale);
+    if (b) glideTo((size.w / 2) - b.x / 1000 * worldW, (size.h * 0.6) - b.y / 1000 * worldH);
   }
 
   const tower = world.buildings.find((b) => b.key === "tower");
@@ -214,18 +271,26 @@ export function WorldMap({ profile, friendBadge = 0, onOpen }) {
     quests: "Daily quests",
     library: "Rules and spells",
     shrine: "Story",
-    armory: profile?.className || "Your gear"
+    armory: profile?.className || "Your gear",
+    training: "Practice duels"
   };
+  const shown = world.buildings.filter((b) => !b.hidden);
+  // The Tower button only helps when the world is much taller than the screen.
+  const tall = worldH - size.h > 300;
 
   return <div ref={viewRef} className="wm-view" tabIndex={0} aria-label="Your world. Drag to look around; tap a building to go there."
     onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onKeyDown={onKeyDown} onFocus={onFocus}>
-    <div ref={layerRef} className="wm-layer" style={{ width: worldW, height: worldH, backgroundImage: mapArt ? `url("${mapArt}")` : undefined }}>
+    <div ref={layerRef} className="wm-layer" style={{ width: worldW, height: worldH, backgroundImage: picture ? `url("${mapArt}")` : undefined }}>
       {!mapArt && <WorldBackdrop />}
-      {world.buildings.map((b) => <Building key={b.key} b={b} scale={scale} suppress={suppress}
-        status={status[b.key]} badge={b.key === "tavern" ? friendBadge : 0} highlight={b.key === "arena" || b.key === "tower"}
-        onTap={(x) => onOpen(x.opens)} />)}
+      {picture
+        ? shown.map((b) => <Spot key={b.key} b={b} worldW={worldW} worldH={worldH} suppress={suppress}
+          status={status[b.key]} badge={b.key === "tavern" ? friendBadge : 0} onTap={(x) => onOpen(x.opens)} />)
+        : !mapArt && shown.map((b) => <Building key={b.key} b={b} worldW={worldW} worldH={worldH} suppress={suppress}
+          status={status[b.key]} badge={b.key === "tavern" ? friendBadge : 0} highlight={b.key === "arena" || b.key === "tower"}
+          onTap={(x) => onOpen(x.opens)} />)}
     </div>
-    {tower && <button type="button" className="wm-jump" onClick={() => (nearTop ? glideTo(cam.current.x, minY) : glideTo(cam.current.x, -(tower.y * scale - size.h * 0.62)))}>
+    {tower && tall && <button type="button" className="wm-jump" style={{ bottom: `calc(${bottomInset + 14}px + env(safe-area-inset-bottom,0px))` }}
+      onClick={() => (nearTop ? glideTo(cam.current.x, minY) : glideTo(cam.current.x, -(tower.y / 1000 * worldH - size.h * 0.62)))}>
       {nearTop ? "↓ Village" : "↑ The Tower"}
     </button>}
   </div>;

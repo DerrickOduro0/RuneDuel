@@ -216,3 +216,7 @@
 .adm-world-pin.on span{border-color:#f0c66e}
 .adm-world-side{flex:1 1 280px;min-width:0;display:grid;gap:12px}
 .adm-world-pin,.adm-world-pin:hover{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:0!important;color:inherit!important;transform:translate(-50%,-100%)!important}
+/* on an uploaded picture a place is a centred badge, not a building standing on its spot */
+.adm-world-map.has-picture .adm-world-pin{transform:translate(-50%,-50%)!important}
+.adm-world-map.has-picture .adm-world-pin i{width:18px;height:18px;border-radius:50%}
+.adm-world-pin.off{opacity:.4}

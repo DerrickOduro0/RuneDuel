@@ -897,18 +897,27 @@ function Announce({ notify }) {
 }
 
 /* ---------- World: where each building stands on the home map ---------- */
-const WORLD_PREVIEW_W = 320;
+const WORLD_PREVIEW_W = 340;
 function WorldAdmin({ notify }) {
   const [layout, setLayout, error] = useLoad("/admin/world");
   const [mapArt, setMapArt] = useState("");
+  const [aspect, setAspect] = useState(2.6);
   const [picked, setPicked] = useState("");
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const dragRef = useRef(null);
   useEffect(() => { fetch("/api/v1/art").then((r) => r.json()).then((a) => setMapArt(a?.scene?.world || "")).catch(() => {}); }, []);
+  // The preview takes the map picture's own shape (the drawn world is 2.6 times taller than wide).
+  useEffect(() => {
+    if (!mapArt) return;
+    const img = new Image();
+    img.onload = () => { if (img.naturalWidth) setAspect(img.naturalHeight / img.naturalWidth); };
+    img.src = mapArt;
+  }, [mapArt]);
   if (error) return <p className="adm-error">{error}</p>;
   if (!layout) return <p className="adm-muted">Loading…</p>;
-  const k = WORLD_PREVIEW_W / layout.width;
+  const previewH = WORLD_PREVIEW_W * aspect;
+  const kx = WORLD_PREVIEW_W / layout.width, ky = previewH / layout.height;
   const update = (key, change) => { setLayout((l) => ({ ...l, buildings: l.buildings.map((b) => (b.key === key ? { ...b, ...change } : b)) })); setDirty(true); };
   const onDown = (e, b) => {
     e.preventDefault();
@@ -919,15 +928,15 @@ function WorldAdmin({ notify }) {
   const onMove = (e) => {
     const d = dragRef.current;
     if (!d) return;
-    const x = Math.round(Math.max(0, Math.min(layout.width, d.x + (e.clientX - d.sx) / k)));
-    const y = Math.round(Math.max(0, Math.min(layout.height, d.y + (e.clientY - d.sy) / k)));
+    const x = Math.round(Math.max(0, Math.min(layout.width, d.x + (e.clientX - d.sx) / kx)));
+    const y = Math.round(Math.max(0, Math.min(layout.height, d.y + (e.clientY - d.sy) / ky)));
     update(d.key, { x, y });
   };
   const onUp = () => { dragRef.current = null; };
   async function save() {
     setSaving(true);
     try {
-      const saved = await call("/admin/world", { method: "PUT", body: JSON.stringify({ buildings: layout.buildings.map(({ key, name, x, y, size }) => ({ key, name, x, y, size })) }) });
+      const saved = await call("/admin/world", { method: "PUT", body: JSON.stringify({ buildings: layout.buildings.map(({ key, name, x, y, size, hidden }) => ({ key, name, x, y, size, hidden })) }) });
       setLayout(saved); setDirty(false); notify("World saved. Players see the new layout within a minute.");
     } catch (e) { notify(e.message, true); }
     setSaving(false);
@@ -935,12 +944,12 @@ function WorldAdmin({ notify }) {
   const sel = layout.buildings.find((b) => b.key === picked);
   return <>
     <div className="adm-head"><h2>World</h2>
-      <p className="adm-muted">Home is a tall map players drag around. Drag a building's dot to move it (the dot is where it stands). Upload the map picture (World map, cropped tall) and each building's picture on the Pictures tab, under Backgrounds and World buildings.</p>
+      <p className="adm-muted">Home is a map players drag around. Upload your painted map on the Pictures tab (Backgrounds, World map) and pin each place onto it here: drag a place to where its round badge and name should sit, and switch off the ones your picture doesn't have. Without a picture, the game draws a world with these places as buildings.</p>
     </div>
     <div className="adm-world">
-      <div className="adm-world-map" style={{ width: WORLD_PREVIEW_W, height: layout.height * k, backgroundImage: mapArt ? `url("${mapArt}")` : undefined }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-        {layout.buildings.map((b) => <button type="button" key={b.key} className={`adm-world-pin ${picked === b.key ? "on" : ""}`}
-          style={{ left: b.x * k, top: b.y * k, width: b.size * k }} onPointerDown={(e) => onDown(e, b)} onClick={() => setPicked(b.key)} aria-label={`${b.name}: drag to move`}>
+      <div className={`adm-world-map ${mapArt ? "has-picture" : ""}`} style={{ width: WORLD_PREVIEW_W, height: previewH, backgroundImage: mapArt ? `url("${mapArt}")` : undefined }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+        {layout.buildings.map((b) => <button type="button" key={b.key} className={`adm-world-pin ${picked === b.key ? "on" : ""} ${b.hidden ? "off" : ""}`}
+          style={{ left: b.x * kx, top: b.y * ky, width: mapArt ? undefined : b.size * kx }} onPointerDown={(e) => onDown(e, b)} onClick={() => setPicked(b.key)} aria-label={`${b.name}: drag to move`}>
           <i /><span>{b.name}</span>
         </button>)}
       </div>
@@ -949,9 +958,10 @@ function WorldAdmin({ notify }) {
           <div className="adm-card-head"><div><b>{sel.name}</b><small>{sel.key} · opens {sel.opens}</small></div></div>
           <div className="adm-grid">
             <Field label="Name"><input value={sel.name} maxLength={30} onChange={(e) => update(sel.key, { name: e.target.value })} /></Field>
-            <Field label={`Size (${sel.size})`}><input type="range" min="80" max="600" step="10" value={sel.size} onChange={(e) => update(sel.key, { size: Number(e.target.value) })} /></Field>
+            <Field label="Show on map"><Toggle value={!sel.hidden} onChange={(v) => update(sel.key, { hidden: !v })} /></Field>
+            {!mapArt && <Field label={`Drawn size (${sel.size})`}><input type="range" min="80" max="600" step="10" value={sel.size} onChange={(e) => update(sel.key, { size: Number(e.target.value) })} /></Field>}
             <Field label="Across (0–1000)"><input type="number" min="0" max={layout.width} value={sel.x} onChange={(e) => update(sel.key, { x: Number(e.target.value) || 0 })} /></Field>
-            <Field label="Down (0–2600)"><input type="number" min="0" max={layout.height} value={sel.y} onChange={(e) => update(sel.key, { y: Number(e.target.value) || 0 })} /></Field>
+            <Field label="Down (0–1000)"><input type="number" min="0" max={layout.height} value={sel.y} onChange={(e) => update(sel.key, { y: Number(e.target.value) || 0 })} /></Field>
           </div>
         </div> : <p className="adm-muted">Tap a building on the map to edit it.</p>}
         <div className="adm-actions"><button disabled={!dirty || saving} onClick={save}>{saving ? "Saving…" : "Save world"}</button></div>
