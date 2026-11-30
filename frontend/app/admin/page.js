@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./admin.css";
 import { ImageCropper, shapeFor } from "./cropper";
 
@@ -27,7 +27,7 @@ async function call(path, options = {}) {
 }
 
 const TABS = [
-  ["overview", "Overview"], ["maintenance", "Maintenance"], ["players", "Players"], ["matches", "Matches"], ["art", "Pictures"], ["items", "Items"], ["talismans", "Talismans"], ["forge", "Forge"],
+  ["overview", "Overview"], ["maintenance", "Maintenance"], ["players", "Players"], ["matches", "Matches"], ["world", "World"], ["art", "Pictures"], ["items", "Items"], ["talismans", "Talismans"], ["forge", "Forge"],
   ["attributes", "Attributes"], ["settings", "Game settings"], ["announce", "Announce"]
 ];
 const STATS = ["power", "guard", "vigor", "focus", "grit", "edge", "pierce", "insight", "resolve"];
@@ -89,6 +89,7 @@ export default function AdminPage() {
       {tab === "maintenance" && <MaintenanceTab {...shared} onState={setMaintenanceOn} />}
       {tab === "players" && <Players {...shared} />}
       {tab === "matches" && <Matches {...shared} />}
+      {tab === "world" && <WorldAdmin {...shared} />}
       {tab === "art" && <Art {...shared} />}
       {tab === "items" && <Items {...shared} />}
       {tab === "talismans" && <Talismans {...shared} />}
@@ -895,6 +896,70 @@ function Announce({ notify }) {
   </>;
 }
 
+/* ---------- World: where each building stands on the home map ---------- */
+const WORLD_PREVIEW_W = 320;
+function WorldAdmin({ notify }) {
+  const [layout, setLayout, error] = useLoad("/admin/world");
+  const [mapArt, setMapArt] = useState("");
+  const [picked, setPicked] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const dragRef = useRef(null);
+  useEffect(() => { fetch("/api/v1/art").then((r) => r.json()).then((a) => setMapArt(a?.scene?.world || "")).catch(() => {}); }, []);
+  if (error) return <p className="adm-error">{error}</p>;
+  if (!layout) return <p className="adm-muted">Loading…</p>;
+  const k = WORLD_PREVIEW_W / layout.width;
+  const update = (key, change) => { setLayout((l) => ({ ...l, buildings: l.buildings.map((b) => (b.key === key ? { ...b, ...change } : b)) })); setDirty(true); };
+  const onDown = (e, b) => {
+    e.preventDefault();
+    setPicked(b.key);
+    dragRef.current = { key: b.key, sx: e.clientX, sy: e.clientY, x: b.x, y: b.y };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the map still follows the pointer */ }
+  };
+  const onMove = (e) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const x = Math.round(Math.max(0, Math.min(layout.width, d.x + (e.clientX - d.sx) / k)));
+    const y = Math.round(Math.max(0, Math.min(layout.height, d.y + (e.clientY - d.sy) / k)));
+    update(d.key, { x, y });
+  };
+  const onUp = () => { dragRef.current = null; };
+  async function save() {
+    setSaving(true);
+    try {
+      const saved = await call("/admin/world", { method: "PUT", body: JSON.stringify({ buildings: layout.buildings.map(({ key, name, x, y, size }) => ({ key, name, x, y, size })) }) });
+      setLayout(saved); setDirty(false); notify("World saved. Players see the new layout within a minute.");
+    } catch (e) { notify(e.message, true); }
+    setSaving(false);
+  }
+  const sel = layout.buildings.find((b) => b.key === picked);
+  return <>
+    <div className="adm-head"><h2>World</h2>
+      <p className="adm-muted">Home is a tall map players drag around. Drag a building's dot to move it (the dot is where it stands). Upload the map picture (World map, cropped tall) and each building's picture on the Pictures tab, under Backgrounds and World buildings.</p>
+    </div>
+    <div className="adm-world">
+      <div className="adm-world-map" style={{ width: WORLD_PREVIEW_W, height: layout.height * k, backgroundImage: mapArt ? `url("${mapArt}")` : undefined }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+        {layout.buildings.map((b) => <button type="button" key={b.key} className={`adm-world-pin ${picked === b.key ? "on" : ""}`}
+          style={{ left: b.x * k, top: b.y * k, width: b.size * k }} onPointerDown={(e) => onDown(e, b)} onClick={() => setPicked(b.key)} aria-label={`${b.name}: drag to move`}>
+          <i /><span>{b.name}</span>
+        </button>)}
+      </div>
+      <div className="adm-world-side">
+        {sel ? <div className="adm-card">
+          <div className="adm-card-head"><div><b>{sel.name}</b><small>{sel.key} · opens {sel.opens}</small></div></div>
+          <div className="adm-grid">
+            <Field label="Name"><input value={sel.name} maxLength={30} onChange={(e) => update(sel.key, { name: e.target.value })} /></Field>
+            <Field label={`Size (${sel.size})`}><input type="range" min="80" max="600" step="10" value={sel.size} onChange={(e) => update(sel.key, { size: Number(e.target.value) })} /></Field>
+            <Field label="Across (0–1000)"><input type="number" min="0" max={layout.width} value={sel.x} onChange={(e) => update(sel.key, { x: Number(e.target.value) || 0 })} /></Field>
+            <Field label="Down (0–2600)"><input type="number" min="0" max={layout.height} value={sel.y} onChange={(e) => update(sel.key, { y: Number(e.target.value) || 0 })} /></Field>
+          </div>
+        </div> : <p className="adm-muted">Tap a building on the map to edit it.</p>}
+        <div className="adm-actions"><button disabled={!dirty || saving} onClick={save}>{saving ? "Saving…" : "Save world"}</button></div>
+      </div>
+    </div>
+  </>;
+}
+
 function Field({ label, wide, children }) {
   return <label className={`adm-field ${wide ? "wide" : ""}`}><span>{label}</span>{children}</label>;
 }
@@ -970,6 +1035,6 @@ function Art({ notify }) {
         {e.image && <button className="ghost" disabled={!!busyKey} onClick={() => remove(e)}>Remove</button>}
       </div>
     </div>)}</div>
-    {crop && <ImageCropper file={crop.file} shape={shapeFor(group.kind)} onCancel={() => setCrop(null)} onDone={(f) => { const entry = crop.entry; setCrop(null); upload(entry, f); }} />}
+    {crop && <ImageCropper file={crop.file} shape={shapeFor(group.kind, crop.entry.key)} onCancel={() => setCrop(null)} onDone={(f) => { const entry = crop.entry; setCrop(null); upload(entry, f); }} />}
   </>;
 }

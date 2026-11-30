@@ -6,12 +6,14 @@ import { useEffect, useRef, useState } from "react";
 export const CROP_SHAPES = {
   square: { label: "Square", out: [512, 512] },
   tall: { label: "Tall (talisman)", out: [300, 512] },
-  wide: { label: "Wide (background)", out: [1600, 900] }
+  wide: { label: "Wide (background)", out: [1600, 900] },
+  map: { label: "World map", out: [1000, 2600] }
 };
 
 // The shape that fits each kind of picture on the Pictures tab.
-export function shapeFor(kind) {
-  if (kind === "talisman") return "tall";
+export function shapeFor(kind, key) {
+  if (kind === "scene" && key === "world") return "map";
+  if (kind === "talisman" || (kind === "building" && key === "tower")) return "tall";
   if (["scene", "mode", "floor", "chapter"].includes(kind)) return "wide";
   return "square";
 }

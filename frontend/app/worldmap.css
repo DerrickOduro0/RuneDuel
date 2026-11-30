@@ -1,0 +1,50 @@
+/* ---------- The home world ---------- */
+.wm-view{position:absolute;inset:0;z-index:0;overflow:hidden;touch-action:none;cursor:grab;background:#0b0e13;outline:none}
+.wm-view:active{cursor:grabbing}
+.wm-view:focus-visible{box-shadow:inset 0 0 0 2px #8aa4ff}
+.wm-layer{position:absolute;left:0;top:0;will-change:transform;background-size:100% 100%;background-repeat:no-repeat}
+
+/* the drawn world, used until a map picture is uploaded */
+.wm-backdrop{position:absolute;inset:0;pointer-events:none}
+.wm-sky{position:absolute;inset:0;background:
+  radial-gradient(ellipse 60% 12% at 50% 9%,rgba(138,164,255,.20),transparent 70%),
+  linear-gradient(180deg,#0b0e13 0%,#11151b 18%,#141920 40%,#171c23 70%,#1b2028 100%)}
+.wm-hills{position:absolute;inset:0;width:100%;height:100%}
+.wm-stars{position:absolute;left:0;right:0;top:0;height:22%;opacity:.55;background-image:
+  radial-gradient(1.5px 1.5px at 12% 20%,#c9cfd8,transparent),radial-gradient(1px 1px at 30% 45%,#c9cfd8,transparent),
+  radial-gradient(1.5px 1.5px at 62% 15%,#c9cfd8,transparent),radial-gradient(1px 1px at 80% 38%,#c9cfd8,transparent),
+  radial-gradient(1px 1px at 48% 62%,#c9cfd8,transparent),radial-gradient(1.5px 1.5px at 90% 70%,#c9cfd8,transparent),
+  radial-gradient(1px 1px at 6% 75%,#c9cfd8,transparent)}
+
+/* buildings: the base stands on its spot, the name plate hangs below */
+.wm-building{position:absolute;display:flex;flex-direction:column;align-items:center;gap:0;padding:0;margin:0;border:0;background:none;box-shadow:none;
+  color:#e8ebf0;cursor:pointer;transform:translate(-50%,calc(-1 * var(--art-h)));-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:var(--r-ui,Manrope,sans-serif)}
+.wm-building:hover,.wm-building:active{transform:translate(-50%,calc(-1 * var(--art-h)));filter:none;box-shadow:none}
+.wm-art{position:relative;display:block;width:100%;filter:drop-shadow(0 10px 14px rgba(0,0,0,.55))}
+.wm-art svg,.wm-art img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.wm-building:hover .wm-art,.wm-building:focus-visible .wm-art{filter:drop-shadow(0 0 16px rgba(138,164,255,.55)) drop-shadow(0 10px 14px rgba(0,0,0,.55))}
+.wm-building:active .wm-art{transform:scale(.97)}
+.wm-plate{margin-top:-4px;padding:4px 10px 5px;border-radius:9px;background:rgba(22,27,35,.94);border:1px solid rgba(255,255,255,.14);text-align:center;line-height:1.15;box-shadow:0 6px 14px rgba(0,0,0,.5);white-space:nowrap;max-width:200px}
+.wm-plate strong{display:block;font-family:var(--r-display,Cinzel,serif);font-weight:800;font-size:13px;letter-spacing:.05em}
+.wm-plate small{display:block;font-size:11px;font-weight:600;color:#9aa3b1;overflow:hidden;text-overflow:ellipsis}
+.wm-building.is-main .wm-plate{background:linear-gradient(180deg,#7d97ff,#5b7cfa);border-color:transparent;box-shadow:0 0 0 2px rgba(138,164,255,.35),0 0 22px rgba(91,124,250,.45)}
+.wm-building.is-main .wm-plate small{color:#e8ecff}
+.wm-badge{position:absolute;top:4%;right:8%;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#e46a6a;color:#fff;font:800 12px/22px var(--r-ui,Manrope,sans-serif);text-align:center;box-shadow:0 0 0 2px #0b0e13}
+.wm-glow{animation:wm-glow 2.8s ease-in-out infinite}
+@keyframes wm-glow{0%,100%{opacity:.65}50%{opacity:1}}
+
+/* the jump button between the village and the Tower */
+.wm-jump{position:absolute;z-index:3;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));min-height:44px;padding:0 16px;border-radius:999px;
+  background:rgba(22,27,35,.94);border:1px solid rgba(255,255,255,.14);color:#e8ebf0;font:700 14px var(--r-ui,Manrope,sans-serif);box-shadow:0 8px 20px rgba(0,0,0,.45);cursor:pointer}
+.wm-jump:hover{border-color:#8aa4ff}
+
+@media (prefers-reduced-motion:reduce){.wm-glow{animation:none}}
+:root[data-reduce-motion=on] .wm-glow{animation:none}
+
+/* The game's general button style (blue box, padding, lift on hover) must not reach buildings or the jump button. */
+.home-world .wm-building,.home-world .wm-building:hover,.home-world .wm-building:active,.home-world .wm-building:focus{
+  background:none!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:0!important;border-radius:0!important;
+  transform:translate(-50%,calc(-1 * var(--art-h)))!important;filter:none!important;color:#e8ebf0!important;text-transform:none!important;letter-spacing:0!important}
+.home-world .wm-jump{background:rgba(22,27,35,.94)!important;border:1px solid rgba(255,255,255,.14)!important;color:#e8ebf0!important;box-shadow:0 8px 20px rgba(0,0,0,.45)!important;transform:none!important;text-transform:none!important;letter-spacing:0!important;padding:0 16px!important;min-height:44px!important;border-radius:999px!important}
+/* Keep the bottom of the village clear of the jump button. */
+.home-world .wm-jump{bottom:calc(14px + env(safe-area-inset-bottom,0px))}
