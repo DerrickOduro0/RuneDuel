@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ForgePanel } from "./forge";
 import { MasteryList } from "./mastery";
 import { FriendsPanel } from "./friends";
-import { ClassPortrait, Ico, ItemCard, MageFigure, SLOT_GLYPH, SlotTile, emptyCells, itemArt, talismanArt, useItemTip } from "./ui";
+import { ClassPortrait, Ico, ItemCard, MageFigure, SLOT_GLYPH, SlotTile, emptyCells, itemArt, talismanArt, touchScreen, useItemTip } from "./ui";
 import { WorldBottomNav, WorldTopbar } from "./world";
 import { ArtPic } from "./art";
 
@@ -113,7 +113,7 @@ export function ShopPanel({ realm, busy, attributes, slotName, onAction }) {
       </div>
     </section>
     <aside className="inv-panel inv-detail" aria-label="Selected item">
-      {selected ? cardFor(selected, true) : <p className="muted inv-note">Hover over an item to read it, click it to buy. {tab === "talismans" ? "Talismans bend one rule of the duel; wear one at a time." : "Gear adds attribute bonuses while worn."}</p>}
+      {selected ? cardFor(selected, true) : <p className="muted inv-note">{touchScreen() ? "Tap an item to read it and buy it." : "Hover over an item to read it, click it to buy."} {tab === "talismans" ? "Talismans bend one rule of the duel; wear one at a time." : "Gear adds attribute bonuses while worn."}</p>}
     </aside>
     {tipLayer}
   </div>;
@@ -263,7 +263,7 @@ export function BuildScreen({ profile, content, realm, busy, notice, onAction, o
                 ? <button className="secondary" disabled={busy} onClick={() => equipTalisman(selTalisman)}>Take off</button>
                 : <button disabled={busy} onClick={() => equipTalisman(selTalisman)}>Equip</button>}</div>
             </ItemCard>}
-            {!selItem && !selTalisman && <p className="muted inv-note">Select an item to see it here. Double-click equips; you can also drag gear onto your mage.</p>}
+            {!selItem && !selTalisman && <p className="muted inv-note">{touchScreen() ? "Tap an item to see it here, then tap Equip." : "Select an item to see it here. Double-click equips; you can also drag gear onto your mage."}</p>}
           </div>}
         </section>
       </div>}

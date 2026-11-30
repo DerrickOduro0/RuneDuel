@@ -71,6 +71,9 @@ export function Ico({ name, size = 28 }) {
   return <svg className="ico" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 }
 
+// A phone or tablet: no mouse to hover with, so the help text talks about tapping.
+export const touchScreen = () => typeof window !== "undefined" && window.matchMedia?.("(hover: none)").matches;
+
 export function useItemTip() {
   const [tip, setTip] = useState(null);
   const bind = useCallback((content) => ({

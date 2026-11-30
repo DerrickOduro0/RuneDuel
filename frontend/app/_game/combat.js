@@ -84,10 +84,10 @@ export function EffectBadges({ effects }) {
 }
 
 // maxHp: lower in a Glass Mages trial, so the bar still starts full.
-export function ResourceHud({ side, name, hp, shield, mana, manaCap = 5, maxHp = MAX_HP, effects }) {
+export function ResourceHud({ side, name, sub, hp, shield, mana, manaCap = 5, maxHp = MAX_HP, effects }) {
   const hpPct = Math.max(0, Math.min(100, hp / maxHp * 100));
   return <div className={`combat-health-hud hud-plate ${side}-hud ${hp <= maxHp / 3 ? "is-low" : ""}`}>
-    <strong className="hud-name">{name}</strong>
+    <strong className="hud-name">{name}{sub && <small className="hud-sub"><i className="hud-sep"> · </i>{sub}</small>}</strong>
     <div className="hp-bar" role="meter" aria-label="Health" aria-valuemin={0} aria-valuemax={maxHp} aria-valuenow={hp}>
       <i className="hp-fill" style={{ width: `${hpPct}%` }} />
       <span className="hp-text">{hp} <small>/ {maxHp}</small></span>
@@ -298,6 +298,20 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
   const [ringReady, setRingReady] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [pending, setPending] = useState("");
+  // Android Back during a duel: close what is open one step at a time, otherwise open the pause menu.
+  const backRef = useRef({});
+  backRef.current = { codexOpen, confirmLeave, paused, formOpen };
+  useEffect(() => {
+    const onBack = () => {
+      const s = backRef.current;
+      if (s.codexOpen) { setCodexOpen(false); setPaused(true); }
+      else if (s.formOpen) setFormOpen(false);
+      else if (s.confirmLeave) setConfirmLeave(false);
+      else setPaused(!s.paused);
+    };
+    window.addEventListener("rune:back", onBack);
+    return () => window.removeEventListener("rune:back", onBack);
+  }, []);
   // The short result shown over the ring after each round.
   const [banner, setBanner] = useState(null);
   const [shake, setShake] = useState("");
@@ -566,8 +580,8 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
         <div className="duel-actions"><span className="combat-class-badge">{combat.myClass}</span><button className="hud-icon" onClick={onLeague} aria-label="View league">♜</button></div>
       </div>
       <div className="duel-plates">
-        <ResourceHud side="player" name={`${shown.playerName} · ${shown.myClass}`} hp={shown.myHp} shield={shown.myShield} mana={shown.myMana} manaCap={manaCap} maxHp={combat.trial?.maxHp} effects={shown.myEffects} />
-        <ResourceHud side="opponent" name={`${shown.opponent} · ${shown.opponentClass}`} hp={shown.opponentHp} shield={shown.opponentShield} mana={shown.opponentMana} manaCap={manaCap} maxHp={combat.trial?.maxHp} effects={shown.opponentEffects} />
+        <ResourceHud side="player" name={shown.playerName} sub={shown.myClass} hp={shown.myHp} shield={shown.myShield} mana={shown.myMana} manaCap={manaCap} maxHp={combat.trial?.maxHp} effects={shown.myEffects} />
+        <ResourceHud side="opponent" name={shown.opponent} sub={shown.opponentClass} hp={shown.opponentHp} shield={shown.opponentShield} mana={shown.opponentMana} manaCap={manaCap} maxHp={combat.trial?.maxHp} effects={shown.opponentEffects} />
       </div>
     </header>
 

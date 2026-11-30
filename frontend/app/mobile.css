@@ -1,0 +1,61 @@
+/* ---------- Phone feel ----------
+   Loaded last so it settles touch behaviour and sizes on top of the older layers. */
+
+/* No grey flash on every tap, no accidental double-tap zoom, no page bounce or pull-to-refresh glow.
+   Pinch zoom still works for anyone who needs it. */
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{overscroll-behavior:none}
+button,a,[role=button],label,input[type=range],.slot-tile,.ring-node{touch-action:manipulation}
+/* Lists that scroll inside a screen keep the scroll to themselves. */
+.arena-content,.realm-content,.codex-body,.profile-panel,.replay-panel{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* A long press on a button or picture does not select text or offer to save the image. */
+button,[role=button],nav,.slot-tile,.world-bottom-nav,.duel,.hud-plate,.rune-card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.duel img,.slot-tile img,.item-card-art img,.mage img,.world-bottom-nav img{-webkit-touch-callout:none;-webkit-user-drag:none}
+/* Inputs stay selectable. */
+input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
+
+/* The game fills the screen the phone actually shows, not the size behind the browser bars. */
+body{min-height:100dvh}
+.home-world{height:100dvh}
+
+/* Room for the gesture bar and notches when the phone reports them (0 elsewhere). */
+.home-world .world-bottom-nav{padding-bottom:max(.6vh,env(safe-area-inset-bottom,0px))}
+
+/* ---------- Phones ---------- */
+@media (max-width:760px){
+  /* Comfortable thumb targets: at least 44px tall. */
+  .duel .hud-icon{width:44px;height:44px;font-size:1.1rem}
+  .duel .shape-tray{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px;width:100%}
+  .duel .shape-tray button{min-height:42px;padding:4px 4px;font-size:.74rem;line-height:1.15;border-radius:8px}
+  .duel .shape-tray .shift-pair{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .duel .shape-tray .shift-pair button{min-width:44px}
+  .duel .duel-talisman button{min-height:40px}
+
+  /* Readable small print: nothing under 11px. */
+  .duel .ring-node b{font-size:max(11px,calc(var(--node)*.155))}
+  .duel .duel-tip{font-size:.85rem}
+  .duel .duel-tip-label{font-size:.66rem;padding:3px 8px}
+  .duel .rune-card-form .state-tag{font-size:.66rem}
+  .hud-plate .pool-count,.hud-plate .pool-label{font-size:.72rem}
+  .hp-text small{font-size:.75em}
+
+  /* Names: the player's name gets the line, the class sits under it instead of cutting it off. */
+  .duel .hud-plate .hud-name{line-height:1.15}
+  .duel .hud-plate .hud-name>small.hud-sub{display:block;font-size:.72rem;font-weight:600;opacity:.75;overflow:hidden;text-overflow:ellipsis}
+  .duel .hud-plate .hud-sep{display:none}
+
+  /* What the spell does: shown on phones too, in two short lines. */
+  /* Figure size: an older rule later in parchment.css sets 52vh for every screen; phones need far less. */
+  .duel{--mh:21vh}
+  .duel .rune-card-blurb{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.72rem;line-height:1.3;max-width:none;margin-top:2px}
+
+  /* Item and quest screens: list text at a readable size. */
+  .inv-note{font-size:.85rem!important}
+}
+
+/* Shorter phones (most Androids are about 740px tall): smaller figures, and the help line keeps to two lines. */
+@media (max-width:760px) and (max-height:800px){
+  .duel{--mh:17vh}
+  .duel .duel-tip{font-size:.78rem}
+  .duel .duel-tip>span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+}
