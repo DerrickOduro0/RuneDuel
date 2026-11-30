@@ -79,18 +79,19 @@
 @media (max-width:380px){.hud-bar .hud-bar-item span{font-size:10.5px}.hud-bar .hud-battle span{font-size:15px}.hud-top .hud-xp{width:74px}.hud-top .hud-who strong{font-size:14px}}
 @media (max-width:350px){.hud-top .hud-pill b{display:none}.home-world .hud-top .hud-pill,.hud-top .hud-pill{padding-right:8px!important}}
 
-/* ---- the world's badges, plates and frames: white trim instead of gold ---- */
-.wm-medal{color:#ffffff;background:radial-gradient(circle at 50% 35%,#2a313c,#0f1318 72%);
+/* ---- the world's badges, plates and frames: white trim instead of gold ----
+   Anchored under .home-world: the map's own stylesheet loads after this one. */
+.home-world .wm-medal{color:#ffffff;background:radial-gradient(circle at 50% 35%,#2a313c,#0f1318 72%);
   box-shadow:0 0 0 2px #d6dbe4,0 0 0 4px #0f1318,0 0 0 5px rgba(255,255,255,.45),0 8px 16px rgba(0,0,0,.6)}
-.wm-spot:hover .wm-medal,.wm-spot:focus-visible .wm-medal{box-shadow:0 0 0 2px #ffffff,0 0 0 4px #0f1318,0 0 0 5px #ffffff,0 0 18px rgba(255,255,255,.45)}
-.wm-tag{background:linear-gradient(180deg,rgba(22,27,35,.94),rgba(11,14,19,.94));border:1px solid rgba(255,255,255,.35);color:#f4f6fa}
+.home-world .wm-spot:hover .wm-medal,.home-world .wm-spot:focus-visible .wm-medal{box-shadow:0 0 0 2px #ffffff,0 0 0 4px #0f1318,0 0 0 5px #ffffff,0 0 18px rgba(255,255,255,.45)}
+.home-world .wm-tag{background:linear-gradient(180deg,rgba(22,27,35,.94),rgba(11,14,19,.94));border:1px solid rgba(255,255,255,.35);color:#f4f6fa}
 .home-world .wm-event{background:linear-gradient(90deg,rgba(28,34,43,.95),rgba(14,17,22,.92))!important;border:1px solid rgba(255,255,255,.3)!important}
-.wm-event-art{background:#1c222b;color:#ffffff;border-color:rgba(255,255,255,.25)}
-.wm-event-copy small{color:var(--hud-mute)}
-.wm-event-copy em{color:#ffffff}
-.wm-gift-tag{background:rgba(11,14,19,.9);border-color:rgba(255,255,255,.3);color:#f4f6fa}
-.wm-gift-art svg{stroke:#ffffff}
-.wm-gift-art svg rect{fill:#3b56c9}
+.home-world .wm-event-art{background:#1c222b;color:#ffffff;border-color:rgba(255,255,255,.25)}
+.home-world .wm-event-copy small{color:var(--hud-mute)}
+.home-world .wm-event-copy em{color:#ffffff}
+.home-world .wm-gift-tag{background:rgba(11,14,19,.9);border-color:rgba(255,255,255,.3);color:#f4f6fa}
+.home-world .wm-gift-art svg{stroke:#ffffff}
+.home-world .wm-gift-art svg rect{fill:#3b56c9}
 
 /* ---- phone fit: room for the name and class, labels that fit, a smaller event card ---- */
 .hud-top .hud-wallet{gap:4px}

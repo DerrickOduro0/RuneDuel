@@ -898,15 +898,39 @@ function Announce({ notify }) {
 
 /* ---------- World: where each building stands on the home map ---------- */
 const WORLD_PREVIEW_W = 340;
+// The map picture the game ships with (frontend/public/world), used until one is uploaded.
+const DEFAULT_WORLD_MAP = "/world/default-map.jpg";
+
 function WorldAdmin({ notify }) {
   const [layout, setLayout, error] = useLoad("/admin/world");
-  const [mapArt, setMapArt] = useState("");
+  const [uploaded, setUploaded] = useState("");
   const [aspect, setAspect] = useState(2.6);
+  const [cropFile, setCropFile] = useState(null);
+  const [mapBusy, setMapBusy] = useState(false);
+  const mapArt = uploaded || DEFAULT_WORLD_MAP;
   const [picked, setPicked] = useState("");
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const dragRef = useRef(null);
-  useEffect(() => { fetch("/api/v1/art").then((r) => r.json()).then((a) => setMapArt(a?.scene?.world || "")).catch(() => {}); }, []);
+  useEffect(() => { fetch("/api/v1/art", { cache: "no-store" }).then((r) => r.json()).then((a) => setUploaded(a?.scene?.world || "")).catch(() => {}); }, []);
+  async function uploadMap(file) {
+    setMapBusy(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const saved = await call("/admin/art/scene/world", { method: "POST", body });
+      setUploaded(saved.image);
+      notify("Map picture saved. Players see it on their next refresh. Check the pins still sit on the right places.");
+    } catch (e) { notify(e.message, true); }
+    setMapBusy(false);
+  }
+  async function resetMap() {
+    if (!window.confirm("Go back to the built-in map picture? Your uploaded picture is removed.")) return;
+    setMapBusy(true);
+    try { await call("/admin/art/scene/world", { method: "DELETE" }); setUploaded(""); notify("Back to the built-in map picture."); }
+    catch (e) { notify(e.message, true); }
+    setMapBusy(false);
+  }
   // The preview takes the map picture's own shape (the drawn world is 2.6 times taller than wide).
   useEffect(() => {
     if (!mapArt) return;
@@ -944,8 +968,16 @@ function WorldAdmin({ notify }) {
   const sel = layout.buildings.find((b) => b.key === picked);
   return <>
     <div className="adm-head"><h2>World</h2>
-      <p className="adm-muted">Home is a map players drag around. Upload your painted map on the Pictures tab (Backgrounds, World map) and pin each place onto it here: drag a place to where its round badge and name should sit, and switch off the ones your picture doesn't have. Without a picture, the game draws a world with these places as buildings.</p>
+      <p className="adm-muted">Home is your map picture, which players drag around. Pin each place onto it: drag a place to where its round badge and name should sit, and switch off the places your picture doesn't have. Leave out any top or bottom bars from the picture; the game draws those itself.</p>
     </div>
+    <div className="adm-card adm-world-picture">
+      <div className="adm-card-head"><div><b>Map picture</b><small>{uploaded ? "Your uploaded picture" : "The built-in picture (the town scene)"}</small></div></div>
+      <div className="adm-actions">
+        <label className={`adm-file ${mapBusy ? "busy" : ""}`}><input type="file" accept="image/png,image/jpeg,image/webp" disabled={mapBusy} onChange={(e) => { const f = e.target.files?.[0]; if (f) setCropFile(f); e.target.value = ""; }} />{mapBusy ? "Saving…" : uploaded ? "Replace map picture" : "Upload map picture"}</label>
+        {uploaded && <button className="ghost" disabled={mapBusy} onClick={resetMap}>Back to the built-in picture</button>}
+      </div>
+    </div>
+    {cropFile && <ImageCropper file={cropFile} shape="phone" onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadMap(f); }} />}
     <div className="adm-world">
       <div className={`adm-world-map ${mapArt ? "has-picture" : ""}`} style={{ width: WORLD_PREVIEW_W, height: previewH, backgroundImage: mapArt ? `url("${mapArt}")` : undefined }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         {layout.buildings.map((b) => <button type="button" key={b.key} className={`adm-world-pin ${picked === b.key ? "on" : ""} ${b.hidden ? "off" : ""}`}

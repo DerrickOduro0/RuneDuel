@@ -21,20 +21,21 @@ public static class WorldMap
     public const int Width = 1000;
     public const int Height = 1000;
 
-    // The places, from the top of the world to the bottom (where the player starts).
+    // The places, pinned where the built-in map picture (frontend/public/world/default-map.jpg) shows them.
+    // Library, Old Shrine and Tavern are not in that picture, so they start hidden.
     public static readonly WorldBuilding[] Defaults =
     [
-        new("tower", "The Tower", "tower", 500, 323, 340),
-        new("library", "Library", "codex", 215, 435, 220),
-        new("hall", "Hall of Ranks", "rankings", 780, 465, 260),
-        new("shrine", "Old Shrine", "story", 500, 546, 190),
-        new("training", "Training Ground", "practice", 820, 600, 200, Hidden: true),
-        new("forge", "Forge", "forge", 235, 654, 250),
-        new("market", "Market", "shop", 770, 677, 260),
-        new("tavern", "Tavern", "friends", 225, 812, 230),
-        new("quests", "Quest Board", "quests", 790, 823, 170),
-        new("armory", "Armory", "inventory", 150, 938, 210),
-        new("arena", "Arena", "arena", 520, 950, 360)
+        new("tower", "The Tower", "tower", 506, 212, 340),
+        new("library", "Library", "codex", 215, 435, 220, Hidden: true),
+        new("hall", "Hall of Fame", "rankings", 514, 499, 260),
+        new("shrine", "Old Shrine", "story", 500, 546, 190, Hidden: true),
+        new("training", "Training Ground", "practice", 842, 629, 200),
+        new("forge", "Forge", "forge", 248, 423, 250),
+        new("market", "Market", "shop", 226, 629, 260),
+        new("tavern", "Tavern", "friends", 225, 812, 230, Hidden: true),
+        new("quests", "Quest Board", "quests", 838, 857, 170),
+        new("armory", "Armory", "inventory", 292, 842, 210),
+        new("arena", "Arena", "arena", 830, 471, 360)
     ];
 
     public static WorldLayout Load(RuneDbContext db)

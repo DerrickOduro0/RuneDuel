@@ -7,25 +7,28 @@ import { useArtUrl } from "./art";
 import "../worldmap.css";
 
 // Mirrors the server's defaults (WorldMap.cs), so the world draws at once and still works offline.
-// Positions are thousandths of the map's width and height.
+// Positions are thousandths of the map's width and height. The defaults match the built-in map picture.
 export const DEFAULT_WORLD = {
   width: 1000, height: 1000,
   buildings: [
-    { key: "tower", name: "The Tower", opens: "tower", x: 500, y: 323, size: 340 },
-    { key: "library", name: "Library", opens: "codex", x: 215, y: 435, size: 220 },
-    { key: "hall", name: "Hall of Ranks", opens: "rankings", x: 780, y: 465, size: 260 },
-    { key: "shrine", name: "Old Shrine", opens: "story", x: 500, y: 546, size: 190 },
-    { key: "training", name: "Training Ground", opens: "practice", x: 820, y: 600, size: 200, hidden: true },
-    { key: "forge", name: "Forge", opens: "forge", x: 235, y: 654, size: 250 },
-    { key: "market", name: "Market", opens: "shop", x: 770, y: 677, size: 260 },
-    { key: "tavern", name: "Tavern", opens: "friends", x: 225, y: 812, size: 230 },
-    { key: "quests", name: "Quest Board", opens: "quests", x: 790, y: 823, size: 170 },
-    { key: "armory", name: "Armory", opens: "inventory", x: 150, y: 938, size: 210 },
-    { key: "arena", name: "Arena", opens: "arena", x: 520, y: 950, size: 360 }
+    { key: "tower", name: "The Tower", opens: "tower", x: 506, y: 212, size: 340 },
+    { key: "library", name: "Library", opens: "codex", x: 215, y: 435, size: 220, hidden: true },
+    { key: "hall", name: "Hall of Fame", opens: "rankings", x: 514, y: 499, size: 260 },
+    { key: "shrine", name: "Old Shrine", opens: "story", x: 500, y: 546, size: 190, hidden: true },
+    { key: "training", name: "Training Ground", opens: "practice", x: 842, y: 629, size: 200 },
+    { key: "forge", name: "Forge", opens: "forge", x: 248, y: 423, size: 250 },
+    { key: "market", name: "Market", opens: "shop", x: 226, y: 629, size: 260 },
+    { key: "tavern", name: "Tavern", opens: "friends", x: 225, y: 812, size: 230, hidden: true },
+    { key: "quests", name: "Quest Board", opens: "quests", x: 838, y: 857, size: 170 },
+    { key: "armory", name: "Armory", opens: "inventory", x: 292, y: 842, size: 210 },
+    { key: "arena", name: "Arena", opens: "arena", x: 830, y: 471, size: 360 }
   ]
 };
 
-// The drawn world is this many times taller than wide.
+// The map picture the game ships with, used until the admin uploads their own (Pictures or World tab).
+export const DEFAULT_MAP = "/world/default-map.jpg";
+
+// The drawn world (only if no picture can be loaded at all) is this many times taller than wide.
 const DRAWN_ASPECT = 2.6;
 
 // The gold line icons on the round badges, by the part of the game a place opens.
@@ -117,7 +120,11 @@ function Building({ b, worldW, worldH, status, badge, highlight, onTap, suppress
 // bottomInset: the height of the bar along the bottom of the screen, so the bottom of the world can clear it.
 export function WorldMap({ profile, friendBadge = 0, onOpen, bottomInset = 0 }) {
   const world = useWorldLayout();
-  const mapArt = useArtUrl("scene", "world");
+  const uploadedMap = useArtUrl("scene", "world");
+  const [mapFailed, setMapFailed] = useState("");
+  // The uploaded map, else the built-in one; if neither loads, the drawn world.
+  const wanted = uploadedMap && mapFailed !== uploadedMap ? uploadedMap : DEFAULT_MAP;
+  const mapArt = mapFailed === DEFAULT_MAP && wanted === DEFAULT_MAP ? "" : wanted;
   const viewRef = useRef(null);
   const layerRef = useRef(null);
   const [size, setSize] = useState({ w: 390, h: 800 });
@@ -133,6 +140,7 @@ export function WorldMap({ profile, friendBadge = 0, onOpen, bottomInset = 0 }) 
     const img = new Image();
     let live = true;
     img.onload = () => { if (live && img.naturalWidth) setPicture({ w: img.naturalWidth, h: img.naturalHeight }); };
+    img.onerror = () => { if (live) { setPicture(null); setMapFailed(mapArt); } };
     img.src = mapArt;
     return () => { live = false; };
   }, [mapArt]);
