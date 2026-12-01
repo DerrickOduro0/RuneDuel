@@ -136,7 +136,7 @@ public sealed class CombatMatch
     // Each player's capped equipment bonuses, fixed when the duel was made: "power,guard,vigor,focus,grit".
     public string BonusesA { get; set; } = "";
     public string BonusesB { get; set; } = "";
-    // Set for a practice duel against the Shade ("easy" or "hard"). Practice duels never change league, rating or quests.
+    // Set for a practice duel against the Shade ("easy" or "hard"). Practice duels never change league or rating; they count only for the Shade missions.
     public string? ShadeDifficulty { get; set; }
     // Talismans, fixed when the duel starts. Uses = charges spent; Flags = short-lived state;
     // Fired = the talisman that went off in the last round (shown in the round banner).
@@ -396,7 +396,9 @@ public sealed class Objective
     public required string Kind { get; set; }
     public required string Name { get; set; }
     public required string Task { get; set; }
-    // season_matches, season_wins, matches_today, wins_today, login, promotions
+    // A key from RealmEndpoints.Metrics: season_matches, season_wins, matches_today, wins_today, login, promotions,
+    // shade_duels_today, friend_duels_season, gauntlet_floors_today, gauntlet_best_season, gauntlet_best_ever,
+    // best_win_streak, items_owned, talismans_owned, level, missions_claimed_today
     public required string Metric { get; set; }
     public int Target { get; set; } = 1;
     // once, daily, or season

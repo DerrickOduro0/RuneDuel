@@ -272,9 +272,10 @@ public static class ContentStore
         foreach (var talisman in talismans.Where(x => !existingTalismans.Contains(x.Key)))
             db.Talismans.Add(talisman);
 
-        if (!db.Objectives.Any())
+        // Objectives are added by key, so new ones reach servers that already have the first set.
         {
-            db.Objectives.AddRange(
+            var objectives = new[]
+            {
                 new Objective { Key = "first-steps", Kind = "quest", Name = "First steps", Task = "Play 1 ranked match", Metric = "season_matches", Target = 1, Repeat = "season", RewardCoins = 50, SortOrder = 0 },
                 new Objective { Key = "first-victory", Kind = "quest", Name = "First victory", Task = "Win 1 ranked match", Metric = "season_wins", Target = 1, Repeat = "season", RewardCoins = 75, SortOrder = 1 },
                 new Objective { Key = "arena-regular", Kind = "quest", Name = "Arena regular", Task = "Complete 3 ranked matches", Metric = "season_matches", Target = 3, Repeat = "season", RewardCoins = 100, SortOrder = 2 },
@@ -284,7 +285,26 @@ public static class ContentStore
                 new Objective { Key = "daily-trio", Kind = "mission", Name = "Three duels", Task = "Finish 3 matches today", Metric = "matches_today", Target = 3, Repeat = "daily", RewardCoins = 90, SortOrder = 12 },
                 new Objective { Key = "daily-login", Kind = "reward", Name = "Daily login", Task = "Visit the realm today", Metric = "login", Target = 1, Repeat = "daily", RewardCoins = 25, SortOrder = 20 },
                 new Objective { Key = "season-milestone", Kind = "reward", Name = "Season milestone", Task = "Complete 10 matches this season", Metric = "season_matches", Target = 10, Repeat = "season", RewardGems = 10, SortOrder = 21 },
-                new Objective { Key = "league-promotion", Kind = "reward", Name = "League promotion", Task = "Climb out of the Apprentice league", Metric = "promotions", Target = 1, Repeat = "once", RewardCoins = 200, SortOrder = 22 });
+                new Objective { Key = "league-promotion", Kind = "reward", Name = "League promotion", Task = "Climb out of the Apprentice league", Metric = "promotions", Target = 1, Repeat = "once", RewardCoins = 200, SortOrder = 22 },
+                // Season quests beyond ranked play.
+                new Objective { Key = "gauntlet-climber", Kind = "quest", Name = "Gauntlet climber", Task = "Clear 4 floors of the Shade Gauntlet in one run", Metric = "gauntlet_best_season", Target = 4, Repeat = "season", RewardCoins = 150, SortOrder = 4 },
+                new Objective { Key = "friendly-rivals", Kind = "quest", Name = "Friendly rivals", Task = "Finish 3 friend duels", Metric = "friend_duels_season", Target = 3, Repeat = "season", RewardCoins = 120, SortOrder = 5 },
+                new Objective { Key = "arena-veteran", Kind = "quest", Name = "Arena veteran", Task = "Win 15 ranked matches", Metric = "season_wins", Target = 15, Repeat = "season", RewardCoins = 400, RewardGems = 10, SortOrder = 6 },
+                // Daily missions.
+                new Objective { Key = "daily-shade", Kind = "mission", Name = "Shade sparring", Task = "Fight the Shade twice today (practice or Gauntlet)", Metric = "shade_duels_today", Target = 2, Repeat = "daily", RewardCoins = 40, SortOrder = 13 },
+                new Objective { Key = "daily-gauntlet", Kind = "mission", Name = "Into the Gauntlet", Task = "Clear 3 Gauntlet floors today", Metric = "gauntlet_floors_today", Target = 3, Repeat = "daily", RewardCoins = 60, SortOrder = 14 },
+                // Rewards: milestones and the daily sweep.
+                new Objective { Key = "daily-sweep", Kind = "reward", Name = "Daily sweep", Task = "Claim 3 daily missions today", Metric = "missions_claimed_today", Target = 3, Repeat = "daily", RewardGems = 3, SortOrder = 23 },
+                new Objective { Key = "hot-streak", Kind = "reward", Name = "Hot streak", Task = "Win 3 duels in a row", Metric = "best_win_streak", Target = 3, Repeat = "once", RewardCoins = 200, RewardGems = 5, SortOrder = 24 },
+                new Objective { Key = "crown-breaker", Kind = "reward", Name = "Crown breaker", Task = "Clear all 8 floors of the Shade Gauntlet", Metric = "gauntlet_best_ever", Target = 8, Repeat = "once", RewardCoins = 500, RewardGems = 15, SortOrder = 25 },
+                new Objective { Key = "collector", Kind = "reward", Name = "Collector", Task = "Own 10 pieces of gear", Metric = "items_owned", Target = 10, Repeat = "once", RewardCoins = 150, SortOrder = 26 },
+                new Objective { Key = "talisman-keeper", Kind = "reward", Name = "Talisman keeper", Task = "Own 3 talismans", Metric = "talismans_owned", Target = 3, Repeat = "once", RewardGems = 5, SortOrder = 27 },
+                new Objective { Key = "seasoned-mage", Kind = "reward", Name = "Seasoned mage", Task = "Reach level 5", Metric = "level", Target = 5, Repeat = "once", RewardCoins = 100, RewardGems = 5, SortOrder = 28 },
+                new Objective { Key = "master-mage", Kind = "reward", Name = "Master mage", Task = "Reach level 10", Metric = "level", Target = 10, Repeat = "once", RewardCoins = 250, RewardGems = 10, SortOrder = 29 }
+            };
+            var existingObjectives = db.Objectives.Select(x => x.Key).ToHashSet();
+            foreach (var objective in objectives.Where(x => !existingObjectives.Contains(x.Key)))
+                db.Objectives.Add(objective);
         }
 
         if (!db.StoryChapters.Any())

@@ -160,6 +160,38 @@ public static class RealmEndpoints
             return Results.Ok(await BuildRealm(db, player, $"{objective.Name} claimed: {RewardLabel(objective)}."));
         }).RequireAuthorization();
 
+        // Claims every finished objective at once (optionally one kind: quest, mission or reward).
+        // Claiming missions can finish another objective (the daily sweep), so it goes round until nothing new is ready.
+        app.MapPost("/api/v1/realm/objectives/claim-all", async (string? kind, ClaimsPrincipal user, RuneDbContext db, ServerSettings server) =>
+        {
+            var player = await CurrentPlayer(user, db);
+            if (player is null) return NotFound();
+            await EnsureRealm(db, player, server);
+            var objectives = await db.Objectives.Where(x => kind == null || x.Kind == kind).OrderBy(x => x.SortOrder).ToListAsync();
+            int coins = 0, gems = 0, count = 0;
+            for (var pass = 0; pass < 3; pass++)
+            {
+                var metrics = await Metrics(db, player);
+                var claimed = await db.ObjectiveClaims.Where(x => x.PlayerId == player.Id).Select(x => new { x.ObjectiveKey, x.PeriodKey }).ToListAsync();
+                var ready = objectives.Where(o => metrics.GetValueOrDefault(o.Metric) >= o.Target
+                    && !claimed.Any(c => c.ObjectiveKey == o.Key && c.PeriodKey == PeriodKey(o.Repeat))).ToList();
+                if (ready.Count == 0) break;
+                foreach (var o in ready)
+                {
+                    player.Coins += o.RewardCoins;
+                    player.Gems += o.RewardGems;
+                    coins += o.RewardCoins;
+                    gems += o.RewardGems;
+                    count++;
+                    db.ObjectiveClaims.Add(new ObjectiveClaim { Id = Guid.NewGuid(), PlayerId = player.Id, ObjectiveKey = o.Key, PeriodKey = PeriodKey(o.Repeat) });
+                }
+                await db.SaveChangesAsync();
+            }
+            if (count == 0) return Error("nothing_ready", "Nothing is ready to claim yet.", 400);
+            var total = string.Join(" + ", new[] { coins > 0 ? $"{coins} coins" : null, gems > 0 ? $"{gems} gems" : null }.Where(x => x is not null));
+            return Results.Ok(await BuildRealm(db, player, $"{count} reward{(count == 1 ? "" : "s")} claimed: {total}."));
+        }).RequireAuthorization();
+
         app.MapPost("/api/v1/realm/messages/{id:guid}/read", async (Guid id, ClaimsPrincipal user, RuneDbContext db) =>
         {
             var player = await CurrentPlayer(user, db);
@@ -267,11 +299,12 @@ public static class RealmEndpoints
                 var claimed = claims.Any(c => c.ObjectiveKey == o.Key && c.PeriodKey == PeriodKey(o.Repeat));
                 return new
                 {
-                    o.Key, o.Kind, o.Name, o.Task, o.Repeat, progress, o.Target,
+                    o.Key, o.Kind, o.Name, o.Task, o.Repeat, progress, o.Target, o.RewardCoins, o.RewardGems,
                     reward = RewardLabel(o),
                     state = claimed ? "claimed" : progress >= o.Target ? "ready" : "progress"
                 };
             }),
+            objectiveResets = Resets(),
             messages = messages.Select(m => new { m.Id, m.Sender, m.Subject, m.Body, m.CreatedAtUtc, read = m.ReadAtUtc is not null }),
             story = new
             {
@@ -283,21 +316,54 @@ public static class RealmEndpoints
         };
     }
 
+    // Every number an objective can track. Objective.Metric names one of these keys.
     private static async Task<Dictionary<string, int>> Metrics(RuneDbContext db, Player player)
     {
-        var today = DateTime.UtcNow.Date;
-        var finishedToday = await db.CombatMatches.AsNoTracking()
-            .Where(x => (x.PlayerAId == player.Id || x.PlayerBId == player.Id) && x.CompletedAtUtc != null && x.CompletedAtUtc >= today && x.ShadeDifficulty == null && x.Mode != DuelMode.Friend)
-            .Select(x => x.WinnerId)
+        var now = DateTime.UtcNow;
+        var today = now.Date;
+        var seasonStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var recent = await db.CombatMatches.AsNoTracking()
+            .Where(x => (x.PlayerAId == player.Id || x.PlayerBId == player.Id) && x.CompletedAtUtc != null && x.CompletedAtUtc >= seasonStart)
+            .Select(x => new { x.WinnerId, x.CompletedAtUtc, x.ShadeDifficulty, x.Mode })
             .ToListAsync();
+        var pvpToday = recent.Where(x => x.CompletedAtUtc >= today && x.ShadeDifficulty == null && x.Mode != DuelMode.Friend).ToList();
+        var runs = await db.GauntletRuns.AsNoTracking()
+            .Where(x => x.PlayerId == player.Id && x.StartedAtUtc >= seasonStart)
+            .Select(x => new { x.StartedAtUtc, x.FloorsCleared })
+            .ToListAsync();
+        var bestRunEver = await db.GauntletRuns.Where(x => x.PlayerId == player.Id).Select(x => (int?)x.FloorsCleared).MaxAsync() ?? 0;
+        var todayKey = today.ToString("yyyy-MM-dd");
+        var missionKeys = await db.Objectives.Where(x => x.Kind == "mission").Select(x => x.Key).ToListAsync();
         return new Dictionary<string, int>
         {
             ["season_matches"] = player.SeasonMatches,
             ["season_wins"] = player.SeasonWins,
-            ["matches_today"] = finishedToday.Count,
-            ["wins_today"] = finishedToday.Count(x => x == player.Id),
+            ["matches_today"] = pvpToday.Count,
+            ["wins_today"] = pvpToday.Count(x => x.WinnerId == player.Id),
             ["login"] = 1,
-            ["promotions"] = Math.Max(0, 10 - player.League)
+            ["promotions"] = Math.Max(0, 10 - player.League),
+            // Shade duels: practice and Gauntlet floors alike.
+            ["shade_duels_today"] = recent.Count(x => x.CompletedAtUtc >= today && x.ShadeDifficulty != null),
+            ["friend_duels_season"] = recent.Count(x => x.Mode == DuelMode.Friend),
+            ["gauntlet_floors_today"] = runs.Where(x => x.StartedAtUtc >= today).Sum(x => x.FloorsCleared),
+            ["gauntlet_best_season"] = runs.Select(x => x.FloorsCleared).DefaultIfEmpty(0).Max(),
+            ["gauntlet_best_ever"] = bestRunEver,
+            ["best_win_streak"] = player.BestWinStreak,
+            ["items_owned"] = await db.PlayerItems.CountAsync(x => x.PlayerId == player.Id),
+            ["talismans_owned"] = await db.PlayerTalismans.CountAsync(x => x.PlayerId == player.Id),
+            ["level"] = Progression.LevelFor(player.Xp),
+            ["missions_claimed_today"] = await db.ObjectiveClaims.CountAsync(x => x.PlayerId == player.Id && x.PeriodKey == todayKey && missionKeys.Contains(x.ObjectiveKey))
+        };
+    }
+
+    // When daily and seasonal objectives start over: the next UTC midnight and the first of next month (when the Wheel turns).
+    private static object Resets()
+    {
+        var now = DateTime.UtcNow;
+        return new
+        {
+            dailyUtc = now.Date.AddDays(1),
+            seasonUtc = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(1)
         };
     }
 

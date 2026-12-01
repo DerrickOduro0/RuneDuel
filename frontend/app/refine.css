@@ -297,6 +297,46 @@ h1,h2,h3{font-family:var(--r-ui);font-weight:700;letter-spacing:-.01em}
 .objective p{margin:0!important}
 .objective-reward{font-weight:700!important;color:var(--r-gold)!important}
 .objective.is-claimed{opacity:.6}
+
+/* Quest board: summary strip, then one row per objective. */
+.quest-board{display:grid;gap:12px;max-width:920px}
+.quest-summary{display:flex!important;align-items:center;gap:16px;flex-wrap:wrap}
+.quest-summary-text{display:grid;gap:4px;flex:1 1 180px;min-width:0}
+.quest-summary-text strong{font:700 15px var(--r-ui);color:var(--r-text)}
+.quest-summary-text .muted{font-size:12.5px}
+.quest-timers{display:grid;gap:4px;font-size:12px;color:var(--r-mute)}
+.quest-timers span{display:inline-flex;align-items:center;gap:6px}
+.home-world .quest-summary .quest-claim-all{width:auto;min-width:140px;margin:0}
+.quest-reward{display:inline-flex;align-items:center;gap:8px;font:700 13px var(--r-ui);white-space:nowrap}
+.quest-reward>span{display:inline-flex;align-items:center;gap:4px}
+.quest-reward .is-coin{color:#f2c66e}
+.quest-reward .is-gem{color:#9fb6ff}
+.quest-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.quest-row{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 14px;border-radius:var(--r-radius-sm);background:var(--r-raised);border:1px solid var(--r-line)}
+.quest-row.is-ready{border-color:var(--r-gold-2);background:linear-gradient(90deg,var(--r-gold-soft),var(--r-raised) 60%)}
+.quest-row.is-claimed{opacity:.55}
+.quest-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:10px;background:var(--r-raised-2);color:var(--r-mute);overflow:hidden}
+.quest-row.is-ready .quest-icon{color:var(--r-gold)}
+.quest-row.is-claimed .quest-icon{color:var(--r-green)}
+.quest-icon .quest-pic{width:100%;height:100%;margin:0;object-fit:cover}
+.quest-main{display:grid;gap:4px;min-width:0}
+.quest-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.quest-title h4{margin:0;font:700 14.5px var(--r-ui);color:var(--r-text)}
+.quest-tag{font:700 9.5px var(--r-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--r-faint);padding:2px 6px;border:1px solid var(--r-line-2);border-radius:4px}
+.quest-task{margin:0;font-size:13px;color:var(--r-mute)}
+.quest-progress{display:flex;align-items:center;gap:10px;max-width:360px}
+.home-world .quest-progress .objective-bar{flex:1;margin:0!important}
+.quest-count{font:700 12px var(--r-ui);color:var(--r-mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.quest-side{display:grid;justify-items:end;gap:8px}
+.home-world .quest-side button{width:auto;min-width:88px;margin:0;padding:7px 16px}
+.quest-done{display:inline-flex;align-items:center;gap:4px;font:700 12px var(--r-ui);color:var(--r-green)}
+@media (max-width:600px){
+  .quest-summary{gap:10px}
+  .home-world .quest-summary .quest-claim-all{flex:1 1 100%}
+  .quest-row{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:10px}
+  .quest-icon{width:40px;height:40px}
+  .quest-side{grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center}
+}
 .letters{display:grid;gap:10px}
 .home-world .rank-line{padding:10px 0;border-bottom:1px solid var(--r-line);font-size:13.5px}
 
