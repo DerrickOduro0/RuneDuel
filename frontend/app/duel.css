@@ -1,0 +1,74 @@
+/* ---------- The duel in the new look ----------
+   Loaded last. Our dark theme with white trim, like the top and bottom bars. Break, Flow and Bind keep their
+   colours (red, teal, purple) because they carry meaning; everything else is charcoal glass and white. */
+
+/* top: round icon buttons with a white ring, a quiet title */
+.duel .duel-top .hud-icon,.duel .hud-icon{width:42px!important;height:42px!important;border-radius:50%!important;padding:0!important;
+  background:rgba(12,15,20,.72)!important;border:1px solid rgba(255,255,255,.28)!important;color:#f4f6fa!important;box-shadow:0 4px 10px rgba(0,0,0,.45)!important;font-size:1rem!important;text-shadow:none!important}
+.duel .duel-top .hud-icon:active{transform:scale(.95)!important}
+.duel .duel-title .eyebrow{color:#aab3c2!important;letter-spacing:.16em}
+.duel .duel-title strong{color:#f4f6fa!important;font-family:var(--r-display,Cinzel,serif)!important;letter-spacing:.06em}
+.duel .combat-class-badge{display:none!important}
+
+/* health plates: charcoal glass with a thin white line, slimmer bars */
+.duel .hud-plate{background:linear-gradient(160deg,rgba(28,34,43,.92),rgba(14,17,22,.92))!important;border:1px solid rgba(255,255,255,.18)!important;border-radius:12px!important;box-shadow:0 6px 16px rgba(0,0,0,.45)!important}
+.duel .hud-plate .hud-name{color:#f4f6fa!important;font-family:var(--r-display,Cinzel,serif)!important;letter-spacing:.02em}
+.duel .hud-plate .hud-sub{color:#aab3c2!important;font-family:var(--r-ui,Manrope,sans-serif)!important}
+.duel .hp-bar{height:16px!important;border-radius:8px!important;background:rgba(255,255,255,.07)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)!important}
+.duel .player-hud .hp-fill{background:linear-gradient(180deg,#9fb4ff,#5b7cfa 60%,#3b56c9)!important}
+.duel .opponent-hud .hp-fill{background:linear-gradient(180deg,#f19a86,#d9573f 60%,#9a2e1e)!important}
+.duel .hp-text{font:800 11px var(--r-ui,Manrope,sans-serif)!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.duel .mana-gem{border-color:rgba(255,255,255,.35)!important;background:rgba(255,255,255,.08)!important}
+.duel .mana-gem.is-full{background:radial-gradient(circle at 35% 35%,#ffffff,#b9a3ff 45%,#6a4fd0)!important;border-color:#ffffff!important;box-shadow:0 0 6px rgba(185,163,255,.8)!important}
+.duel .shield-badge svg{fill:rgba(255,255,255,.08)!important;stroke:rgba(255,255,255,.45)!important}
+.duel .shield-badge.is-up svg{fill:#5b7cfa!important;stroke:#ffffff!important}
+.duel .shield-badge b{color:#f4f6fa!important}
+
+/* spell cards: white-trimmed glass, the spell's name first */
+.duel .rune-card{background:linear-gradient(170deg,rgba(28,34,43,.94),rgba(14,17,22,.94))!important;border:1px solid rgba(255,255,255,.18)!important;border-bottom-width:1px!important;border-radius:14px!important;box-shadow:0 8px 20px rgba(0,0,0,.45)!important}
+.duel .rune-card.mine{box-shadow:0 0 0 1px rgba(255,255,255,.35),0 8px 20px rgba(0,0,0,.45)!important}
+.duel .rune-card-who{color:#aab3c2!important;letter-spacing:.18em!important}
+.duel .rune-card-spell{color:#ffffff!important;font-family:var(--r-display,Cinzel,serif)!important;font-size:1.02rem!important;text-shadow:0 0 10px rgba(255,255,255,.18)}
+.duel .rune-card-rune{color:#c9cfd8!important;font-size:.92rem!important}
+.duel .rune-card-form{color:#c9cfd8!important;font-size:.78rem!important}
+.duel .rune-card-blurb{color:#aab3c2!important}
+.duel .shape-tray button{background:rgba(12,15,20,.6)!important;border:1px solid rgba(255,255,255,.35)!important;color:#f4f6fa!important;border-radius:10px!important;box-shadow:none!important}
+.duel .shape-tray button b{color:#c9cfd8!important}
+.duel .shape-tray button:disabled{opacity:.4!important;border-color:rgba(255,255,255,.18)!important}
+.duel .shape-tray button:not(:disabled):active{background:rgba(255,255,255,.12)!important}
+.duel .opp-tray{color:#aab3c2}
+
+/* the ring: state colours kept, white rings and a white +2 */
+.duel .ring-node{box-shadow:0 0 0 2px rgba(255,255,255,.55),0 6px 16px rgba(0,0,0,.5)!important}
+.duel .ring-node[aria-pressed=true]{box-shadow:0 0 0 3px #ffffff,0 0 22px rgba(255,255,255,.45)!important}
+.duel .ring-node b{color:#ffffff!important;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.duel .ring-bonus{display:block!important;background:#ffffff!important;color:#0b0e13!important;font:800 11px var(--r-ui,Manrope,sans-serif)!important;box-shadow:0 0 0 2px #0b0e13!important}
+
+/* the help line at the bottom */
+.duel .duel-tip{background:rgba(12,15,20,.82)!important;border:1px solid rgba(255,255,255,.18)!important;color:#e8ebf0!important;box-shadow:0 6px 16px rgba(0,0,0,.45)!important}
+.duel .duel-tip-label{background:#ffffff!important;color:#0b0e13!important;text-shadow:none!important}
+
+/* the round result */
+.duel .round-banner{background:linear-gradient(180deg,rgba(28,34,43,.97),rgba(14,17,22,.97))!important;border:1px solid rgba(255,255,255,.3)!important;color:#f4f6fa!important;box-shadow:0 12px 30px rgba(0,0,0,.6)!important}
+.duel .round-banner small{color:#c9cfd8!important}
+
+/* ---- an effect that just landed flashes on the mage it hit ---- */
+.duel .duelist.fx-flash{position:relative}
+.duel .duelist.fx-flash::after{content:"";position:absolute;inset:6% 10% 4%;border-radius:50%;pointer-events:none;mix-blend-mode:screen;animation:fx-flash 1.3s ease-out forwards}
+.duel .fx-flash-burn::after{background:radial-gradient(ellipse at 50% 70%,rgba(255,140,60,.75),rgba(255,80,30,.25) 45%,transparent 70%)}
+.duel .fx-flash-chill::after{background:radial-gradient(ellipse at 50% 55%,rgba(170,220,255,.7),rgba(110,170,255,.25) 45%,transparent 70%)}
+.duel .fx-flash-freeze::after{background:radial-gradient(ellipse at 50% 55%,rgba(225,245,255,.9),rgba(150,210,255,.35) 45%,transparent 70%)}
+.duel .fx-flash-hex::after,.duel .fx-flash-mark::after{background:radial-gradient(ellipse at 50% 50%,rgba(190,140,255,.75),rgba(130,80,230,.25) 45%,transparent 70%)}
+.duel .fx-flash-wither::after,.duel .fx-flash-seed::after{background:radial-gradient(ellipse at 50% 70%,rgba(170,210,90,.65),rgba(110,150,50,.2) 45%,transparent 70%)}
+.duel .fx-flash-regen::after{background:radial-gradient(ellipse at 50% 60%,rgba(120,240,170,.7),rgba(60,190,120,.2) 45%,transparent 70%)}
+.duel .fx-flash-freeze .mage{filter:saturate(.5) brightness(1.15) hue-rotate(170deg)!important;transition:filter .3s}
+@keyframes fx-flash{0%{opacity:0;transform:scale(.7)}18%{opacity:1;transform:scale(1.05)}100%{opacity:0;transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.duel .duelist.fx-flash::after{animation:none;opacity:0}}
+:root[data-reduce-motion=on] .duel .duelist.fx-flash::after{animation:none;opacity:0}
+
+/* shorter phones: spell names keep to one line, the figures give a little room so the help line fits */
+@media (max-width:760px) and (max-height:800px){
+  .duel{--mh:14vh!important}
+  .duel .rune-card-spell{font-size:.88rem!important;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .duel .rune-card-dice{transform:scale(.9);margin:-4px 0}
+}

@@ -71,6 +71,11 @@ export const faceOf = (list, value) => {
 
 export const MAX_HP = 30;
 
+// Vibrates the phone (Android browsers and installed apps). Does nothing where vibration is not supported.
+export function buzz(pattern) {
+  try { if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(pattern); } catch { /* not allowed here */ }
+}
+
 export const MAX_SHIELD = 8;
 
 // The lasting rune effects on a mage (Burn, Chill, Soul...). Each badge carries its rule as a tooltip.
@@ -315,6 +320,8 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
   // The short result shown over the ring after each round.
   const [banner, setBanner] = useState(null);
   const [shake, setShake] = useState("");
+  // Effects that just landed on each side this round (burn, chill, freeze, hex, regen...), for a short flash.
+  const [fxFlash, setFxFlash] = useState({ me: "", opp: "" });
   const [infoOpen, setInfoOpen] = useState("");
   const pendingTimer = useRef(null);
   const playing = useRef(false);
@@ -384,6 +391,18 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
       const fired = [next.myTalisman?.firedLastRound && `Your ${next.myTalisman.name}`, next.opponentTalisman?.firedLastRound && `${next.opponent}'s ${next.opponentTalisman.name}`].filter(Boolean);
       setBanner({ id: next.turn, clash, mineState, theirState, spells, detail: parts.join(" · ") || "No damage", fired });
       if (!settings.reduceMotion && Math.max(dealt, taken) >= 6) setShake(dealt >= taken ? "opp" : "me");
+      // A newly landed effect flashes on the mage it landed on; the strongest one wins.
+      const landed = (was, now) => {
+        const had = new Set((was || []).map((e) => e.key));
+        const fresh = (now || []).map((e) => e.key).filter((k) => !had.has(k));
+        return ["freeze", "burn", "chill", "hex", "mark", "wither", "regen", "seed"].find((k) => fresh.includes(k)) || "";
+      };
+      setFxFlash({ me: landed(before.myEffects, next.myEffects), opp: landed(before.opponentEffects, next.opponentEffects) });
+      // A short buzz on a phone for a big hit taken, and for the end of the duel. Off with Reduce motion.
+      if (!settings.reduceMotion) {
+        if (next.status === "finished") buzz(next.winner === "me" ? [60, 50, 120] : next.draw ? [80] : [220]);
+        else if (taken >= 5) buzz(taken >= 8 ? [50, 40, 70] : [40]);
+      }
       setHit(iHit ? "opp" : theyHit ? "me" : "");
       setAnim({ me: theyHit ? "hit" : iHit || next.myShield > before.myShield ? "cast" : "idle", opp: iHit ? "hit" : theyHit ? "cast" : "idle" });
       const flying = [];
@@ -393,7 +412,7 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
       shownRef.current = next;
       setShown(next);
     }, 450);
-    later(() => { setEffects([]); setHit(""); setBolts([]); setShake(""); setAnim({ me: "idle", opp: "idle" }); }, 1900);
+    later(() => { setEffects([]); setHit(""); setBolts([]); setShake(""); setFxFlash({ me: "", opp: "" }); setAnim({ me: "idle", opp: "idle" }); }, 1900);
     later(() => setBanner(null), next.status === "finished" ? 1900 : 2700);
     if (next.status === "finished") {
       later(() => { playing.current = false; setSubmitted(false); setState(""); }, 1900);
@@ -586,7 +605,7 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
     </header>
 
     <div className="duel-stage">
-      <div className={`duelist duelist-me ${hit === "me" ? "is-hit" : ""}`}>
+      <div className={`duelist duelist-me ${hit === "me" ? "is-hit" : ""} ${fxFlash.me ? `fx-flash fx-flash-${fxFlash.me}` : ""}`}>
         <MageFigure cls={combat.myClass} pose={finished && shown.winner === "opponent" ? "down" : finished && shown.winner === "me" ? "win" : anim.me} />
         <button type="button" className="duelist-tap" aria-label="Your class rule and gear" aria-expanded={infoOpen === "me"} onClick={() => setInfoOpen((v) => (v === "me" ? "" : "me"))} />
         {infoOpen === "me" && <div className="duelist-info is-pop" role="dialog"><b>{combat.myClass}</b><span>{combat.myCoreRule}</span><StatChips stats={combat.myGear} attributes={content?.attributes} compact /></div>}
@@ -651,7 +670,7 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
         {!finished && <p className="duel-tip" aria-live="polite"><span className="duel-tip-label">{pending || submitted ? "STATE" : "READ"}</span><span>{hint}</span></p>}
         {bolts.map((bolt) => <i key={bolt.id} className={`bolt bolt-from-${bolt.from} bolt-${String(bolt.cls).toLowerCase()}`} aria-hidden="true" />)}
       </div>
-      <div className={`duelist duelist-opp ${hit === "opp" ? "is-hit" : ""}`}>
+      <div className={`duelist duelist-opp ${hit === "opp" ? "is-hit" : ""} ${fxFlash.opp ? `fx-flash fx-flash-${fxFlash.opp}` : ""}`}>
         <MageFigure cls={combat.opponentClass} art={combat.practice ? "shade" : undefined} flip pose={finished && shown.winner === "me" ? "down" : finished && shown.winner === "opponent" ? "win" : anim.opp} />
         <button type="button" className="duelist-tap" aria-label={`${combat.opponent}'s class rule and gear`} aria-expanded={infoOpen === "opp"} onClick={() => setInfoOpen((v) => (v === "opp" ? "" : "opp"))} />
         {infoOpen === "opp" && <div className="duelist-info is-pop" role="dialog"><b>{combat.opponentClass}</b><span>{combat.opponentCoreRule}</span><StatChips stats={combat.opponentGear} attributes={content?.attributes} compact /></div>}
