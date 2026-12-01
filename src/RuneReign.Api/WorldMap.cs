@@ -25,17 +25,17 @@ public static class WorldMap
     // Library, Old Shrine and Tavern are not in that picture, so they start hidden.
     public static readonly WorldBuilding[] Defaults =
     [
-        new("tower", "The Tower", "tower", 506, 212, 340),
+        new("tower", "The Tower", "tower", 506, 224, 340),
         new("library", "Library", "codex", 215, 435, 220, Hidden: true),
-        new("hall", "Hall of Fame", "rankings", 514, 499, 260),
+        new("hall", "Hall of Fame", "rankings", 514, 511, 260),
         new("shrine", "Old Shrine", "story", 500, 546, 190, Hidden: true),
-        new("training", "Training Ground", "practice", 842, 629, 200),
-        new("forge", "Forge", "forge", 248, 423, 250),
-        new("market", "Market", "shop", 226, 629, 260),
+        new("training", "Training Ground", "practice", 842, 641, 200),
+        new("forge", "Forge", "forge", 248, 435, 250),
+        new("market", "Market", "shop", 226, 641, 260),
         new("tavern", "Tavern", "friends", 225, 812, 230, Hidden: true),
-        new("quests", "Quest Board", "quests", 838, 857, 170),
-        new("armory", "Armory", "inventory", 292, 842, 210),
-        new("arena", "Arena", "arena", 830, 471, 360)
+        new("quests", "Quest Board", "quests", 838, 869, 170),
+        new("armory", "Armory", "inventory", 292, 854, 210),
+        new("arena", "Arena", "arena", 830, 483, 360)
     ];
 
     public static WorldLayout Load(RuneDbContext db)

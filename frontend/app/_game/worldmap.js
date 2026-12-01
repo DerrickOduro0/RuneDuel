@@ -11,17 +11,17 @@ import "../worldmap.css";
 export const DEFAULT_WORLD = {
   width: 1000, height: 1000,
   buildings: [
-    { key: "tower", name: "The Tower", opens: "tower", x: 506, y: 212, size: 340 },
+    { key: "tower", name: "The Tower", opens: "tower", x: 506, y: 224, size: 340 },
     { key: "library", name: "Library", opens: "codex", x: 215, y: 435, size: 220, hidden: true },
-    { key: "hall", name: "Hall of Fame", opens: "rankings", x: 514, y: 499, size: 260 },
+    { key: "hall", name: "Hall of Fame", opens: "rankings", x: 514, y: 511, size: 260 },
     { key: "shrine", name: "Old Shrine", opens: "story", x: 500, y: 546, size: 190, hidden: true },
-    { key: "training", name: "Training Ground", opens: "practice", x: 842, y: 629, size: 200 },
-    { key: "forge", name: "Forge", opens: "forge", x: 248, y: 423, size: 250 },
-    { key: "market", name: "Market", opens: "shop", x: 226, y: 629, size: 260 },
+    { key: "training", name: "Training Ground", opens: "practice", x: 842, y: 641, size: 200 },
+    { key: "forge", name: "Forge", opens: "forge", x: 248, y: 435, size: 250 },
+    { key: "market", name: "Market", opens: "shop", x: 226, y: 641, size: 260 },
     { key: "tavern", name: "Tavern", opens: "friends", x: 225, y: 812, size: 230, hidden: true },
-    { key: "quests", name: "Quest Board", opens: "quests", x: 838, y: 857, size: 170 },
-    { key: "armory", name: "Armory", opens: "inventory", x: 292, y: 842, size: 210 },
-    { key: "arena", name: "Arena", opens: "arena", x: 830, y: 471, size: 360 }
+    { key: "quests", name: "Quest Board", opens: "quests", x: 838, y: 869, size: 170 },
+    { key: "armory", name: "Armory", opens: "inventory", x: 292, y: 854, size: 210 },
+    { key: "arena", name: "Arena", opens: "arena", x: 830, y: 483, size: 360 }
   ]
 };
 
