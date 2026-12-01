@@ -49,6 +49,7 @@ export function ArenaScreen({ profile, content, contentError, onRetryContent, on
 
         {ranked && <RankedCard mode={ranked} profile={profile} busy={busy} busyTitle={busyTitle} onFind={() => find(ranked)} />}
 
+        {pvp.length > 0 && <h2 className="bt-section">More duels</h2>}
         {pvp.length > 0 && <div className="bt-tiles">
           {pvp.map((mode) => <ModeTile key={mode.key} mode={mode} disabled={!mode.live || busy} title={!mode.live ? "Locked" : busyTitle} onClick={() => find(mode)} />)}
         </div>}

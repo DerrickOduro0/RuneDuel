@@ -102,12 +102,12 @@ export function WorldRail({ onNavigate }) {
   </aside>;
 }
 
-// The one main navigation. Settings, mail and log out live in the top bar; Missions and Rewards sit
-// under Quests; class lore is reached from the Character screen.
-export const NAV_GROUP = { missions: "quests", rewards: "quests", characters: "inventory" };
+// The one main navigation. Settings, mail and log out live in the top bar; class lore is reached from the
+// Character screen. Quests are not here: the Quest Board on the world map and the Rewards button open them.
+export const NAV_GROUP = { characters: "inventory" };
 
 export function WorldBottomNav({ active, onNavigate }) {
-  const items = [["quests", "Quests"], ["inventory", "Character"], ["shop", "Market"], ["rankings", "Ranks"]];
+  const items = [["inventory", "Character"], ["shop", "Market"], ["rankings", "Ranks"]];
   active = NAV_GROUP[active] || active;
   return <nav className="world-bottom-nav hud-bar" aria-label="Main navigation">
     {items.map(([key, label]) => <button type="button" key={key} className={`hud-bar-item ${active === key ? "selected" : ""}`} aria-current={active === key ? "page" : undefined} onClick={() => onNavigate(key)}>
