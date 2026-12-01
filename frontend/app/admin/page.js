@@ -27,7 +27,7 @@ async function call(path, options = {}) {
 }
 
 const TABS = [
-  ["overview", "Overview"], ["maintenance", "Maintenance"], ["players", "Players"], ["matches", "Matches"], ["world", "World"], ["art", "Pictures"], ["items", "Items"], ["talismans", "Talismans"], ["forge", "Forge"],
+  ["overview", "Overview"], ["maintenance", "Maintenance"], ["players", "Players"], ["matches", "Matches"], ["world", "World"], ["tower", "Tower"], ["art", "Pictures"], ["items", "Items"], ["talismans", "Talismans"], ["forge", "Forge"],
   ["attributes", "Attributes"], ["settings", "Game settings"], ["announce", "Announce"]
 ];
 const STATS = ["power", "guard", "vigor", "focus", "grit", "edge", "pierce", "insight", "resolve"];
@@ -90,6 +90,7 @@ export default function AdminPage() {
       {tab === "players" && <Players {...shared} />}
       {tab === "matches" && <Matches {...shared} />}
       {tab === "world" && <WorldAdmin {...shared} />}
+      {tab === "tower" && <TowerAdmin {...shared} />}
       {tab === "art" && <Art {...shared} />}
       {tab === "items" && <Items {...shared} />}
       {tab === "talismans" && <Talismans {...shared} />}
@@ -997,6 +998,129 @@ function WorldAdmin({ notify }) {
           </div>
         </div> : <p className="adm-muted">Tap a building on the map to edit it.</p>}
         <div className="adm-actions"><button disabled={!dirty || saving} onClick={save}>{saving ? "Saving…" : "Save world"}</button></div>
+      </div>
+    </div>
+  </>;
+}
+
+/* ---------- Tower: the floor builder ---------- */
+// Floors 1 to 100. Pick a number to edit that floor, or to build it if it is still "coming soon" in the game.
+// A new floor starts as a copy of the nearest built floor below it, so climbing difficulty is easy to keep.
+const SHADES = { easy: "Easy Shade", hard: "Hard Shade", master: "Master Shade" };
+
+function TowerAdmin({ notify }) {
+  const [data, setData, error] = useLoad("/admin/tower");
+  const [picked, setPicked] = useState(null);
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const byNumber = useMemo(() => new Map((data?.floors || []).map((f) => [f.number, f])), [data]);
+  const nextUnbuilt = data ? (Array.from({ length: data.maxFloors }, (_, i) => i + 1).find((n) => !byNumber.has(n)) ?? null) : null;
+
+  function pick(number) {
+    const floor = byNumber.get(number);
+    setPicked(number);
+    if (floor) { setForm({ ...floor, gear: [...floor.shadeGear], isNew: false }); return; }
+    const below = [...byNumber.values()].filter((f) => f.number < number).sort((a, b) => b.number - a.number)[0];
+    setForm({
+      isNew: true, number, name: "", modifier: "", difficulty: below?.difficulty || "easy",
+      shadeShield: below?.shadeShield || 0, shadeMana: below?.shadeMana || 0, gear: below ? [...below.shadeGear] : data.attributes.map(() => 0),
+      playerHpPenalty: below?.playerHpPenalty || 0, rewardCoins: below?.rewardCoins || 30, rewardGems: below?.rewardGems || 0, rewardMaterials: below?.rewardMaterials || "",
+      clearedBy: 0, duels: 0, wins: 0, copiedFrom: below?.number
+    });
+  }
+  const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
+  const setGear = (i, value) => setForm((f) => ({ ...f, gear: f.gear.map((g, j) => (j === i ? value : g)) }));
+
+  async function save() {
+    setBusy(true);
+    try {
+      const body = {
+        name: form.name, difficulty: form.difficulty, modifier: form.modifier,
+        shadeShield: Number(form.shadeShield) || 0, shadeMana: Number(form.shadeMana) || 0, shadeGear: form.gear.map((g) => Number(g) || 0),
+        playerHpPenalty: Number(form.playerHpPenalty) || 0, rewardCoins: Number(form.rewardCoins) || 0, rewardGems: Number(form.rewardGems) || 0,
+        rewardMaterials: form.rewardMaterials
+      };
+      const d = await call(`/admin/tower/floors/${form.number}`, { method: "PUT", body: JSON.stringify(body) });
+      setData(d);
+      const saved = d.floors.find((f) => f.number === form.number);
+      setForm({ ...saved, gear: [...saved.shadeGear], isNew: false });
+      notify(form.isNew ? `Floor ${form.number} built. Players can climb to it now.` : `Floor ${form.number} saved.`);
+    } catch (e) { notify(e.message, true); }
+    setBusy(false);
+  }
+
+  async function remove() {
+    if (!window.confirm(`Take down floor ${form.number}? It goes back to "coming soon" in the game.`)) return;
+    setBusy(true);
+    try {
+      const d = await call(`/admin/tower/floors/${form.number}`, { method: "DELETE" });
+      setData(d);
+      setForm(null); setPicked(null);
+      notify(`Floor ${form.number} taken down.`);
+    } catch (e) { notify(e.message, true); }
+    setBusy(false);
+  }
+
+  if (error) return <p className="adm-error">{error}</p>;
+  if (!data) return <p className="adm-muted">Loading…</p>;
+  const startHp = form ? Math.max(6, data.maxHp - (Number(form.playerHpPenalty) || 0)) : 0;
+  const materialKeys = new Set(data.materials.map((m) => m.key));
+  const unknown = form ? form.rewardMaterials.split(",").map((x) => x.split(":")[0].trim().toLowerCase()).filter((k) => k && !materialKeys.has(k)) : [];
+  return <>
+    <div className="adm-head"><h2>Tower</h2>
+      <p className="adm-muted">Build the Tower one floor at a time. Floors without a build show as "coming soon" in the game, and players cannot climb past them. First-clear rewards are paid once per player; retries pay only XP. Give a floor a picture on the Pictures tab (Tower floors).</p>
+    </div>
+    <div className="adm-stats small">
+      <div><b>{data.floors.length}/{data.maxFloors}</b><span>Floors built</span></div>
+      <div><b>{data.floors.reduce((n, f) => n + f.duels, 0).toLocaleString()}</b><span>Floor duels fought</span></div>
+      <div><b>{data.floors.reduce((n, f) => n + f.clearedBy, 0).toLocaleString()}</b><span>Floors cleared</span></div>
+    </div>
+    <div className="adm-split">
+      <div className="adm-list">
+        {nextUnbuilt && <button onClick={() => pick(nextUnbuilt)}>Build floor {nextUnbuilt}</button>}
+        <div className="adm-tower-grid" role="list" aria-label="Tower floors">
+          {Array.from({ length: data.maxFloors }, (_, i) => i + 1).map((n) => {
+            const f = byNumber.get(n);
+            return <button key={n} role="listitem" className={`adm-tower-cell ${f ? `is-built is-${f.difficulty}` : ""} ${picked === n ? "on" : ""}`}
+              title={f ? `Floor ${n}: ${f.name}` : `Floor ${n}: coming soon`} onClick={() => pick(n)}>{n}</button>;
+          })}
+        </div>
+        <p className="adm-hint">Gold edge: easy · red: hard · violet: master. Grey floors are not built yet.</p>
+      </div>
+      <div className="adm-editor">
+        {!form && <p className="adm-muted">Pick a floor to edit it, or build the next one.</p>}
+        {form && <>
+          <h3>Floor {form.number}{form.isNew ? " (new)" : ""}{!form.isNew && form.name ? `: ${form.name}` : ""}</h3>
+          {form.isNew && form.copiedFrom && <p className="adm-hint">Started from floor {form.copiedFrom}'s Shade and rewards. Change what this floor needs.</p>}
+          {!form.isNew && <div className="adm-facts small">
+            <div><span>Cleared by</span><b>{form.clearedBy} players</b></div>
+            <div><span>Duels fought</span><b>{form.duels}</b></div>
+            <div><span>Win rate</span><b>{form.duels ? `${Math.round(form.wins * 100 / form.duels)}%` : "—"}</b></div>
+            <div><span>Player starts at</span><b>{startHp} HP</b></div>
+          </div>}
+          <div className="adm-grid">
+            <Field label="Name"><input value={form.name} maxLength={64} onChange={(e) => set("name", e.target.value)} placeholder="The Glass Stair" /></Field>
+            <Field label="Shade"><select value={form.difficulty} onChange={(e) => set("difficulty", e.target.value)}>{data.difficulties.map((d) => <option key={d} value={d}>{SHADES[d] || d}</option>)}</select></Field>
+            <Field label="Rule text players read" wide><textarea rows={2} maxLength={300} value={form.modifier} onChange={(e) => set("modifier", e.target.value)} placeholder="The Shade starts behind a 6-point ward." /></Field>
+            <Field label="Shade's starting ward (0–20)"><input type="number" min="0" max="20" value={form.shadeShield} onChange={(e) => set("shadeShield", e.target.value)} /></Field>
+            <Field label={`Shade's extra mana (0–${data.manaCap})`}><input type="number" min="0" max={data.manaCap} value={form.shadeMana} onChange={(e) => set("shadeMana", e.target.value)} /></Field>
+            <Field label={`Player HP penalty (0–${data.maxPenalty})`}><input type="number" min="0" max={data.maxPenalty} value={form.playerHpPenalty} onChange={(e) => set("playerHpPenalty", e.target.value)} /></Field>
+          </div>
+          <h3 className="adm-sub">Shade's attribute points (0–5 each; capped in duels like a player's gear)</h3>
+          <div className="adm-stat-grid">{data.attributes.map((a, i) => <Field key={a} label={a}><input type="number" min="0" max="5" value={form.gear[i] ?? 0} onChange={(e) => setGear(i, e.target.value)} /></Field>)}</div>
+          <h3 className="adm-sub">First-clear rewards (paid once per player)</h3>
+          <div className="adm-grid">
+            <Field label="Coins"><input type="number" min="0" value={form.rewardCoins} onChange={(e) => set("rewardCoins", e.target.value)} /></Field>
+            <Field label="Gems"><input type="number" min="0" value={form.rewardGems} onChange={(e) => set("rewardGems", e.target.value)} /></Field>
+            <Field label="Materials (key:count, comma separated)" wide><input value={form.rewardMaterials} onChange={(e) => set("rewardMaterials", e.target.value)} placeholder="shade-silk:1, moonstone:1" /></Field>
+          </div>
+          {unknown.length > 0 && <p className="adm-error">Unknown material: {unknown.join(", ")}</p>}
+          <p className="adm-hint">Material keys: {data.materials.map((m) => m.key).join(", ")}</p>
+          <div className="adm-actions">
+            <button disabled={busy || !form.name.trim()} onClick={save}>{form.isNew ? `Build floor ${form.number}` : "Save changes"}</button>
+            {!form.isNew && <button className="ghost" disabled={busy || form.clearedBy > 0} title={form.clearedBy > 0 ? "Players have cleared this floor" : undefined} onClick={remove}>Take down</button>}
+          </div>
+        </>}
       </div>
     </div>
   </>;

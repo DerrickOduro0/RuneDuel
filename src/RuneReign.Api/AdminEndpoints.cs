@@ -214,6 +214,37 @@ public static class AdminEndpoints
             return Results.Ok(new { deleted = key });
         });
 
+        // ---- The Tower: build and edit floors one at a time (1 to 100). Unbuilt floors show as "coming soon". ----
+        admin.MapGet("/tower", async (RuneDbContext db) => Results.Ok(await TowerEndpoints.AdminDto(db)));
+
+        // Builds floor {number} if it does not exist yet, or changes it. A new floor needs a name.
+        admin.MapPut("/tower/floors/{number:int}", async (int number, AdminTowerFloorEdit edit, RuneDbContext db) =>
+        {
+            if (number is < 1 or > Tower.MaxFloors) return Error("invalid_floor", $"Floors are numbered 1 to {Tower.MaxFloors}.", 400);
+            var floor = await db.TowerFloors.FindAsync(number);
+            var isNew = floor is null;
+            floor ??= new TowerFloor { Number = number };
+            var known = (await db.Materials.Select(x => x.Key).ToListAsync()).ToHashSet();
+            var problem = TowerEndpoints.Apply(floor, edit, known);
+            if (problem is not null) return Error("invalid_floor", problem, 400);
+            if (isNew) db.TowerFloors.Add(floor);
+            await db.SaveChangesAsync();
+            return Results.Ok(await TowerEndpoints.AdminDto(db));
+        });
+
+        // Only a floor nobody has cleared can be taken down; it goes back to "coming soon".
+        admin.MapDelete("/tower/floors/{number:int}", async (int number, RuneDbContext db) =>
+        {
+            var floor = await db.TowerFloors.FindAsync(number);
+            if (floor is null) return Error("not_found", "That floor has not been built.", 404);
+            if (await db.TowerClears.AnyAsync(x => x.Floor == number)) return Error("cleared", "Players have cleared this floor, so it cannot be removed. Edit it instead.", 409);
+            db.TowerFloors.Remove(floor);
+            var art = await db.ArtAssets.FindAsync("floor", number.ToString());
+            if (art is not null) { await RemoveStoredFile(db, art.Image); db.ArtAssets.Remove(art); }
+            await db.SaveChangesAsync();
+            return Results.Ok(await TowerEndpoints.AdminDto(db));
+        });
+
         // ---- Materials: name, icon and text (pictures are on the Pictures tab) ----
         admin.MapPut("/materials/{key}", async (string key, AdminMaterialEdit edit, RuneDbContext db) =>
         {

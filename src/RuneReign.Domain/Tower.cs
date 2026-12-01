@@ -1,9 +1,9 @@
 namespace RuneReign.Domain;
 
-// One floor of the Shade Gauntlet: which Shade the player meets and what is stacked against them.
+// One floor of the Tower as the game first ships it. The live floors are rows in the database (TowerFloors),
+// built and edited on the admin page; these are only the starting set, copied in once.
 // ShadeGear uses the equipment order: power, guard, vigor, focus, grit, edge, pierce, insight, resolve.
-// Rewards are paid the moment the floor is cleared, so a later loss never takes them back.
-public sealed record GauntletFloor(
+public sealed record TowerFloorSeed(
     int Number,
     string Name,
     string Difficulty,
@@ -13,22 +13,27 @@ public sealed record GauntletFloor(
     int[]? ShadeGear = null,
     int PlayerHpPenalty = 0,
     int RewardCoins = 0,
+    int RewardGems = 0,
     string RewardMaterials = "");
 
-// The Shade Gauntlet: a fixed ladder of Shade duels that get harder floor by floor.
-//
-// HP between floors: the player's HP carries over from the duel they just won, then they recover
-// HealBetweenFloors (never above MaxHp). Some floors also take HP away before the duel starts.
-// The engine caps HP at 30, so the Shade cannot be given more than 30 HP; it gets shield, mana and gear instead.
-// A loss or a draw ends the run.
-public static class Gauntlet
+// The Tower: a climb of up to 100 Shade duels. Each floor is its own duel at full HP (less the floor's penalty),
+// a floor opens once the one below is cleared, and a cleared floor can be fought again as often as the player likes.
+// First-clear rewards pay out once per floor; retries pay nothing but XP.
+public static class Tower
 {
+    public const int MaxFloors = 100;
     public const int MaxHp = 30;
-    public const int HealBetweenFloors = 8;
-    // A floor's HP penalty never drops the player below this, so a run can always be fought out.
+    // A floor's HP penalty never drops the player below this, so every floor can be fought out.
     public const int MinStartHp = 6;
+    public static readonly string[] Difficulties = [ShadeBot.Easy, ShadeBot.Hard, ShadeBot.Master];
 
-    public static readonly IReadOnlyList<GauntletFloor> Floors =
+    public static int StartHp(int playerHpPenalty) => Math.Clamp(MaxHp - playerHpPenalty, MinStartHp, MaxHp);
+
+    // A floor is open when it is the first, or the floor below it has been cleared.
+    public static bool IsUnlocked(int floor, int highestCleared) => floor >= 1 && floor <= highestCleared + 1;
+
+    // The eight floors of the retired Shade Gauntlet become the first eight floors of the Tower.
+    public static readonly IReadOnlyList<TowerFloorSeed> Seed =
     [
         new(1, "The Threshold", ShadeBot.Easy, "No tricks. The Shade tests your footing.",
             RewardCoins: 30, RewardMaterials: "mana-dew:1"),
@@ -44,18 +49,7 @@ public static class Gauntlet
             ShadeShield: 6, ShadeMana: 2, ShadeGear: [1, 1, 1, 0, 1, 0, 0, 0, 0], RewardCoins: 90, RewardMaterials: "shade-silk:1,raven-feather:1"),
         new(7, "Wrath", ShadeBot.Master, "The Master Shade hits harder: +2 power, +1 edge, +1 pierce.",
             ShadeGear: [2, 1, 0, 0, 1, 1, 1, 0, 0], RewardCoins: 110, RewardMaterials: "shade-silk:1,rune-tablet:1"),
-        new(8, "The Hollow Crown", ShadeBot.Master, "The last Shade: 8 ward, +3 mana, full gear, and you enter 3 HP down.",
-            ShadeShield: 8, ShadeMana: 3, ShadeGear: [2, 2, 1, 0, 2, 1, 1, 0, 1], PlayerHpPenalty: 3, RewardCoins: 150, RewardMaterials: "shade-silk:2,rune-tablet:1,moonstone:1")
+        new(8, "The Hollow Crown", ShadeBot.Master, "8 ward, +3 mana, full gear, and you enter 3 HP down.",
+            ShadeShield: 8, ShadeMana: 3, ShadeGear: [2, 2, 1, 0, 2, 1, 1, 0, 1], PlayerHpPenalty: 3, RewardCoins: 150, RewardGems: 5, RewardMaterials: "shade-silk:2,rune-tablet:1,moonstone:1")
     ];
-
-    public static int FloorCount => Floors.Count;
-
-    public static GauntletFloor Floor(int number) => Floors[Math.Clamp(number, 1, Floors.Count) - 1];
-
-    // The HP the player starts a floor with: what they carried in, less the floor's penalty.
-    public static int StartHp(int carriedHp, GauntletFloor floor) =>
-        Math.Clamp(carriedHp - floor.PlayerHpPenalty, Math.Min(MinStartHp, carriedHp), MaxHp);
-
-    // The HP the player carries to the next floor after winning with hpLeft.
-    public static int HpAfterWin(int hpLeft) => Math.Clamp(hpLeft + HealBetweenFloors, 1, MaxHp);
 }

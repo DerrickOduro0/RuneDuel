@@ -1515,6 +1515,112 @@ namespace RuneReign.Api.Migrations
                     b.ToTable("Talismans");
                 });
 
+            modelBuilder.Entity("RuneReign.Api.TowerClear", b =>
+                {
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Floor")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("CarriedOver")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("FirstClearedAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("Wins")
+                        .HasColumnType("integer");
+
+                    b.HasKey("PlayerId", "Floor");
+
+                    b.ToTable("TowerClears");
+                });
+
+            modelBuilder.Entity("RuneReign.Api.TowerDuel", b =>
+                {
+                    b.Property<Guid>("MatchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("FirstClear")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Floor")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("SettledAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime>("StartedAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<bool>("Won")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("MatchId");
+
+                    b.HasIndex("PlayerId", "StartedAtUtc");
+
+                    b.ToTable("TowerDuels");
+                });
+
+            modelBuilder.Entity("RuneReign.Api.TowerFloor", b =>
+                {
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Difficulty")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Modifier")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("PlayerHpPenalty")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RewardCoins")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RewardGems")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RewardMaterials")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<string>("ShadeGear")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("ShadeMana")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ShadeShield")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.HasKey("Number");
+
+                    b.ToTable("TowerFloors");
+                });
+
             modelBuilder.Entity("RuneReign.Api.UploadedFile", b =>
                 {
                     b.Property<string>("Name")

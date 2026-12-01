@@ -23,11 +23,11 @@ export function TrialCountdown({ rotatesAtUtc }) {
 // The queue each mode's button joins.
 const QUEUE = { ranked: "ranked", casual: "casual", draft: "draft", trial: "trial" };
 // Modes that sit under "Against the Shades" instead of the PvP list.
-const SHADE_MODES = new Set(["gauntlet", "shade"]);
+const SHADE_MODES = new Set(["tower", "shade"]);
 
 // Choose your battle: Ranked as the big card, the other duels as tiles, the Weekly Trial as a strip,
 // then the Shade modes, then duelling a friend. Every mode comes from the server (the admin can edit them).
-export function ArenaScreen({ profile, content, contentError, onRetryContent, onShade, onGauntlet, duel, onContinue, onForfeit, notice, onBack, onFind, challenge, onCreateChallenge, onCancelChallenge, onJoinChallenge, onNavigate, onLogout }) {
+export function ArenaScreen({ profile, content, contentError, onRetryContent, onShade, onTower, duel, onContinue, onForfeit, notice, onBack, onFind, challenge, onCreateChallenge, onCancelChallenge, onJoinChallenge, onNavigate, onLogout }) {
   const scene = useSceneStyle("arena");
   const modes = content?.arenaModes || [];
   const protectedMatches = content?.rules?.protectedBracketMatches ?? 20;
@@ -62,8 +62,8 @@ export function ArenaScreen({ profile, content, contentError, onRetryContent, on
         {shades.length > 0 && <>
           <h2 className="bt-section">Against the Shades</h2>
           <div className="bt-tiles">
-            {shades.map((mode) => mode.key === "gauntlet"
-              ? <ModeTile key={mode.key} mode={mode} tall disabled={!mode.live} title={!mode.live ? "Locked" : undefined} onClick={onGauntlet} />
+            {shades.map((mode) => mode.key === "tower"
+              ? <ModeTile key={mode.key} mode={mode} tall disabled={!mode.live} title={!mode.live ? "Locked" : undefined} onClick={onTower} />
               : <div key={mode.key} className={`bt-tile is-tall is-shade ${mode.live ? "" : "is-locked"}`}>
                   <ModeArt mode={mode} />
                   <span className="bt-tile-copy"><strong>{mode.title}</strong><small>{mode.tag}</small></span>

@@ -1,5 +1,5 @@
 // Pictures uploaded on the admin page (Pictures tab) for anything in the game: materials, talismans, classes,
-// Shades, Gauntlet floors, modes, league crests, quests, currencies and screen backgrounds.
+// Shades, Tower floors, modes, league crests, quests, currencies and screen backgrounds.
 // Loaded once per page from /api/v1/art as { kind: { key: url } }. Anything without a picture keeps its symbol.
 
 import { useEffect, useSyncExternalStore } from "react";

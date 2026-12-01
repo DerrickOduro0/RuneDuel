@@ -10,7 +10,7 @@ public static partial class ShadeBot
     public const string Hard = "hard";
     // The guided first duel. Plays like Easy.
     public const string Tutorial = "tutorial";
-    // Only met on the top floors of the Shade Gauntlet, so it is not offered as a practice choice.
+    // Only met on the higher floors of the Tower, so it is not offered as a practice choice.
     public const string Master = "master";
     private static readonly string[] States = ["Break", "Flow", "Bind"];
 
