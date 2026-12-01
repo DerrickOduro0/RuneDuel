@@ -99,8 +99,9 @@ public static class Duels
         if (!match.ResultsApplied)
         {
             await ApplyProgress(db, match, winnerId);
-            // A Shade Gauntlet floor: pays the floor's rewards, or ends the run.
-            if (match.Mode == DuelMode.Gauntlet) await GauntletEndpoints.Settle(db, match, winnerId);
+            // A Tower floor: a first clear pays the floor's rewards. A duel left from the retired Gauntlet ends its run.
+            if (match.Mode == DuelMode.Tower) await TowerEndpoints.Settle(db, match, winnerId);
+            if (match.Mode == DuelMode.Gauntlet) await GauntletLegacy.Settle(db, match, winnerId);
         }
         // Practice duels against the Shade are never recorded.
         if (match.ShadeDifficulty is not null) match.ResultsApplied = true;
@@ -436,7 +437,8 @@ public static class Duels
 
     public static async Task<string> OpponentName(RuneDbContext db, CombatMatch match, Guid playerId)
     {
-        if (match.Mode == DuelMode.Gauntlet) return await GauntletEndpoints.OpponentName(db, match);
+        if (match.Mode == DuelMode.Tower) return await TowerEndpoints.OpponentName(db, match);
+        if (match.Mode == DuelMode.Gauntlet) return await GauntletLegacy.OpponentName(db, match);
         if (match.ShadeDifficulty is not null) return match.ShadeDifficulty switch
         {
             ShadeBot.Hard => "The Shade (Hard)",

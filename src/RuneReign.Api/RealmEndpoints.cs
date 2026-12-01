@@ -327,11 +327,16 @@ public static class RealmEndpoints
             .Select(x => new { x.WinnerId, x.CompletedAtUtc, x.ShadeDifficulty, x.Mode })
             .ToListAsync();
         var pvpToday = recent.Where(x => x.CompletedAtUtc >= today && x.ShadeDifficulty == null && x.Mode != DuelMode.Friend).ToList();
-        var runs = await db.GauntletRuns.AsNoTracking()
-            .Where(x => x.PlayerId == player.Id && x.StartedAtUtc >= seasonStart)
-            .Select(x => new { x.StartedAtUtc, x.FloorsCleared })
+        var towerWins = await db.TowerDuels.AsNoTracking()
+            .Where(x => x.PlayerId == player.Id && x.Won && x.SettledAtUtc >= seasonStart)
+            .Select(x => x.SettledAtUtc)
             .ToListAsync();
-        var bestRunEver = await db.GauntletRuns.Where(x => x.PlayerId == player.Id).Select(x => (int?)x.FloorsCleared).MaxAsync() ?? 0;
+        var towerClears = await db.TowerClears.AsNoTracking().Where(x => x.PlayerId == player.Id)
+            .Select(x => new { x.Floor, x.FirstClearedAtUtc, x.CarriedOver })
+            .ToListAsync();
+        var towerHighest = towerClears.Select(x => x.Floor).DefaultIfEmpty(0).Max();
+        var towerToday = towerWins.Count(x => x >= today);
+        var towerSeason = towerWins.Count;
         var todayKey = today.ToString("yyyy-MM-dd");
         var missionKeys = await db.Objectives.Where(x => x.Kind == "mission").Select(x => x.Key).ToListAsync();
         return new Dictionary<string, int>
@@ -342,12 +347,18 @@ public static class RealmEndpoints
             ["wins_today"] = pvpToday.Count(x => x.WinnerId == player.Id),
             ["login"] = 1,
             ["promotions"] = Math.Max(0, 10 - player.League),
-            // Shade duels: practice and Gauntlet floors alike.
+            // Shade duels: practice and Tower floors alike.
             ["shade_duels_today"] = recent.Count(x => x.CompletedAtUtc >= today && x.ShadeDifficulty != null),
             ["friend_duels_season"] = recent.Count(x => x.Mode == DuelMode.Friend),
-            ["gauntlet_floors_today"] = runs.Where(x => x.StartedAtUtc >= today).Sum(x => x.FloorsCleared),
-            ["gauntlet_best_season"] = runs.Select(x => x.FloorsCleared).DefaultIfEmpty(0).Max(),
-            ["gauntlet_best_ever"] = bestRunEver,
+            // The Tower: floor duels won (retries count), first clears, and the highest floor cleared.
+            ["tower_floors_today"] = towerToday,
+            ["tower_wins_season"] = towerSeason,
+            ["tower_clears_season"] = towerClears.Count(x => !x.CarriedOver && x.FirstClearedAtUtc >= seasonStart),
+            ["tower_highest"] = towerHighest,
+            // The retired Gauntlet's numbers, so an objective an admin made for them still counts the Tower.
+            ["gauntlet_floors_today"] = towerToday,
+            ["gauntlet_best_season"] = towerSeason,
+            ["gauntlet_best_ever"] = towerHighest,
             ["best_win_streak"] = player.BestWinStreak,
             ["items_owned"] = await db.PlayerItems.CountAsync(x => x.PlayerId == player.Id),
             ["talismans_owned"] = await db.PlayerTalismans.CountAsync(x => x.PlayerId == player.Id),

@@ -62,8 +62,10 @@ public static class DuelMode
     public const string Draft = "draft";
     // Weekly Rune Trial: casual stakes, with this week's rule set (see TrialSupport).
     public const string Trial = "trial";
-    // A Shade duel on a floor of the Shade Gauntlet. Like practice, it never touches league points or rating.
+    // A Shade duel on a floor of the retired Shade Gauntlet. Kept so duels from before the Tower still read and settle.
     public const string Gauntlet = "gauntlet";
+    // A Shade duel on a floor of the Tower. Like practice, it never touches league points or rating.
+    public const string Tower = "tower";
     public static bool IsQueueMode(string? value) => value is Ranked or Casual or Draft or Trial;
     // Modes that pay coins but never touch league points or rating.
     public static bool PaysLikeCasual(string? value) => value is Casual or Draft or Trial;
@@ -332,6 +334,52 @@ public static class GauntletStatus
     public const string Abandoned = "abandoned";
 }
 
+// One floor of the Tower, built on the admin page. Floors 1 to 100; a number with no row shows as "coming soon".
+// ShadeGear is the Shade's attribute points, encoded like CombatMatch.BonusesB (see Equipment.Encode).
+public sealed class TowerFloor
+{
+    public int Number { get; set; }
+    public string Name { get; set; } = "";
+    // easy, hard or master: which Shade brain the floor uses.
+    public string Difficulty { get; set; } = "easy";
+    // The rule text players read for the floor.
+    public string Modifier { get; set; } = "";
+    public int ShadeShield { get; set; }
+    public int ShadeMana { get; set; }
+    public string ShadeGear { get; set; } = "";
+    public int PlayerHpPenalty { get; set; }
+    // Paid once per player, the first time they clear the floor.
+    public int RewardCoins { get; set; }
+    public int RewardGems { get; set; }
+    public string RewardMaterials { get; set; } = "";
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+// A floor a player has cleared. One row per player and floor, so first-clear rewards can only be paid once.
+public sealed class TowerClear
+{
+    public Guid PlayerId { get; set; }
+    public int Floor { get; set; }
+    public DateTime FirstClearedAtUtc { get; set; } = DateTime.UtcNow;
+    // Wins on this floor, the first clear included.
+    public int Wins { get; set; }
+    // Cleared in the old Shade Gauntlet and carried into the Tower (its rewards were paid there).
+    public bool CarriedOver { get; set; }
+}
+
+// One Tower floor duel: which floor the match is for, and how it ended.
+public sealed class TowerDuel
+{
+    public Guid MatchId { get; set; }
+    public Guid PlayerId { get; set; }
+    public int Floor { get; set; }
+    public DateTime StartedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? SettledAtUtc { get; set; }
+    public bool Won { get; set; }
+    // True when this win was the floor's first clear and paid its rewards.
+    public bool FirstClear { get; set; }
+}
+
 public sealed class ArenaMode
 {
     public required string Key { get; set; }
@@ -397,7 +445,7 @@ public sealed class Objective
     public required string Name { get; set; }
     public required string Task { get; set; }
     // A key from RealmEndpoints.Metrics: season_matches, season_wins, matches_today, wins_today, login, promotions,
-    // shade_duels_today, friend_duels_season, gauntlet_floors_today, gauntlet_best_season, gauntlet_best_ever,
+    // shade_duels_today, friend_duels_season, tower_floors_today, tower_wins_season, tower_clears_season, tower_highest,
     // best_win_streak, items_owned, talismans_owned, level, missions_claimed_today
     public required string Metric { get; set; }
     public int Target { get; set; } = 1;
@@ -564,6 +612,9 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
     public DbSet<MaterialDefinition> Materials => Set<MaterialDefinition>();
     public DbSet<PlayerMaterial> PlayerMaterials => Set<PlayerMaterial>();
     public DbSet<GauntletRun> GauntletRuns => Set<GauntletRun>();
+    public DbSet<TowerFloor> TowerFloors => Set<TowerFloor>();
+    public DbSet<TowerClear> TowerClears => Set<TowerClear>();
+    public DbSet<TowerDuel> TowerDuels => Set<TowerDuel>();
     public DbSet<PlayerMastery> PlayerMasteries => Set<PlayerMastery>();
     public DbSet<SeasonReward> SeasonRewards => Set<SeasonReward>();
     public DbSet<PushSubscriptionRow> PushSubscriptions => Set<PushSubscriptionRow>();
@@ -664,6 +715,16 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
         builder.Entity<GauntletRun>().HasIndex(x => x.MatchId);
         builder.Entity<GauntletRun>().Property(x => x.Status).HasMaxLength(16);
         builder.Entity<GauntletRun>().Property(x => x.MaterialsEarned).HasMaxLength(400);
+        builder.Entity<TowerFloor>().HasKey(x => x.Number);
+        builder.Entity<TowerFloor>().Property(x => x.Number).ValueGeneratedNever();
+        builder.Entity<TowerFloor>().Property(x => x.Name).HasMaxLength(64);
+        builder.Entity<TowerFloor>().Property(x => x.Difficulty).HasMaxLength(16);
+        builder.Entity<TowerFloor>().Property(x => x.Modifier).HasMaxLength(300);
+        builder.Entity<TowerFloor>().Property(x => x.ShadeGear).HasMaxLength(64);
+        builder.Entity<TowerFloor>().Property(x => x.RewardMaterials).HasMaxLength(400);
+        builder.Entity<TowerClear>().HasKey(x => new { x.PlayerId, x.Floor });
+        builder.Entity<TowerDuel>().HasKey(x => x.MatchId);
+        builder.Entity<TowerDuel>().HasIndex(x => new { x.PlayerId, x.StartedAtUtc });
         builder.Entity<PlayerMastery>().HasKey(x => new { x.PlayerId, x.ClassName });
         builder.Entity<PlayerMastery>().Property(x => x.ClassName).HasMaxLength(64);
         builder.Entity<PlayerMastery>().Property(x => x.FrameKey).HasMaxLength(64);

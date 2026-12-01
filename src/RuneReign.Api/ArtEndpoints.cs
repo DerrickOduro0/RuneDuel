@@ -26,7 +26,7 @@ public static class ArtEndpoints
     private static readonly (string Key, string Name, string Icon)[] Scenes =
     [
         ("world", "World map (your painted home scene)", "⛰"), ("home", "Home screen", "⌂"), ("arena", "Battle select", "⚔"), ("duel", "Duel table", "✦"),
-        ("gauntlet", "Gauntlet tower", "♜"), ("victory", "Victory", "♕"), ("defeat", "Defeat", "☠"),
+        ("tower", "The Tower", "♜"), ("victory", "Victory", "♕"), ("defeat", "Defeat", "☠"),
         ("login", "Sign-in screen", "✉"), ("market", "Market", "⚖"), ("forge", "Forge", "⚒")
     ];
     private static readonly (string Key, string Name, string Icon)[] Currencies =
@@ -55,6 +55,7 @@ public static class ArtEndpoints
         var states = await db.CombatStates.AsNoTracking().OrderBy(x => x.SortOrder).ToListAsync();
         var spells = await db.SpellForms.AsNoTracking().OrderBy(x => x.Face).ToListAsync();
         var quests = await db.Objectives.AsNoTracking().OrderBy(x => x.SortOrder).ToListAsync();
+        var floors = await db.TowerFloors.AsNoTracking().OrderBy(x => x.Number).ToListAsync();
         var chapters = await db.StoryChapters.AsNoTracking().OrderBy(x => x.Number).ToListAsync();
         var slots = await db.EquipmentSlots.AsNoTracking().OrderBy(x => x.SortOrder).ToListAsync();
 
@@ -71,8 +72,8 @@ public static class ArtEndpoints
             new("rune", "Runes", "Each class's runes, shown on the rune die.",
                 runes.Select(x => E("rune", RuneKey(x.ClassName, x.Name), $"{x.ClassName}: {x.Name}", x.Symbol)).ToList()),
             new("shade", "Shades", "Portraits for the practice opponents.", Shades.Select(x => E("shade", x.Key, x.Name, x.Icon)).ToList()),
-            new("floor", "Gauntlet floors", "One picture per floor of the tower.",
-                Gauntlet.Floors.Select(f => E("floor", f.Number.ToString(), $"Floor {f.Number}: {f.Name}", f.Number.ToString())).ToList()),
+            new("floor", "Tower floors", "One picture per floor of the Tower. Build new floors on the Tower tab.",
+                floors.Select(f => E("floor", f.Number.ToString(), $"Floor {f.Number}: {f.Name}", f.Number.ToString())).ToList()),
             new("mode", "Battle modes", "Tile art on the battle select screen.", modes.Select(x => E("mode", x.Key, x.Title, x.Icon)).ToList()),
             new("league", "League crests", "", leagues.Select(x => E("league", x.Number.ToString(), x.Name, "◇")).ToList()),
             new("state", "Combat states", "", states.Select(x => E("state", Slug(x.Name), x.Name, "◎")).ToList()),

@@ -1,0 +1,85 @@
+/* The Tower screen (tower.js). Same dark charcoal surfaces as the other menu pages (refine.css variables):
+   a climbing path of floors on the left/right of a line, and the chosen floor's card pinned below. */
+.tower-world .tw-content{display:flex!important;flex-direction:column;overflow:hidden!important}
+.tw-page{flex:1;min-height:0;width:100%;max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+
+.tw-summary{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tw-summary div{display:grid;gap:2px;padding:8px 12px;border-radius:var(--r-radius-sm);background:var(--r-surface);border:1px solid var(--r-line)}
+.tw-summary b{font:700 17px var(--r-ui);color:var(--r-text);font-variant-numeric:tabular-nums}
+.tw-summary span{font:700 10px var(--r-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--r-faint)}
+
+.tw-tower{position:relative;isolation:isolate;flex:1;min-height:160px;overflow:auto;list-style:none;margin:0;padding:14px 0;display:flex;flex-direction:column;gap:16px;scrollbar-width:none}
+.tw-tower::-webkit-scrollbar{display:none}
+.tw-row{position:relative;display:grid;grid-template-columns:1fr 84px 1fr;align-items:center;gap:10px}
+/* The path down to the floor below; solid once that floor is cleared. */
+.tw-row::before{content:"";position:absolute;left:50%;top:50%;height:calc(100% + 16px);border-left:3px dotted var(--r-line-2);transform:translateX(-1.5px);z-index:-1}
+.tw-row:last-child::before{display:none}
+.tw-row.is-cleared::before,.tw-row.is-open::before{border-left-style:solid;border-color:var(--r-gold-2)}
+.tw-row .tw-node{grid-column:2;justify-self:center}
+.tw-row.is-left .tw-node{transform:translateX(-26px)}
+.tw-row.is-right .tw-node{transform:translateX(26px)}
+.tw-row.is-left .tw-label{grid-column:3;grid-row:1;text-align:left}
+.tw-row.is-right .tw-label{grid-column:1;grid-row:1;text-align:right}
+
+.home-world .tw-node{position:relative;width:52px!important;height:52px!important;min-height:0!important;padding:0!important;border-radius:50%!important;overflow:visible;
+  display:grid!important;place-items:center;background:var(--r-raised)!important;border:0!important;box-shadow:0 0 0 2px var(--r-line-2)!important;color:var(--r-mute)!important;font:inherit!important;transition:box-shadow .15s}
+.tw-node .tw-node-pic,.tw-node .art-pic{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 0}
+.tw-row.is-locked .tw-node .art-pic{filter:grayscale(1) brightness(.45)}
+.tw-node-num{font:700 17px var(--r-display);color:var(--r-mute)}
+.home-world .tw-row.is-cleared .tw-node{background:var(--r-raised-2)!important;box-shadow:0 0 0 2px var(--r-gold-2)!important}
+.home-world .tw-row.is-cleared .tw-node-num{color:var(--r-text)}
+.home-world .tw-row.is-open .tw-node{width:78px!important;height:78px!important;background:var(--r-raised-2)!important;
+  box-shadow:0 0 0 3px var(--r-gold),0 0 0 8px var(--r-gold-soft),0 0 28px rgba(108,140,255,.35)!important}
+.home-world .tw-row.is-open .tw-node-num{font-size:26px;color:var(--r-text)}
+.home-world .tw-node.is-hard{box-shadow:0 0 0 2px #7a3b44!important}
+.home-world .tw-node.is-master{box-shadow:0 0 0 2px #5a4582!important}
+.home-world .tw-node.is-selected{outline:2px solid var(--r-text)!important;outline-offset:4px}
+.home-world .tw-node:focus-visible{outline:2px solid var(--r-gold)!important;outline-offset:4px}
+.tw-node-badge{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;font-size:11px;background:var(--r-bg);box-shadow:0 0 0 2px var(--r-line-2)}
+.tw-node-badge.is-done{background:var(--r-green);color:#0b1a12;box-shadow:0 0 0 2px var(--r-bg)}
+.tw-node-badge.is-live{left:-4px;right:auto;top:-4px;bottom:auto;background:var(--r-gold-2);color:#fff;box-shadow:0 0 0 2px var(--r-bg)}
+
+.tw-label{display:flex;flex-direction:column;gap:1px;min-width:0;line-height:1.2}
+.tw-label small{font:700 10.5px var(--r-ui);letter-spacing:.14em;color:var(--r-gold)}
+.tw-label strong{font:700 12.5px var(--r-ui);color:var(--r-mute)}
+.tw-label em{font:500 12.5px var(--r-ui);font-style:normal;color:var(--r-faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tw-row.is-cleared .tw-label strong{color:var(--r-text)}
+.tw-row.is-open .tw-label strong{font:700 17px var(--r-display);color:var(--r-text)}
+.tw-row.is-open .tw-label em{color:var(--r-mute)}
+
+/* Floors not built yet: one quiet block at the top of the climb. */
+.tw-soon{display:flex;align-items:center;gap:12px;margin:0 auto 4px;padding:10px 14px;max-width:420px;border-radius:var(--r-radius-sm);border:1px dashed var(--r-line-2);background:rgba(255,255,255,.02)}
+.tw-soon-icon{flex:none;width:38px;height:38px;display:grid;place-items:center;border-radius:10px;background:var(--r-raised);color:var(--r-faint)}
+.tw-soon>span:last-child{display:grid;gap:2px}
+.tw-soon strong{font:700 13px var(--r-ui);color:var(--r-mute)}
+.tw-soon em{font:500 12px/1.4 var(--r-ui);font-style:normal;color:var(--r-faint)}
+.tw-empty{margin:0;text-align:center;color:var(--r-mute)}
+
+.tw-card{flex:none;max-height:54%;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:var(--r-radius);
+  background:var(--r-surface);border:1px solid var(--r-line-2);box-shadow:0 -10px 36px rgba(0,0,0,.5)}
+.tw-card-head{display:flex;align-items:center;gap:12px}
+.tw-card-pic{flex:none;width:52px;height:52px;display:grid;place-items:center;border-radius:12px;overflow:hidden;background:var(--r-raised-2);color:var(--r-mute);font:700 18px var(--r-display)}
+.tw-card-pic img{width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.tw-card-title{flex:1;min-width:0;display:grid;gap:1px}
+.tw-card-title small{font:700 10.5px var(--r-ui);letter-spacing:.14em;color:var(--r-faint)}
+.tw-card-title strong{font:700 18px/1.2 var(--r-display);color:var(--r-text)}
+.tw-diff{flex:none;padding:3px 8px;border-radius:999px;font:700 11.5px var(--r-ui);background:rgba(255,255,255,.05);color:var(--r-mute);border:1px solid var(--r-line-2)}
+.tw-diff.is-hard{color:#f0a0a8;border-color:#7a3b44}
+.tw-diff.is-master{color:#c9b3f2;border-color:#5a4582}
+.tw-rule{margin:0!important;padding:8px 10px;border-radius:var(--r-radius-sm);background:rgba(255,255,255,.03);border:1px solid var(--r-line);font:600 13px/1.45 var(--r-ui)!important;color:var(--r-text)}
+.tw-facts{display:flex;flex-wrap:wrap;gap:6px 14px;font:500 12.5px var(--r-ui);color:var(--r-mute)}
+.tw-facts b{color:var(--r-text)}
+.tw-reward{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.tw-reward>span:first-child{font:700 10.5px var(--r-ui);letter-spacing:.12em;color:var(--r-faint)}
+.tw-reward.is-claimed>span:first-child{color:var(--r-green)}
+.tw-rewards{display:inline-flex;flex-wrap:wrap;gap:5px}
+.tw-claimed{display:inline-flex;align-items:center;gap:6px;font:600 12.5px var(--r-ui);color:var(--r-mute)}
+.tw-claimed svg{color:var(--r-green)}
+.tw-note{margin:0!important;font:600 12.5px var(--r-ui)!important;color:var(--r-mute)}
+.home-world .tw-go{width:100%;min-height:44px!important;font-size:15px!important}
+
+@media (max-width:600px){
+  .tw-card{max-height:58%;padding:12px}
+  .tw-row{grid-template-columns:1fr 78px 1fr}
+  .tw-summary div{padding:6px 10px}
+}
