@@ -159,7 +159,7 @@ export function HomeScreen({ profile, content, duel, onTutorial, onSkipTutorial,
     <WorldMap profile={profile} friendBadge={friendBadge} onOpen={open} bottomInset={WORLD_BAR_H} />
     <WorldTopbar profile={profile} onNavigate={onNavigate} />
     {trial && <button type="button" className="wm-event" onClick={() => onNavigate("arena")} aria-label={`Weekly Trial: ${trial.name}. ${shortTime(trial.rotatesInSeconds)} left`}>
-      <span className="wm-event-art">{trialArt ? <img src={trialArt} alt="" /> : <PlaceIcon opens="story" size={30} />}</span>
+      <span className="wm-event-art"><img src={trialArt || "/world/default-event.jpg"} alt="" /></span>
       <span className="wm-event-copy"><small>WEEKLY TRIAL</small><strong>{trial.name}</strong><em>{shortTime(trial.rotatesInSeconds)} left</em></span>
     </button>}
     <button type="button" className="wm-gift" onClick={() => onNavigate("rewards")} aria-label="Rewards">
