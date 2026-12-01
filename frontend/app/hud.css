@@ -122,3 +122,34 @@
 .home-world .wm-event-art img{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
 .home-world .wm-event{max-width:236px!important}
 .home-world .wm-tag{padding:3px 10px 4px}
+
+/* ---------- Item tiles with their names ----------
+   Picture on top, the name under it (two lines at most, tinted by rarity), the price or count under that.
+   The rarity colour frames the whole tile. */
+.home-world .slot-tile.has-name{aspect-ratio:auto!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;gap:3px!important;
+  padding:6px 4px 7px!important;border:1.5px solid color-mix(in srgb,var(--rar,var(--rar-common)) 70%,transparent)!important;border-radius:10px!important;
+  background:radial-gradient(circle at 50% 32%,color-mix(in srgb,var(--rar,var(--rar-common)) 26%,transparent),transparent 62%),linear-gradient(180deg,#1f252e,#14181e)!important}
+.home-world .slot-tile.has-name.is-selected{border-color:#ffffff!important;box-shadow:0 0 0 1px #ffffff,0 0 14px rgba(255,255,255,.25)!important}
+.home-world .slot-tile.has-name .slot-tile-art{flex:none;width:100%;height:auto;aspect-ratio:1}
+.slot-tile .slot-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;width:100%;min-height:2.4em;
+  font:700 11px/1.2 var(--r-ui,Manrope,sans-serif);text-align:center;text-transform:none;letter-spacing:0;color:color-mix(in srgb,var(--rar,var(--rar-common)) 40%,#ffffff)}
+.home-world .slot-tile.has-name .slot-badge{position:static!important;margin-top:auto;width:100%}
+.home-world .slot-tile.has-name .slot-badge>span{font-size:10.5px!important}
+.home-world .slot-tile.has-name.is-locked .slot-name{opacity:.5}
+/* grids of named tiles get wider cells, and four across on a phone */
+.inv-grid:has(.has-name){grid-template-columns:repeat(var(--cols,6),minmax(0,96px))!important}
+@media (max-width:700px){.inv-grid:has(.has-name){grid-template-columns:repeat(4,minmax(0,1fr))!important;width:100%}}
+/* on a phone the side panel only appears once an item is chosen, so the hint never covers the grid */
+@media (max-width:1000px){.home-world .inv-detail:not(:has(.item-card)){display:none!important}}
+/* the Forge's All / Gear / Talismans filters get their own row on a phone instead of squeezing into the corner */
+@media (max-width:700px){
+  .home-world .forge-layout .inv-panel-head{flex-wrap:wrap!important;row-gap:8px}
+  .home-world .forge-layout .inv-filters.is-inline{flex:1 1 100%;display:flex!important;flex-wrap:nowrap!important;gap:6px}
+  .home-world .forge-layout .inv-filters.is-inline button{flex:1;justify-content:center}
+}
+/* an empty grid (nothing owned yet) shows only its message */
+.home-world .inv-grid:empty{display:none!important}
+/* a duel in progress: its banner sits just above the bottom bar instead of over the middle of the world */
+.home-world.is-map .duel-banner.on-home{position:absolute!important;top:auto!important;bottom:calc(var(--hud-bar-h) + 10px + env(safe-area-inset-bottom,0px))!important;left:10px!important;right:10px!important;
+  transform:none!important;width:auto!important;max-width:none!important;margin:0!important;z-index:5!important;
+  background:rgba(14,17,22,.94)!important;border:1px solid rgba(255,255,255,.25)!important;border-radius:12px!important;box-shadow:0 8px 22px rgba(0,0,0,.55)!important}

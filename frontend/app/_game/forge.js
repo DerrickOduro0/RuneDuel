@@ -114,23 +114,20 @@ export function ForgePanel({ token, attributes, slotName, onChanged }) {
 
       {tab === "craft" && <div className="inv-grid" style={{ "--cols": FORGE_COLUMNS }}>
         {recipes.map((recipe) => <SlotTile key={recipe.key} art={resultArt(recipe.result)} rarity={recipe.result.rarity} owned={recipe.owned} locked={data.level < recipe.minLevel}
-          selected={selectedKey === recipe.key} label={recipe.result.name} tip={tipBind(recipeCard(recipe, false))} onClick={() => setSelectedKey(recipe.key)}
+          selected={selectedKey === recipe.key} label={recipe.result.name} name={recipe.result.name} tip={tipBind(recipeCard(recipe, false))} onClick={() => setSelectedKey(recipe.key)}
           badge={!recipe.owned && recipe.canCraft ? <span className="is-ready">Ready</span> : null} />)}
-        {Array.from({ length: emptyCells(recipes.length, FORGE_COLUMNS, 21) }).map((_, index) => <span key={`e${index}`} className="slot-tile is-blank" aria-hidden="true" />)}
       </div>}
 
       {tab === "materials" && <div className="inv-grid" style={{ "--cols": FORGE_COLUMNS }}>
-        {materials.map((m) => <SlotTile key={m.key} art={materialArt(m)} rarity={m.rarity} selected={selectedKey === m.key} label={`${m.name}: ${m.count}`} locked={m.count === 0}
+        {materials.map((m) => <SlotTile key={m.key} art={materialArt(m)} rarity={m.rarity} selected={selectedKey === m.key} label={`${m.name}: ${m.count}`} name={m.name} locked={m.count === 0}
           tip={tipBind(<MaterialCard material={m} />)} onClick={() => setSelectedKey(m.key)} badge={m.count > 0 ? <span className="is-count">{m.count}</span> : null} />)}
-        {Array.from({ length: emptyCells(materials.length, FORGE_COLUMNS, 21) }).map((_, index) => <span key={`e${index}`} className="slot-tile is-blank" aria-hidden="true" />)}
       </div>}
 
       {tab === "salvage" && <>
         <div className="inv-grid" style={{ "--cols": FORGE_COLUMNS }}>
           {data.salvage.map((entry) => { const k = `${entry.type}-${entry.key}`; return <SlotTile key={k} art={entry.type === "item" ? itemArt({ key: entry.key, icon: entry.icon, image: entry.imageUrl || "" }) : talismanArt(entry)} rarity={entry.rarity}
-            selected={selectedKey === k} label={entry.name} tip={tipBind(<ItemCard art={entry.type === "item" ? itemArt({ key: entry.key, icon: entry.icon, image: entry.imageUrl || "" }) : talismanArt(entry)} name={entry.name} rarity={entry.rarity} typeLine={entry.type === "item" ? (slotName[entry.kind] || entry.kind) : "Talisman"} description={entry.description} hint={`Salvage for ${entry.gives.map((g) => `${g.count} ${g.name}`).join(", ")}`} />)}
+            selected={selectedKey === k} label={entry.name} name={entry.name} tip={tipBind(<ItemCard art={entry.type === "item" ? itemArt({ key: entry.key, icon: entry.icon, image: entry.imageUrl || "" }) : talismanArt(entry)} name={entry.name} rarity={entry.rarity} typeLine={entry.type === "item" ? (slotName[entry.kind] || entry.kind) : "Talisman"} description={entry.description} hint={`Salvage for ${entry.gives.map((g) => `${g.count} ${g.name}`).join(", ")}`} />)}
             onClick={() => setSelectedKey(k)} />; })}
-          {Array.from({ length: emptyCells(data.salvage.length, FORGE_COLUMNS, 14) }).map((_, index) => <span key={`e${index}`} className="slot-tile is-blank" aria-hidden="true" />)}
         </div>
         {data.salvage.length === 0 && <p className="muted inv-note">Gear and talismans you own but are not wearing show here. Starter gear cannot be salvaged.</p>}
       </>}
