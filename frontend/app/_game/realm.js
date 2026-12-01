@@ -1,6 +1,6 @@
 // The realm pages: characters, shop and the build (equipment) screen.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ForgePanel } from "./forge";
 import { MasteryList } from "./mastery";
 import { FriendsPanel } from "./friends";
@@ -25,18 +25,8 @@ export function RealmPage({ page, content, profile, classes, league, realm, busy
   const [heading, subheading] = titles[page] || titles.characters;
   const questTabs = ["quests", "missions", "rewards"];
   const loading = !realm && page !== "characters" && page !== "rankings" && page !== "friends" && page !== "forge";
-  const repeatLabel = { daily: "Resets daily", season: "This season", once: "One time" };
   const attributes = content?.attributes || [];
   const slotName = Object.fromEntries((content?.slots || []).map((slot) => [slot.key, slot.name]));
-  const objectiveCards = (kind) => <div className="cards">{(realm?.objectives || []).filter((item) => item.kind === kind).map((item) => <article className={`card objective is-${item.state}`} key={item.key}>
-    <ArtPic kind="quest" k={item.key} className="quest-pic" />
-    <h3>{item.name}</h3>
-    <p>{item.task}</p>
-    <div className="objective-bar" role="progressbar" aria-valuemin={0} aria-valuemax={item.target} aria-valuenow={item.progress}><i style={{ width: `${Math.min(100, item.progress / item.target * 100)}%` }} /></div>
-    <p className="muted">{item.progress} / {item.target} · {repeatLabel[item.repeat] || ""}</p>
-    <p className="objective-reward">Reward: {item.reward}</p>
-    <button disabled={busy || item.state !== "ready"} className={item.state === "ready" ? "" : "secondary"} onClick={() => onAction(`/realm/objectives/${item.key}/claim`)}>{item.state === "claimed" ? "Claimed" : item.state === "ready" ? "Claim reward" : "In progress"}</button>
-  </article>)}</div>;
   return <section className="home-world realm-world menu-world" aria-label={`${heading} page`}>
     <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} title={heading} eyebrow="RUNE REALM" onBack={page === "characters" ? () => onNavigate("inventory") : onBack} />
     <section className="realm-content">
@@ -55,9 +45,7 @@ export function RealmPage({ page, content, profile, classes, league, realm, busy
     {page === "characters" && <p className="muted page-note">The four paths of rune magic. Your class is set when you create your mage.</p>}
     {page === "characters" && <div className="cards">{classes.map((item) => <article className={`card class-card ${item.name.toLowerCase()}`} key={item.name}><ClassPortrait item={item} /><h3>{item.name}</h3><p className="class-playstyle">{item.playstyle}</p><p>{item.coreRule}</p><p className="rune-row">{item.runes?.map((rune) => <span key={rune.name} title={`${rune.name} — ${rune.meaning}`}>{rune.symbol}</span>)}</p><span className="muted">{item.name === profile.className ? "YOUR ACTIVE CLASS" : "AVAILABLE LORE"}</span></article>)}</div>}
     {realm && page === "shop" && <ShopPanel realm={realm} busy={busy} attributes={attributes} slotName={slotName} onAction={onAction} />}
-    {realm && page === "quests" && objectiveCards("quest")}
-    {realm && page === "missions" && objectiveCards("mission")}
-    {realm && page === "rewards" && objectiveCards("reward")}
+    {realm && questTabs.includes(page) && <QuestBoard realm={realm} kind={page.replace(/s$/, "")} busy={busy} onAction={onAction} />}
     {realm && page === "messages" && <div className="letters">{realm.messages.length === 0 && <p className="muted">No letters yet.</p>}{realm.messages.map((item) => <article className={`rank-card letter ${item.read ? "is-read" : ""}`} key={item.id}><span className="eyebrow">{item.sender}</span><h3>{item.subject}</h3><p>{item.body}</p><small className="muted">{new Date(item.createdAtUtc.endsWith("Z") ? item.createdAtUtc : `${item.createdAtUtc}Z`).toLocaleString()}</small>{!item.read && <button disabled={busy} onClick={() => onAction(`/realm/messages/${item.id}/read`)}>Mark as read</button>}</article>)}</div>}
     {page === "rankings" && <div className="rank-card"><h3>League rankings</h3>{league?.leaderboard?.slice(0, 10).map((player, index) => <div className="rank-line" key={player.username}><span>#{index + 1} {player.username}</span><strong>League {player.league} · {player.points} pts</strong></div>) || <p className="muted">Open League Hall to load rankings.</p>}<button onClick={onLeague}>Open League Hall</button></div>}
     {page === "forge" && <ForgePanel token={token} attributes={attributes} slotName={slotName} />}
@@ -66,6 +54,80 @@ export function RealmPage({ page, content, profile, classes, league, realm, busy
     </section>
     <WorldBottomNav active={page} onHome={onBack} onNavigate={onNavigate} />
   </section>;
+}
+
+/* ---------- Quests, missions and rewards: a summary with Claim all, then one row per objective ---------- */
+const QUEST_ICON = { quest: "scroll", mission: "swords", reward: "trophy" };
+const REPEAT_LABEL = { daily: "Daily", season: "Season", once: "One time" };
+const STATE_ORDER = { ready: 0, progress: 1, claimed: 2 };
+
+// "5h 12m", "3d 4h" or "under a minute" until a UTC time.
+function timeLeft(iso, now) {
+  if (!iso) return "";
+  const ms = new Date(iso.endsWith("Z") ? iso : `${iso}Z`).getTime() - now;
+  if (ms <= 60_000) return "under a minute";
+  const mins = Math.floor(ms / 60_000), hours = Math.floor(mins / 60), days = Math.floor(hours / 24);
+  if (days > 0) return `${days}d ${hours % 24}h`;
+  if (hours > 0) return `${hours}h ${mins % 60}m`;
+  return `${mins}m`;
+}
+
+function RewardChips({ coins, gems }) {
+  return <span className="quest-reward">
+    {coins > 0 && <span className="is-coin"><Ico name="coin" size={14} />{coins.toLocaleString()}</span>}
+    {gems > 0 && <span className="is-gem"><Ico name="gem" size={14} />{gems.toLocaleString()}</span>}
+  </span>;
+}
+
+export function QuestBoard({ realm, kind, busy, onAction }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(id); }, []);
+  const all = realm.objectives || [];
+  const ready = all.filter((o) => o.state === "ready");
+  const readyCoins = ready.reduce((sum, o) => sum + (o.rewardCoins || 0), 0);
+  const readyGems = ready.reduce((sum, o) => sum + (o.rewardGems || 0), 0);
+  const list = all.filter((o) => o.kind === kind)
+    .map((o, index) => ({ ...o, index, pct: Math.min(1, o.progress / Math.max(1, o.target)) }))
+    .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || (a.state === "progress" ? b.pct - a.pct : 0) || a.index - b.index);
+  const done = list.filter((o) => o.state === "claimed").length;
+  const resets = realm.objectiveResets || {};
+  return <div className="quest-board">
+    <section className="inv-panel quest-summary" aria-label="Quest summary">
+      <div className="quest-summary-text">
+        <strong>{ready.length > 0 ? `${ready.length} reward${ready.length === 1 ? "" : "s"} ready` : "Nothing to claim yet"}</strong>
+        {ready.length > 0 ? <RewardChips coins={readyCoins} gems={readyGems} /> : <span className="muted">Finish a goal below to earn coins and gems.</span>}
+      </div>
+      <div className="quest-timers">
+        {resets.dailyUtc && <span><Ico name="swords" size={14} /> Daily reset in {timeLeft(resets.dailyUtc, now)}</span>}
+        {resets.seasonUtc && <span><Ico name="crown" size={14} /> Season ends in {timeLeft(resets.seasonUtc, now)}</span>}
+      </div>
+      <button className="quest-claim-all" disabled={busy || ready.length === 0} onClick={() => onAction("/realm/objectives/claim-all")}>
+        {ready.length > 0 ? `Claim all (${ready.length})` : "Claim all"}
+      </button>
+    </section>
+    <section className="inv-panel quest-list-panel" aria-label={`${kind[0].toUpperCase()}${kind.slice(1)}s`}>
+      <header className="inv-panel-head"><h3>{kind === "quest" ? "Season quests" : kind === "mission" ? "Daily missions" : "Rewards and milestones"}</h3><span className="inv-count">{done} / {list.length} done</span></header>
+      {list.length === 0 && <p className="muted">Nothing here yet.</p>}
+      <ul className="quest-list">
+        {list.map((o) => <li key={o.key} className={`quest-row is-${o.state}`}>
+          <span className="quest-icon"><ArtPic kind="quest" k={o.key} className="quest-pic" fallback={<Ico name={o.state === "claimed" ? "check" : QUEST_ICON[o.kind] || "scroll"} size={22} />} /></span>
+          <div className="quest-main">
+            <div className="quest-title"><h4>{o.name}</h4><span className="quest-tag">{REPEAT_LABEL[o.repeat] || ""}</span></div>
+            <p className="quest-task">{o.task}</p>
+            <div className="quest-progress">
+              <div className="objective-bar" role="progressbar" aria-label={`${o.name} progress`} aria-valuemin={0} aria-valuemax={o.target} aria-valuenow={o.progress}><i style={{ width: `${o.pct * 100}%` }} /></div>
+              <span className="quest-count">{o.progress} / {o.target}</span>
+            </div>
+          </div>
+          <div className="quest-side">
+            <RewardChips coins={o.rewardCoins} gems={o.rewardGems} />
+            {o.state === "ready" && <button disabled={busy} onClick={() => onAction(`/realm/objectives/${o.key}/claim`)}>Claim</button>}
+            {o.state === "claimed" && <span className="quest-done"><Ico name="check" size={14} /> Claimed</span>}
+          </div>
+        </li>)}
+      </ul>
+    </section>
+  </div>;
 }
 
 /* ---------- Shop: gear and talismans as slot grids, details beside ---------- */
