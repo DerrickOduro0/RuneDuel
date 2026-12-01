@@ -116,10 +116,12 @@ export function ItemCard({ art, name, rarity = "common", typeLine, stats, attrib
   </div>;
 }
 
-export function SlotTile({ art, rarity = "common", selected, equipped, locked, owned, badge, tip, onClick, onDoubleClick, label, drag }) {
-  return <button type="button" className={`slot-tile rarity-${rarity} ${selected ? "is-selected" : ""} ${equipped ? "is-equipped" : ""} ${locked ? "is-locked" : ""} ${owned ? "is-owned" : ""}`}
+// name: shown under the picture (with the badge under it), so a player can read the grid without tapping.
+export function SlotTile({ art, rarity = "common", selected, equipped, locked, owned, badge, tip, onClick, onDoubleClick, label, drag, name }) {
+  return <button type="button" className={`slot-tile rarity-${rarity} ${name ? "has-name" : ""} ${selected ? "is-selected" : ""} ${equipped ? "is-equipped" : ""} ${locked ? "is-locked" : ""} ${owned ? "is-owned" : ""}`}
     aria-label={label} aria-pressed={selected ? true : undefined} onClick={onClick} onDoubleClick={onDoubleClick} {...(tip || {})} {...(drag || {})}>
     <span className="slot-tile-art">{art}</span>
+    {name && <span className="slot-name">{name}</span>}
     {equipped && <i className="slot-flag is-worn" aria-hidden="true">E</i>}
     {owned && !equipped && <i className="slot-flag is-owned" aria-hidden="true">✓</i>}
     {locked && <i className="slot-flag is-locked" aria-hidden="true">🔒</i>}

@@ -106,10 +106,9 @@ export function ShopPanel({ realm, busy, attributes, slotName, onAction }) {
       </header>
       <div className="inv-grid" style={{ "--cols": SHOP_COLUMNS }}>
         {list.map((entry) => { const price = priceOf(entry); return <SlotTile key={entry.key} art={tab === "gear" ? itemArt(entry) : talismanArt(entry)} rarity={entry.rarity || (tab === "gear" ? "common" : "rare")}
-          owned={entry.owned} equipped={entry.equipped} selected={selectedKey === entry.key} label={entry.name}
+          owned={entry.owned} equipped={entry.equipped} selected={selectedKey === entry.key} label={entry.name} name={entry.name}
           badge={entry.owned ? null : <span className={price.short ? "is-short" : ""}><Ico name={price.gems ? "gem" : "coin"} size={10} />{price.text}</span>}
           tip={tipBind(cardFor(entry, false))} onClick={() => setSelectedKey(entry.key)} />; })}
-        {Array.from({ length: emptyCells(list.length, SHOP_COLUMNS, 21) }).map((_, index) => <span key={`e${index}`} className="slot-tile is-blank" aria-hidden="true" />)}
       </div>
     </section>
     <aside className="inv-panel inv-detail" aria-label="Selected item">
@@ -214,18 +213,17 @@ export function BuildScreen({ profile, content, realm, busy, notice, onAction, o
               {(content?.slots || []).map((slot) => <button key={slot.key} className={filter === slot.key ? "is-on" : ""} onClick={() => setFilter(slot.key)} title={slot.name}>{SLOT_GLYPH[slot.key] || ""} {slot.name}</button>)}
             </div>
             <div className="inv-grid" style={{ "--cols": BAG_COLUMNS }}>
-              {bagItems.map((item) => <SlotTile key={item.key} art={itemArt(item)} rarity={item.rarity} label={item.name} selected={selected?.key === item.key}
+              {bagItems.map((item) => <SlotTile key={item.key} art={itemArt(item)} rarity={item.rarity} label={item.name} name={item.name} selected={selected?.key === item.key}
                 tip={itemTip(item, "Double-click or drag onto your mage to equip")} onClick={() => setSelected({ type: "item", key: item.key })} onDoubleClick={() => !busy && equipItem(item)}
                 drag={{ draggable: true, onDragStart: (event) => { event.dataTransfer.setData("text/plain", item.key); setDragKind(item.kind); }, onDragEnd: () => setDragKind(null) }} />)}
-              {Array.from({ length: emptyCells(bagItems.length, BAG_COLUMNS, 24) }).map((_, index) => <span key={`e${index}`} className="slot-tile is-blank" aria-hidden="true" />)}
             </div>
+            {bagItems.length === 0 && <p className="muted inv-note">Nothing in your bag{filter !== "all" ? " for this slot" : ""}. Everything you own is worn. <button type="button" className="inv-link" onClick={() => onNavigate("shop")}>Visit the Market ›</button></p>}
           </>}
 
           {tab === "talismans" && <>
             <div className="inv-grid" style={{ "--cols": BAG_COLUMNS }}>
-              {ownedTalismans.map((t) => <SlotTile key={t.key} art={talismanArt(t)} rarity={t.rarity || "rare"} equipped={t.equipped} label={t.name} selected={selected?.key === t.key}
+              {ownedTalismans.map((t) => <SlotTile key={t.key} art={talismanArt(t)} rarity={t.rarity || "rare"} equipped={t.equipped} label={t.name} name={t.name} selected={selected?.key === t.key}
                 tip={talismanTip(t, t.equipped ? "Double-click to take off" : "Double-click to equip")} onClick={() => setSelected({ type: "talisman", key: t.key })} onDoubleClick={() => !busy && equipTalisman(t)} />)}
-              {Array.from({ length: emptyCells(ownedTalismans.length, BAG_COLUMNS, 12) }).map((_, index) => <span key={`e${index}`} className="slot-tile is-blank" aria-hidden="true" />)}
             </div>
             {ownedTalismans.length === 0 && <p className="muted inv-note">No talismans yet. Each one bends one rule of the duel. <button type="button" className="inv-link" onClick={() => onNavigate("shop")}>Visit the shop ›</button></p>}
           </>}
