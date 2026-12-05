@@ -159,13 +159,14 @@ export function ProfilePanel({ token, username, me, onClose, onChanged, onLogout
           <h3>Account</h3>
           <div className="profile-account">
             <div className="profile-row"><span>Email</span><b>{data.email}</b></div>
+            {data.google && <div className="profile-row"><span>Sign-in</span><b>Google{data.hasPassword ? " and password" : ""}</b></div>}
             {data.avatarUrl && <div className="profile-row"><span>Picture</span><button type="button" className="secondary" disabled={busy} onClick={() => run(() => request("/me/avatar", { method: "DELETE" }, token), "Picture removed.")}>Remove picture</button></div>}
             {!showPassword
-              ? <div className="profile-row"><span>Password</span><button type="button" className="secondary" onClick={() => setShowPassword(true)}>Change password</button></div>
-              : <form className="profile-password" onSubmit={(event) => { event.preventDefault(); run(async () => { const result = await request("/me/password", { method: "POST", body: JSON.stringify({ currentPassword: passwords.current, newPassword: passwords.next }) }, token); announceToken(result.token); setPasswords({ current: "", next: "" }); setShowPassword(false); return null; }, "Password changed. Other devices have been signed out."); }}>
-                  <input type="password" autoComplete="current-password" placeholder="Current password" value={passwords.current} onChange={(event) => setPasswords({ ...passwords, current: event.target.value })} />
+              ? <div className="profile-row"><span>Password</span><button type="button" className="secondary" onClick={() => setShowPassword(true)}>{data.hasPassword === false ? "Set a password" : "Change password"}</button></div>
+              : <form className="profile-password" onSubmit={(event) => { event.preventDefault(); run(async () => { const result = await request("/me/password", { method: "POST", body: JSON.stringify({ currentPassword: passwords.current, newPassword: passwords.next }) }, token); announceToken(result.token); setPasswords({ current: "", next: "" }); setShowPassword(false); setData({ ...data, hasPassword: true }); return null; }, data.hasPassword === false ? "Password set. You can now log in with it too." : "Password changed. Other devices have been signed out."); }}>
+                  {data.hasPassword !== false && <input type="password" autoComplete="current-password" placeholder="Current password" value={passwords.current} onChange={(event) => setPasswords({ ...passwords, current: event.target.value })} />}
                   <input type="password" autoComplete="new-password" placeholder="New password (8+ characters)" value={passwords.next} onChange={(event) => setPasswords({ ...passwords, next: event.target.value })} />
-                  <div className="actions"><button disabled={busy || !passwords.current || passwords.next.length < 8}>Save password</button><button type="button" className="secondary" onClick={() => setShowPassword(false)}>Cancel</button></div>
+                  <div className="actions"><button disabled={busy || (data.hasPassword !== false && !passwords.current) || passwords.next.length < 8}>Save password</button><button type="button" className="secondary" onClick={() => setShowPassword(false)}>Cancel</button></div>
                 </form>}
             <div className="profile-row"><span>Other devices</span><button type="button" className="secondary" disabled={busy} onClick={() => run(async () => { const result = await request("/me/sessions/end-others", { method: "POST" }, token); announceToken(result.token); return null; }, "Every other device has been signed out.")}>Sign out other devices</button></div>
             <div className="profile-row"><span>Signed in as {data.username}</span><button type="button" className="secondary" onClick={onLogout}>Log out</button></div>
@@ -173,14 +174,16 @@ export function ProfilePanel({ token, username, me, onClose, onChanged, onLogout
             {!deleting
               ? <div className="profile-row"><span>Delete account</span><button type="button" className="secondary profile-danger" onClick={() => setDeleting(true)}>Delete account…</button></div>
               : <form className="profile-delete" onSubmit={(event) => { event.preventDefault(); run(async () => {
-                    await request("/me", { method: "DELETE", body: JSON.stringify({ password: deletePassword }) }, token);
+                    await request("/me", { method: "DELETE", body: JSON.stringify(data.hasPassword === false ? { confirm: deletePassword } : { password: deletePassword }) }, token);
                     window.localStorage.removeItem("runeToken");
                     window.localStorage.removeItem("runeScreen");
                     window.location.href = "/?deleted=1";
                     return null;
                   }); }}>
-                  <p><b>This cannot be undone.</b> Your name, email, picture, motto, friends and letters are removed for good, and you lose your coins, gems, items and progress. Type your password to confirm.</p>
-                  <input type="password" autoComplete="current-password" placeholder="Your password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
+                  <p><b>This cannot be undone.</b> Your name, email, picture, motto, friends and letters are removed for good, and you lose your coins, gems, items and progress. {data.hasPassword === false ? <>Type <b>DELETE</b> to confirm.</> : "Type your password to confirm."}</p>
+                  {data.hasPassword === false
+                    ? <input autoComplete="off" placeholder="DELETE" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
+                    : <input type="password" autoComplete="current-password" placeholder="Your password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />}
                   <div className="actions"><button className="profile-danger-go" disabled={busy || !deletePassword}>Delete my account</button><button type="button" className="secondary" onClick={() => { setDeleting(false); setDeletePassword(""); }}>Cancel</button></div>
                 </form>}
           </div>

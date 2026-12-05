@@ -74,7 +74,8 @@ public static class ProfileEndpoints
         {
             var player = await CurrentPlayer(user, db);
             if (player is null) return NotFound();
-            if (hasher.VerifyHashedPassword(player, player.PasswordHash, body.CurrentPassword ?? "") == PasswordVerificationResult.Failed)
+            // An account made with Google has no password yet, so its first one needs no current password.
+            if (!string.IsNullOrEmpty(player.PasswordHash) && hasher.VerifyHashedPassword(player, player.PasswordHash, body.CurrentPassword ?? "") == PasswordVerificationResult.Failed)
                 return Error("wrong_password", "Your current password is not right.", 400);
             if (string.IsNullOrEmpty(body.NewPassword) || body.NewPassword.Length < 8) return Error("too_short", "The new password needs at least 8 characters.", 400);
             player.PasswordHash = hasher.HashPassword(player, body.NewPassword);
@@ -140,6 +141,9 @@ public static class ProfileEndpoints
             self,
             username = p.Username,
             email = self ? p.Email : null,
+            // Your own sign-in methods: Google-made accounts have no password until one is set.
+            hasPassword = self ? !string.IsNullOrEmpty(p.PasswordHash) : (bool?)null,
+            google = self ? p.GoogleSub is not null : (bool?)null,
             avatarUrl = AvatarUrl(p),
             motto = p.Motto,
             className = p.ClassName,

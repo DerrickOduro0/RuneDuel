@@ -118,6 +118,29 @@ The pages are a plain-language starting point, not legal advice. If the game gro
 
 Google Play asks for a link where players can delete their account: use `https://<your game>/privacy` (it explains how), and the **Delete account** button in each player's profile does it.
 
+## 9. Sign in with Google
+
+The login screen shows a **Sign in with Google** button once the game server knows your Google client id. Without it, the button is simply hidden.
+
+1. Open console.cloud.google.com and create a project (any name, for example "Rune Duel").
+2. **APIs & Services > OAuth consent screen** (also called **Google Auth Platform > Branding**):
+   - User type **External**.
+   - App name "Rune Duel", your support email, and your game's address as the home page.
+   - Privacy policy link: `https://<your game>/privacy`. Terms link: `https://<your game>/terms`.
+   - Scopes: leave the defaults (email, profile, openid). These need no review from Google.
+   - Under **Audience**, click **Publish app** so anyone can sign in, not only test users.
+3. **APIs & Services > Credentials > Create credentials > OAuth client ID**:
+   - Application type **Web application**.
+   - **Authorized JavaScript origins**: your game's address (for example `https://runeduel.vercel.app`), plus `http://localhost` and `http://localhost:3000` for testing on your computer. No redirect URI is needed.
+   - Create, then copy the **Client ID** (it ends in `.apps.googleusercontent.com`).
+4. In Render, on the service's **Environment** tab, set `Google__ClientId` to it. Save.
+5. On the live game, log out and try the button.
+
+How accounts work with Google:
+- A new player signs in with Google, then picks a username. Their account has no password; they can set one later in their profile.
+- If a player who already has a password account signs in with Google using the same email, the two are joined: both ways work from then on.
+- If you move the game to a new address (a domain of your own, say), add it to the **Authorized JavaScript origins** too.
+
 ## Moderation
 
 - Names and mottos are checked against a built-in list of swear words and slurs. Add more words in the admin page, **Game settings > BlockedWords** (comma separated).
@@ -147,6 +170,17 @@ pg_restore --clean --if-exists --no-owner --no-privileges --schema=public -d "po
 ```
 
 This replaces everything in the database with the copy, so stop the Render service first (Settings > Suspend) and resume it after.
+
+## Showing up in Google
+
+The game has public pages that search engines can read: `/how-to-play`, `/classes`, one page per class, `/runes` and one page per rune (for example `/runes/dagaz`). They are built from the game's own content and refresh every hour. There is also a `/sitemap.xml` and a `/robots.txt`.
+
+1. In Vercel, set **NEXT_PUBLIC_SITE_URL** to the game's real address, for example `https://runeduel.com` (no slash at the end). Without it the pages use the Vercel address.
+2. Go to [Google Search Console](https://search.google.com/search-console), add the site as a **URL prefix** property, and choose the **HTML tag** check. Copy only the code inside `content="..."`.
+3. Set **NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION** to that code in Vercel, redeploy, then press **Verify**.
+4. In Search Console, open **Sitemaps** and submit `sitemap.xml`. Use **URL inspection**, then **Request indexing**, for `/` and `/runes/dagaz` to speed things up.
+
+Google usually lists new pages within a few days to a few weeks. "Rune Duel" should come first once indexed. A plain search for "Dagaz" competes with Wikipedia and rune sites, but "Dagaz rune duel" or "Dagaz rune spells" should find the game. Your own domain and links from other sites (Reddit, itch.io, Discord servers) help most.
 
 ## Moving to a paid server later (no data lost)
 

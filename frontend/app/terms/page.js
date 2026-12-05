@@ -1,7 +1,7 @@
 import { LegalPage, Contact } from "../_legal/LegalPage";
 import { OPERATOR } from "../_legal/details";
 
-export const metadata = { title: "Terms · Rune Duel" };
+export const metadata = { title: "Terms", alternates: { canonical: "/terms" } };
 
 export default function Terms() {
   return <LegalPage title="Terms of play">

@@ -4,7 +4,7 @@ export default function manifest() {
   return {
     name: "Rune Duel",
     short_name: "Rune Duel",
-    description: "Climb the ladder. Master your class.",
+    description: "A free 1v1 rune mage duel. Roll rune dice, outguess your rival and climb ten leagues.",
     id: "/",
     start_url: "/",
     scope: "/",

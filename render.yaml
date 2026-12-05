@@ -28,6 +28,9 @@ services:
         sync: false
       - key: Email__From
         sync: false
+      # "Sign in with Google" (DEPLOY.md section 9): the OAuth client id from Google Cloud. Leave empty to hide the button.
+      - key: Google__ClientId
+        sync: false
       # Push notifications (optional, see DEPLOY.md section 5). Render asks for these; leave them empty to turn push off.
       - key: WebPush__PublicKey
         sync: false

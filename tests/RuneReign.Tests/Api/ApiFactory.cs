@@ -25,6 +25,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public FakePushSender PushSender { get; } = new();
     // Records the emails the game would send.
     public FakeMailer Mailer { get; } = new();
+    // Pretends to be Google for "Sign in with Google".
+    public FakeGoogle Google { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -34,7 +36,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("DATABASE_URL", "");
         // The push tests subscribe with made-up push.test addresses.
         builder.UseSetting("WebPush:ExtraPushHosts", "push.test");
-        builder.ConfigureTestServices(services => { services.AddSingleton<IPushSender>(PushSender); services.AddSingleton<IMailer>(Mailer); });
+        builder.ConfigureTestServices(services => { services.AddSingleton<IPushSender>(PushSender); services.AddSingleton<IMailer>(Mailer); services.AddSingleton<IGoogleTokenValidator>(Google); });
     }
 
     // A client with its own address, so sign-up and login rate limits do not spill between tests.

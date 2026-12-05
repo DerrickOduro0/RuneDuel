@@ -814,6 +814,9 @@ body:has(.auth-panel) .brand-lockup>div{display:grid;justify-items:center}
 .auth-panel .auth-help{margin:0 0 14px;font:500 13px/1.45 var(--r-ui);color:var(--r-mute)}
 .auth-panel .auth-legal{margin:12px 0 0;font:500 11.5px/1.5 var(--r-ui);color:var(--r-faint);text-align:center}
 .auth-panel .auth-legal a,.profile-legal a{color:var(--r-gold);text-decoration:none}
+.auth-panel .auth-learn{margin:16px 0 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.06);text-align:center;font:500 12px/1.5 var(--r-ui);color:var(--r-faint)}
+.auth-panel .auth-learn p{margin:0 0 6px}
+.auth-panel .auth-learn a{color:var(--r-gold);text-decoration:none;margin:0 8px;font-weight:700}
 .auth-panel button.auth-forgot{display:block;margin:10px auto 0!important;min-height:36px;background:none!important;border:0!important;box-shadow:none!important;color:var(--r-gold)!important;font:650 13px var(--r-ui)!important;width:auto!important}
 .profile-overlay button.profile-danger{color:#f3a3a3!important;border-color:rgba(228,106,106,.4)!important}
 .profile-delete{display:grid;gap:8px;padding:10px 0}
@@ -829,3 +832,7 @@ body:has(.auth-panel) .brand-lockup>div{display:grid;justify-items:center}
 .profile-report-reasons input{accent-color:var(--r-gold-2);margin:0}
 .profile-report textarea{width:100%;box-sizing:border-box;resize:vertical;padding:10px;border-radius:10px;border:1px solid var(--r-line-2);background:rgba(0,0,0,.25);color:var(--r-text);font:500 13px/1.45 var(--r-ui)}
 .profile-overlay .profile-report button.link-button{color:var(--r-faint)!important;font:600 12.5px var(--r-ui)!important;background:none!important;border:0!important;box-shadow:none!important}
+.auth-panel .auth-google{display:flex;justify-content:center;min-height:44px;margin:0 0 4px}
+.auth-panel .auth-or{display:flex;align-items:center;gap:10px;margin:12px 0 14px;color:var(--r-faint);font:600 11.5px var(--r-ui);text-transform:uppercase;letter-spacing:.12em}
+.auth-panel .auth-or:before,.auth-panel .auth-or:after{content:"";flex:1;height:1px;background:var(--r-line)}
+.auth-panel .auth-help b{color:var(--r-text);font-weight:700}
