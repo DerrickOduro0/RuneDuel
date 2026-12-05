@@ -23,6 +23,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     private int _clients;
     // Records the notifications the game would send, instead of posting them to real push services.
     public FakePushSender PushSender { get; } = new();
+    // Records the emails the game would send.
+    public FakeMailer Mailer { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -32,7 +34,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("DATABASE_URL", "");
         // The push tests subscribe with made-up push.test addresses.
         builder.UseSetting("WebPush:ExtraPushHosts", "push.test");
-        builder.ConfigureTestServices(services => services.AddSingleton<IPushSender>(PushSender));
+        builder.ConfigureTestServices(services => { services.AddSingleton<IPushSender>(PushSender); services.AddSingleton<IMailer>(Mailer); });
     }
 
     // A client with its own address, so sign-up and login rate limits do not spill between tests.

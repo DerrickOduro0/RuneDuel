@@ -46,6 +46,10 @@ export function ProfilePanel({ token, username, me, onClose, onChanged, onLogout
   const [editingMotto, setEditingMotto] = useState(false);
   const [passwords, setPasswords] = useState({ current: "", next: "" });
   const [showPassword, setShowPassword] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [reporting, setReporting] = useState(false);
+  const [report, setReport] = useState({ reason: "", note: "" });
   const fileRef = useRef(null);
 
   useEffect(() => {
@@ -165,7 +169,35 @@ export function ProfilePanel({ token, username, me, onClose, onChanged, onLogout
                 </form>}
             <div className="profile-row"><span>Other devices</span><button type="button" className="secondary" disabled={busy} onClick={() => run(async () => { const result = await request("/me/sessions/end-others", { method: "POST" }, token); announceToken(result.token); return null; }, "Every other device has been signed out.")}>Sign out other devices</button></div>
             <div className="profile-row"><span>Signed in as {data.username}</span><button type="button" className="secondary" onClick={onLogout}>Log out</button></div>
+            <div className="profile-row profile-legal"><span><a href="/privacy" target="_blank" rel="noopener">Privacy policy</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a></span></div>
+            {!deleting
+              ? <div className="profile-row"><span>Delete account</span><button type="button" className="secondary profile-danger" onClick={() => setDeleting(true)}>Delete account…</button></div>
+              : <form className="profile-delete" onSubmit={(event) => { event.preventDefault(); run(async () => {
+                    await request("/me", { method: "DELETE", body: JSON.stringify({ password: deletePassword }) }, token);
+                    window.localStorage.removeItem("runeToken");
+                    window.localStorage.removeItem("runeScreen");
+                    window.location.href = "/?deleted=1";
+                    return null;
+                  }); }}>
+                  <p><b>This cannot be undone.</b> Your name, email, picture, motto, friends and letters are removed for good, and you lose your coins, gems, items and progress. Type your password to confirm.</p>
+                  <input type="password" autoComplete="current-password" placeholder="Your password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
+                  <div className="actions"><button className="profile-danger-go" disabled={busy || !deletePassword}>Delete my account</button><button type="button" className="secondary" onClick={() => { setDeleting(false); setDeletePassword(""); }}>Cancel</button></div>
+                </form>}
           </div>
+        </section>}
+
+        {!own && <section className="profile-section profile-report">
+          {!reporting
+            ? <button type="button" className="link-button" onClick={() => { setReporting(true); setNote(""); }}>Report {data.username}</button>
+            : <form onSubmit={(event) => { event.preventDefault(); run(async () => { const result = await request(`/players/${encodeURIComponent(data.username)}/report`, { method: "POST", body: JSON.stringify(report) }, token); setReporting(false); setReport({ reason: "", note: "" }); setNote(result.message); return null; }); }}>
+                <h3>Report {data.username}</h3>
+                <div className="profile-report-reasons" role="radiogroup" aria-label="Reason">
+                  {[["name", "Rude name or motto"], ["abuse", "Abuse or harassment"], ["cheating", "Cheating"], ["other", "Something else"]].map(([key, label]) =>
+                    <label key={key} className={report.reason === key ? "is-on" : ""}><input type="radio" name="report-reason" value={key} checked={report.reason === key} onChange={() => setReport({ ...report, reason: key })} />{label}</label>)}
+                </div>
+                <textarea maxLength={300} rows={3} placeholder="What happened? (optional)" value={report.note} onChange={(event) => setReport({ ...report, note: event.target.value })} />
+                <div className="actions"><button disabled={busy || !report.reason}>Send report</button><button type="button" className="secondary" onClick={() => setReporting(false)}>Cancel</button></div>
+              </form>}
         </section>}
       </>}
     </div>

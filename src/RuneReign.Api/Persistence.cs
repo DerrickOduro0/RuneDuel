@@ -38,6 +38,25 @@ public sealed class Player
     public int WinStreak { get; set; }
     public int BestWinStreak { get; set; }
     public int BestLeague { get; set; } = 10;
+    // Forgot password: a hash of the emailed reset code (never the code itself), when it stops working and when it was sent.
+    public string? ResetTokenHash { get; set; }
+    public DateTime? ResetExpiresAtUtc { get; set; }
+    public DateTime? ResetSentAtUtc { get; set; }
+    // Set when the player deletes their account. The row stays, emptied of personal details, so opponents' duel history still adds up.
+    public DateTime? DeletedAtUtc { get; set; }
+}
+
+// A player telling the admins about someone else (a rude name, cheating...). Admins close it from the Reports tab.
+public sealed class PlayerReport
+{
+    public Guid Id { get; set; }
+    public Guid ReporterId { get; set; }
+    public Guid ReportedId { get; set; }
+    public required string Reason { get; set; }
+    public string Note { get; set; } = "";
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime? ResolvedAtUtc { get; set; }
+    public string? ResolvedBy { get; set; }
 }
 
 public sealed class MatchQueueEntry
@@ -619,6 +638,7 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
     public DbSet<SeasonReward> SeasonRewards => Set<SeasonReward>();
     public DbSet<PushSubscriptionRow> PushSubscriptions => Set<PushSubscriptionRow>();
     public DbSet<ArtAsset> ArtAssets => Set<ArtAsset>();
+    public DbSet<PlayerReport> PlayerReports => Set<PlayerReport>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -736,6 +756,12 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
         builder.Entity<ArtAsset>().Property(x => x.Kind).HasMaxLength(32);
         builder.Entity<ArtAsset>().Property(x => x.Key).HasMaxLength(128);
         builder.Entity<ArtAsset>().Property(x => x.Image).HasMaxLength(512);
+        builder.Entity<Player>().Property(x => x.ResetTokenHash).HasMaxLength(64);
+        builder.Entity<PlayerReport>().HasIndex(x => new { x.ResolvedAtUtc, x.CreatedAtUtc });
+        builder.Entity<PlayerReport>().HasIndex(x => new { x.ReporterId, x.ReportedId });
+        builder.Entity<PlayerReport>().Property(x => x.Reason).HasMaxLength(32);
+        builder.Entity<PlayerReport>().Property(x => x.Note).HasMaxLength(300);
+        builder.Entity<PlayerReport>().Property(x => x.ResolvedBy).HasMaxLength(20);
         builder.Entity<PushSubscriptionRow>().ToTable("PushSubscriptions");
         builder.Entity<PushSubscriptionRow>().HasIndex(x => x.Endpoint).IsUnique();
         builder.Entity<PushSubscriptionRow>().HasIndex(x => x.PlayerId);

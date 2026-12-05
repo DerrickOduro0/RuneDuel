@@ -334,6 +334,7 @@ public static class AdminEndpoints
         {
             var target = await db.Players.FindAsync(id);
             if (target is null) return Error("not_found", "Player not found.", 404);
+            if (target.DeletedAtUtc is not null) return Error("deleted", "This player deleted their account. It cannot be changed.", 409);
             var me = await CurrentAdmin(user, db);
             if (me!.Id == id && (edit.Banned == true || edit.IsAdmin == false))
                 return Error("self", "You cannot ban yourself or remove your own admin access.", 400);
@@ -366,6 +367,7 @@ public static class AdminEndpoints
         });
 
         AdminInsights.Map(admin);
+        app.MapModeration(admin);
         Forge.MapForgeAdmin(admin);
 
         // ---- Pictures for everything else (materials, talismans, Shades, backgrounds...) ----

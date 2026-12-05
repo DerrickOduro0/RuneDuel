@@ -20,6 +20,9 @@ export default function Home() {
   const [profile, setProfile] = useState(null);
   const [classes, setClasses] = useState([]);
   const [league, setLeague] = useState(null);
+  // From the address bar: ?reset=<code> from a password email, ?deleted=1 after deleting an account.
+  const [resetToken, setResetToken] = useState(null);
+  const [authNotice, setAuthNotice] = useState("");
   const [rankTab, setRankTab] = useState("ladder");
   const [match, setMatch] = useState({ status: "idle", opponent: null });
   const [combat, setCombat] = useState(null);
@@ -186,6 +189,12 @@ export default function Home() {
   }, [token]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reset = params.get("reset");
+    if (params.get("deleted")) setAuthNotice("Your account has been deleted. Thanks for playing.");
+    if (reset || params.get("deleted")) window.history.replaceState(null, "", window.location.pathname);
+    // A reset link is for whoever opens it, so it wins over a login already saved in this browser.
+    if (reset) { setResetToken(reset); return; }
     const storedToken = window.localStorage.getItem("runeToken");
     if (!storedToken) return;
     setToken(storedToken);
@@ -295,6 +304,12 @@ export default function Home() {
     setError(value instanceof Error ? value.message : value);
   }
 
+  async function startSession(newToken) {
+    window.localStorage.setItem("runeToken", newToken);
+    setToken(newToken);
+    await loadProfile(newToken);
+  }
+
   async function submitAuth(event, mode) {
     event.preventDefault();
     setLoading(true);
@@ -308,9 +323,7 @@ export default function Home() {
       window.localStorage.removeItem("runeScreen");
       window.localStorage.removeItem("runeMatchId");
       const data = await request(`/auth/${mode}`, { method: "POST", body: JSON.stringify(body) });
-      window.localStorage.setItem("runeToken", data.token);
-      setToken(data.token);
-      await loadProfile(data.token);
+      await startSession(data.token);
     } catch (value) {
       showError(value);
     } finally {
@@ -848,7 +861,7 @@ export default function Home() {
         {content?.season && <div className="season-badge">SEASON {content.season.number} <span>•</span> {content.season.title.toUpperCase()}</div>}
       </header>
       {error && <div className="message" role="alert">{error}</div>}
-      {screen === screens.auth && <Auth onSubmit={submitAuth} loading={loading} />}
+      {screen === screens.auth && <Auth key={resetToken ? "reset" : authNotice ? "notice" : "auth"} onSubmit={submitAuth} loading={loading} resetToken={resetToken} notice={authNotice} onSignedIn={startSession} onResetDone={() => setResetToken(null)} />}
       {screen === screens.classes && <ClassSelection classes={classes} loading={loading} onChoose={chooseClass} />}
       {screen === screens.home && profile && <HomeScreen profile={profile} content={content} duel={activeDuel} onTutorial={() => startShade("tutorial")} onSkipTutorial={() => finishTutorial(false)} onContinue={continueDuel} onForfeit={forfeitDuel} notice={matchNotice} onLogout={logout} onTower={() => openTower()} onResult={recordResult} onWheel={turnWheel} onNavigate={openRealm} />}
       {screen === screens.build && profile && <BuildScreen profile={profile} content={content} realm={realm} busy={realmBusy} notice={realmNotice} onAction={realmAction} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
