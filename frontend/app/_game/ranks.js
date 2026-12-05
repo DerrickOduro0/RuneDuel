@@ -5,10 +5,28 @@ import { WorldBottomNav, WorldTopbar } from "./world";
 import { ArtPic } from "./art";
 import { MasteryLevelUp } from "./mastery";
 import { DuelHabits, ReplayButton } from "./replay";
+import { Avatar, Ico } from "./ui";
+import { openProfile } from "./api";
+import "../ranks.css";
 
 /* ---------- Ranks ---------- */
-export function RankScreen({ league, content, profile, loadHistory, loadRounds, loadStats, onBack, onNavigate, onLogout }) {
-  const [tab, setTab] = useState("ladder");
+const RANK_TABS = [["ladder", "Ladder"], ["board", "Players"], ["history", "My duels"], ["fame", "Hall of Fame"]];
+
+// Seasons are saved as "2026-11"; show them as "November 2026". Older names pass through unchanged.
+export function seasonLabel(name) {
+  const m = /^(\d{4})-(\d{2})$/.exec(name || "");
+  if (!m) return name || "";
+  return new Date(Date.UTC(+m[1], +m[2] - 1, 1)).toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+function Crest({ league, name, size = "md" }) {
+  return <span className={`rk-crest rk-crest-${size} ${league <= 3 ? "is-gold" : league <= 6 ? "is-silver" : "is-bronze"}`}>
+    <ArtPic kind="league" k={league} className="crest-pic" alt={name} fallback={<b>{league}</b>} />
+  </span>;
+}
+
+export function RankScreen({ initialTab = "ladder", league, content, profile, loadHistory, loadRounds, loadStats, onBack, onNavigate, onLogout }) {
+  const [tab, setTab] = useState(initialTab);
   const leaders = league?.leaderboard || [];
   const myIndex = leaders.findIndex((item) => item.username === profile.username);
   const now = new Date();
@@ -16,46 +34,136 @@ export function RankScreen({ league, content, profile, loadHistory, loadRounds, 
   const daysLeft = Math.max(1, Math.ceil((wheelEnds - now.getTime()) / 864e5));
   const progress = Math.min(100, profile.points / profile.pointsPerLeague * 100);
   const tiers = (league?.leagues || []).slice().sort((a, b) => a.number - b.number);
-  const tierClass = (n) => (n <= 3 ? "tier-gold" : n <= 6 ? "tier-silver" : "tier-bronze");
-  const countIn = (n) => leaders.filter((item) => item.league === n).length;
+  const nextTier = tiers.find((t) => t.number === profile.league - 1);
+  const seasonTitle = content?.season ? `SEASON ${content.season.number} · ${content.season.title.toUpperCase()}` : "SEASON";
+  const wins = profile.seasonWins ?? 0, played = profile.seasonMatches ?? 0;
   return <section className="home-world rank-world menu-world" aria-label="Ranks">
-    <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} title="Ranks" eyebrow={content?.season ? `SEASON ${content.season.number} · ${content.season.title.toUpperCase()}` : "SEASON"} onBack={onBack} />
+    <WorldTopbar profile={profile} onNavigate={onNavigate} onLogout={onLogout} title="Ranks" eyebrow={seasonTitle} onBack={onBack} />
     <section className="rank-content">
-      <div className="arena-head">
-        <div><span className="eyebrow">{content?.season ? `SEASON ${content.season.number} · ${content.season.title.toUpperCase()}` : "SEASON"}</span><h2>Ranks</h2></div>
-        <button className="secondary" onClick={onBack}>Back to home</button>
-      </div>
-      <div className="rank-summary">
-        <div className={`rank-emblem ${tierClass(profile.league)}`}><ArtPic kind="league" k={profile.league} className="crest-pic" alt={profile.leagueName} fallback={<span>{profile.league}</span>} /></div>
-        <div className="rank-summary-copy">
-          <strong>{profile.leagueName}</strong>
-          <span>League {profile.league} of {tiers.length || 10} · {myIndex >= 0 ? `Server rank #${myIndex + 1}` : "Unranked on the board yet"}</span>
-          <div className="standing-bar"><i style={{ width: `${progress}%` }} /></div>
-          <small>{profile.points} / {profile.pointsPerLeague} points · {profile.league > 1 ? `${profile.pointsPerLeague - profile.points} to ${tiers.find((t) => t.number === profile.league - 1)?.name || "promotion"}` : "You stand at the top"}</small>
+      <div className="rk-page">
+        <div className="rk-hero">
+          <div className="rk-hero-top">
+            <Crest league={profile.league} name={profile.leagueName} size="lg" />
+            <div className="rk-hero-copy">
+              <small>Your league</small>
+              <h2>{profile.leagueName}</h2>
+              <span className="rk-hero-sub">League {profile.league} of {tiers.length || 10}{myIndex >= 0 ? <> · <b>#{myIndex + 1}</b> on the board</> : ""}</span>
+            </div>
+          </div>
+          <div className="rk-bar"><i style={{ width: `${progress}%` }} /></div>
+          <div className="rk-bar-text"><span><b>{profile.points}</b> / {profile.pointsPerLeague} points</span><span>{nextTier ? `${profile.pointsPerLeague - profile.points} to ${nextTier.name}` : "Top of the ladder"}</span></div>
+          <div className="rk-stats">
+            <div><strong>{wins}<small>W</small> {played - wins}<small>L</small></strong><span>This season</span></div>
+            <div><strong>{played}</strong><span>Ranked duels</span></div>
+            <div><strong>{daysLeft}<small>d</small></strong><span>Wheel turns</span></div>
+          </div>
         </div>
-        <div className="rank-wheel"><span className="eyebrow">THE WHEEL TURNS IN</span><strong>{daysLeft}<small> day{daysLeft === 1 ? "" : "s"}</small></strong><span>{content?.rules?.wheelSummary}</span></div>
+
+        <div className="rk-tabs" role="tablist">
+          {RANK_TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "is-on" : ""} onClick={() => setTab(key)}>{label}</button>)}
+        </div>
+
+        {!league && tab !== "history" && <p className="rk-note">Loading ranks…</p>}
+        {league && tab === "ladder" && <Ladder tiers={tiers} leaders={leaders} profile={profile} wheelSummary={content?.rules?.wheelSummary} />}
+        {league && tab === "board" && <Board leaders={leaders} profile={profile} />}
+        {tab === "history" && <><DuelHabits loadStats={loadStats} /><HistoryList loadHistory={loadHistory} loadRounds={loadRounds} /></>}
+        {league && tab === "fame" && <HallOfFame league={league} leaders={leaders} profile={profile} minimum={league.minimumChampionMatches ?? content?.rules?.minimumChampionMatches ?? 30} daysLeft={daysLeft} />}
       </div>
-      <div className="rank-tabs" role="tablist">
-        {[["ladder", "Ladder"], ["board", "Leaderboard"], ["history", "My duels"], ["fame", "Hall of Fame"]].map(([key, label]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? "is-on" : ""} onClick={() => setTab(key)}>{label}</button>)}
-      </div>
-      {!league && <p className="muted">Loading ranks…</p>}
-      {league && tab === "ladder" && <ol className="ladder">
-        {tiers.map((tier) => <li key={tier.number} className={`ladder-row ${tierClass(tier.number)} ${tier.number === profile.league ? "is-me" : ""}`}>
-          <span className="ladder-num"><ArtPic kind="league" k={tier.number} className="crest-pic" alt={tier.name} fallback={tier.number} /></span>
-          <strong>{tier.name}</strong>
-          <span className="ladder-count">{countIn(tier.number)} mage{countIn(tier.number) === 1 ? "" : "s"}</span>
-          {tier.number === profile.league && <span className="ladder-you">YOU ARE HERE</span>}
-        </li>)}
-      </ol>}
-      {league && tab === "board" && <div className="leaderboard">
-        {leaders.length === 0 && <p className="muted">No ranked mages yet.</p>}
-        {leaders.map((item, index) => <div className={`leader-row ${index < 3 ? "top-rank" : ""} ${item.username === profile.username ? "is-me" : ""}`} key={item.username}><span className={`rank-number rank-${index + 1}`}>{index + 1}</span><span className="leader-avatar">{item.username.slice(0, 1).toUpperCase()}</span><div className="leader-player"><strong>{item.username}</strong><span>{item.className || "Unbound mage"}</span></div><div className="leader-league"><strong>{item.leagueName}</strong><span>League {item.league}</span></div><strong className="leader-points">{item.points}<small> pts</small></strong></div>)}
-      </div>}
-      {tab === "history" && <><DuelHabits loadStats={loadStats} /><HistoryList loadHistory={loadHistory} loadRounds={loadRounds} /></>}
-      {league && tab === "fame" && <div className="hall-card"><div className="hall-icon">✦</div><div><div className="eyebrow">HALL OF FAME</div><h3>Past champions</h3>{league.hallOfFame.length ? <ul>{league.hallOfFame.map((item) => <li key={`${item.seasonName}-${item.username}`}><strong>{item.username}</strong><span>{item.seasonName}</span></li>)}</ul> : <p className="muted">The first crown is waiting. Finish a season at #1 with at least {content?.rules?.minimumChampionMatches ?? 30} matches to claim it.</p>}</div></div>}
     </section>
     <WorldBottomNav active="rankings" onNavigate={onNavigate} />
   </section>;
+}
+
+function Ladder({ tiers, leaders, profile, wheelSummary }) {
+  const countIn = (n) => leaders.filter((item) => item.league === n).length;
+  return <>
+    <ol className="rk-ladder">
+      {tiers.map((tier) => {
+        const count = countIn(tier.number);
+        const me = tier.number === profile.league;
+        return <li key={tier.number} className={`rk-tier ${me ? "is-me" : ""} ${tier.number <= 3 ? "is-crown" : ""}`}>
+          <Crest league={tier.number} name={tier.name} />
+          <div className="rk-tier-copy"><strong>{tier.name}</strong><span>League {tier.number}{tier.number <= 3 ? " · crown league" : ""}</span></div>
+          {me ? <span className="rk-you">You</span> : <span className="rk-count">{count ? `${count} mage${count === 1 ? "" : "s"}` : "—"}</span>}
+        </li>;
+      })}
+    </ol>
+    {wheelSummary && <p className="rk-note">{wheelSummary}</p>}
+  </>;
+}
+
+function Board({ leaders, profile }) {
+  if (!leaders.length) return <p className="rk-note">No ranked mages yet. Win a ranked duel to be the first.</p>;
+  const podium = leaders.slice(0, 3);
+  const order = podium.length === 3 ? [podium[1], podium[0], podium[2]] : podium;
+  return <>
+    <div className="rk-podium">
+      {order.map((item) => {
+        const place = leaders.indexOf(item) + 1;
+        return <button type="button" key={item.username} className={`rk-podium-spot place-${place} ${item.username === profile.username ? "is-me" : ""}`} onClick={() => openProfile(item.username)}>
+          {place === 1 && <span className="rk-podium-crown"><Ico name="crown" size={18} /></span>}
+          <Avatar url={item.avatarUrl} name={item.username} size={place === 1 ? 58 : 46} className="rk-podium-avatar" />
+          <strong>{item.username}</strong>
+          <span>{item.leagueName}</span>
+          <em>{item.points} pts</em>
+          <i className="rk-podium-step">{place}</i>
+        </button>;
+      })}
+    </div>
+    <div className="rk-board">
+      {leaders.slice(3).map((item, i) => <button type="button" key={item.username} className={`rk-row ${item.username === profile.username ? "is-me" : ""}`} onClick={() => openProfile(item.username)}>
+        <span className="rk-row-num">{i + 4}</span>
+        <Avatar url={item.avatarUrl} name={item.username} size={36} className="rk-row-avatar" />
+        <span className="rk-row-who"><strong>{item.username}</strong><small>{item.className || "Unbound mage"}</small></span>
+        <span className="rk-row-league"><Crest league={item.league} name={item.leagueName} size="sm" /><span><b>{item.points}</b> pts</span></span>
+      </button>)}
+    </div>
+    <p className="rk-note">Ordered by league, then points. Tap a mage to see their profile.</p>
+  </>;
+}
+
+function HallOfFame({ league, leaders, profile, minimum, daysLeft }) {
+  const hall = league.hallOfFame || [];
+  const [latest, ...older] = hall;
+  // The board is in the same order the Wheel uses, so the first eligible mage is who would be crowned today.
+  const leader = leaders.find((item) => item.seasonMatches >= minimum);
+  const played = profile.seasonMatches ?? 0;
+  const eligible = played >= minimum;
+  return <>
+    <div className="rk-race">
+      <div className="rk-race-head"><small>This season's crown</small><span>{daysLeft} day{daysLeft === 1 ? "" : "s"} left</span></div>
+      {leader
+        ? <button type="button" className="rk-race-leader" onClick={() => openProfile(leader.username)}>
+            <Avatar url={leader.avatarUrl} name={leader.username} size={40} />
+            <span><strong>{leader.username === profile.username ? "You lead the race" : `${leader.username} leads`}</strong><small>{leader.leagueName} · {leader.points} pts · {leader.seasonMatches} ranked duels</small></span>
+            <Ico name="crown" size={22} />
+          </button>
+        : <p className="rk-race-empty">No one has played {minimum} ranked duels yet. The crown is open.</p>}
+      <div className="rk-race-me">
+        <div className="rk-bar-text"><span>{eligible ? "You can be crowned" : "Your ranked duels"}</span><span><b>{Math.min(played, minimum)}</b> / {minimum}</span></div>
+        <div className={`rk-bar ${eligible ? "is-full" : ""}`}><i style={{ width: `${Math.min(100, played / minimum * 100)}%` }} /></div>
+      </div>
+      <p className="rk-race-rule">On the 1st of each month the highest mage with at least {minimum} ranked duels that season is crowned and joins the Hall forever.</p>
+    </div>
+
+    <h3 className="rk-section">Past champions</h3>
+    {!latest && <div className="rk-empty"><Ico name="crown" size={40} /><strong>The first crown is waiting</strong><span>Finish a season at the top with {minimum} ranked duels to be the first name here.</span></div>}
+    {latest && <button type="button" className="rk-champion" onClick={() => openProfile(latest.username)}>
+      <span className="rk-champion-crown"><Ico name="crown" size={22} /></span>
+      <Avatar url={latest.avatarUrl} name={latest.username} size={64} className="rk-champion-avatar" />
+      <small>{seasonLabel(latest.seasonName)} champion</small>
+      <strong>{latest.username}</strong>
+      <span>{[latest.className, latest.leagueName || `League ${latest.league}`, `${latest.matches} duels`].filter(Boolean).join(" · ")}</span>
+    </button>}
+    {older.length > 0 && <div className="rk-board">
+      {older.map((item) => <button type="button" key={item.id || `${item.seasonName}-${item.username}`} className="rk-row" onClick={() => openProfile(item.username)}>
+        <span className="rk-row-num"><Ico name="crown" size={16} /></span>
+        <Avatar url={item.avatarUrl} name={item.username} size={36} className="rk-row-avatar" />
+        <span className="rk-row-who"><strong>{item.username}</strong><small>{item.className || "Mage"} · {item.matches} duels</small></span>
+        <span className="rk-row-season">{seasonLabel(item.seasonName)}</span>
+      </button>)}
+    </div>}
+  </>;
 }
 
 /* ---------- Results, history and the tutorial ---------- */

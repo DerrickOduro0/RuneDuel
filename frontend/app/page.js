@@ -20,6 +20,7 @@ export default function Home() {
   const [profile, setProfile] = useState(null);
   const [classes, setClasses] = useState([]);
   const [league, setLeague] = useState(null);
+  const [rankTab, setRankTab] = useState("ladder");
   const [match, setMatch] = useState({ status: "idle", opponent: null });
   const [combat, setCombat] = useState(null);
   const [realmPage, setRealmPage] = useState("characters");
@@ -781,8 +782,9 @@ export default function Home() {
     }
   }
 
-  async function openLeague() {
+  async function openLeague(tab = "ladder") {
     setError("");
+    setRankTab(typeof tab === "string" ? tab : "ladder");
     try {
       setLeague(await request("/league"));
       setScreen(screens.league);
@@ -797,6 +799,7 @@ export default function Home() {
     if (page === "codex") { if (!content) loadContent(); setCodexOpen(true); return; }
     if (page === "arena") { openArena(); return; }
     if (page === "rankings") { openLeague(); return; }
+    if (page === "halloffame") { openLeague("fame"); return; }
     if (page === "inventory" || page === "build") {
       setScreen(screens.build);
       loadRealm();
@@ -857,7 +860,7 @@ export default function Home() {
         {matchNotice && <div className="toast" role="status">{matchNotice}</div>}
       </>}
       {screen === screens.combat && combat && <CombatScreen key={combat.matchId} settings={settings} content={content} combat={combat} onSubmit={submitCombatAction} onShape={shapeDice} onTalisman={useTalisman} onRefresh={refreshCombat} onGiveUp={giveUpCombat} onClaimWin={claimWin} onRematch={startShade} onAskRematch={requestRematch} onFindCasual={() => findMatch(combat.mode === "draft" || combat.mode === "trial" ? combat.mode : "casual")} onBan={banRune} onLoadRounds={loadMatchDetail} onTutorialEnd={finishTutorial} onTower={() => openTower()} onHome={() => { setScreen(screens.home); }} onLeague={openLeague} />}
-      {screen === screens.league && profile && <RankScreen league={league} content={content} profile={profile} loadHistory={loadHistory} loadRounds={loadMatchDetail} loadStats={loadDuelStats} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
+      {screen === screens.league && profile && <RankScreen key={rankTab} initialTab={rankTab} league={league} content={content} profile={profile} loadHistory={loadHistory} loadRounds={loadMatchDetail} loadStats={loadDuelStats} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} />}
       {screen === screens.realm && profile && <RealmPage page={realmPage} content={content} profile={profile} classes={classes} league={league} realm={realm} busy={realmBusy} notice={realmNotice} onAction={realmAction} onBack={() => setScreen(screens.home)} onNavigate={openRealm} onLogout={logout} onLeague={openLeague} token={token} challenge={challenge} onChallengeFriend={challengeFriend} onCancelChallenge={cancelChallenge} onAnswerInvite={answerInvite} onFriendsChanged={refreshFriends} />}
       {codexOpen && <CodexPanel content={content} onClose={() => setCodexOpen(false)} />}
       {settingsOpen && profile && <SettingsModal profile={profile} token={token} settings={settings} defaults={content?.settingsDefaults} onChange={updateSettings} onClose={() => setSettingsOpen(false)} onLogout={() => { setSettingsOpen(false); logout(); }} />}

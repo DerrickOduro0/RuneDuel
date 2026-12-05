@@ -94,8 +94,22 @@ public static class AccountEndpoints
 
         app.MapGet("/api/v1/league", async (RuneDbContext db, GameRules r) =>
         {
-            var players = await db.Players.OrderBy(x => x.League).ThenByDescending(x => x.Points).ThenBy(x => x.Username).Take(100).ToListAsync();
-            return Results.Ok(new { leagues = r.Leagues, leaderboard = players.Select(x => new { x.Username, x.ClassName, x.League, leagueName = r.Leagues.First(l => l.Number == x.League).Name, x.Points }), hallOfFame = await db.HallOfFame.OrderByDescending(x => x.CrownedAtUtc).ToListAsync() });
-        });
-    }
+            // Banned players are hidden from the board, as they can never be crowned.
+            var players = await db.Players.Where(x => !x.Banned).OrderBy(x => x.League).ThenByDescending(x => x.Points).ThenBy(x => x.Username).Take(100).ToListAsync();
+            var hall = await db.HallOfFame.OrderByDescending(x => x.CrownedAtUtc).ToListAsync();
+            // The champion's class and picture as they are now, so the Hall shows a face, not just a name.
+            var names = hall.Select(x => x.Username).Distinct().ToList();
+            var crowned = await db.Players.Where(x => names.Contains(x.Username)).ToDictionaryAsync(x => x.Username);
+            return Results.Ok(new
+            {
+                leagues = r.Leagues,
+                minimumChampionMatches = r.MinimumChampionMatches,
+                leaderboard = players.Select(x => new { x.Username, x.ClassName, x.League, leagueName = r.Leagues.First(l => l.Number == x.League).Name, x.Points, x.SeasonMatches, x.SeasonWins, avatarUrl = ProfileEndpoints.AvatarUrl(x) }),
+                hallOfFame = hall.Select(x => new
+                {
+                    x.Id, x.Username, x.SeasonName, x.League, leagueName = r.Leagues.FirstOrDefault(l => l.Number == x.League)?.Name, x.Matches, x.CrownedAtUtc,
+                    className = crowned.GetValueOrDefault(x.Username)?.ClassName, avatarUrl = crowned.TryGetValue(x.Username, out var p) ? ProfileEndpoints.AvatarUrl(p) : null
+                })
+            });
+        });    }
 }

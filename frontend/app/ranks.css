@@ -1,0 +1,129 @@
+/* Ranks (ranks.js). Phone first, in the charcoal look of the Battle, Quests and Market screens
+   (tokens from refine.css): dark panels, thin light borders, one blue accent, gold only for crowns.
+   The older layers style every button inside .home-world with !important, so the buttons here are
+   reset with a two-class selector first. */
+
+.rk-page{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px;color:var(--r-text);--rk-gold:#e8c46a;--rk-gold-soft:rgba(232,196,106,.14)}
+.home-world .rk-page button{appearance:none;-webkit-appearance:none;box-sizing:border-box;text-align:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  font:inherit!important;color:inherit!important;background:none!important;border:0!important;box-shadow:none!important;
+  padding:0!important;min-height:0!important;border-radius:0!important;transform:none!important;text-transform:none!important;letter-spacing:0!important}
+.home-world .rk-page button:focus-visible{outline:2px solid var(--r-gold)!important;outline-offset:2px}
+.rk-note{margin:0;text-align:center;color:var(--r-faint);font:500 12.5px/1.45 var(--r-ui)}
+.home-world .rk-page .rk-section{margin:6px 2px 0!important;font:700 11px var(--r-ui)!important;letter-spacing:.14em!important;text-transform:uppercase;color:var(--r-mute)!important}
+
+/* ---------- league crests ---------- */
+.rk-crest{flex:none;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a4352,#1a1f27);
+  box-shadow:0 0 0 1px var(--r-line-2) inset;color:var(--r-text)}
+.rk-crest b{font:800 14px var(--r-ui)}
+.rk-crest .crest-pic{width:78%;height:78%;object-fit:contain}
+.rk-crest-sm{width:24px;height:24px}.rk-crest-sm b{font-size:10px}
+.rk-crest-md{width:38px;height:38px}
+.rk-crest-lg{width:68px;height:68px}.rk-crest-lg b{font-size:24px}
+.rk-crest.is-gold{box-shadow:0 0 0 1.5px rgba(232,196,106,.55) inset}
+.rk-crest.is-silver{box-shadow:0 0 0 1.5px rgba(200,210,225,.4) inset}
+.rk-crest.is-bronze{box-shadow:0 0 0 1.5px rgba(205,140,90,.45) inset}
+
+/* ---------- hero: your league ---------- */
+.rk-hero{border-radius:16px;padding:16px;border:1px solid var(--r-line);
+  background:radial-gradient(ellipse at 0% 0%,var(--r-gold-soft),transparent 60%),var(--r-surface);display:flex;flex-direction:column;gap:10px}
+.rk-hero-top{display:flex;align-items:center;gap:14px}
+.rk-hero-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rk-hero-copy small{font:700 10.5px var(--r-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--r-gold)}
+.home-world .rk-page .rk-hero-copy h2{margin:0!important;font:700 26px/1.05 var(--r-display)!important;color:var(--r-text)!important;letter-spacing:.02em}
+.rk-hero-sub{font:600 13px var(--r-ui);color:var(--r-mute)}
+.rk-hero-sub b{color:var(--r-text)}
+.rk-bar{height:6px;border-radius:6px;background:rgba(255,255,255,.07);overflow:hidden}
+.rk-bar i{display:block;height:100%;min-width:4px;border-radius:6px;background:linear-gradient(90deg,#4f6de6,#86a0ff);transition:width .4s}
+.rk-bar.is-full i{background:linear-gradient(90deg,#c9a24c,var(--rk-gold))}
+.rk-bar-text{display:flex;justify-content:space-between;gap:8px;font:600 12px var(--r-ui);color:var(--r-mute)}
+.rk-bar-text b{color:var(--r-text)}
+.rk-stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:2px;border-top:1px solid var(--r-line);padding-top:12px}
+.rk-stats div{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.rk-stats div+div{border-left:1px solid var(--r-line)}
+.rk-stats strong{font:800 17px var(--r-ui);color:var(--r-text)}
+.rk-stats strong small{font-size:11px;font-weight:700;color:var(--r-mute);margin-left:1px}
+.rk-stats span{font:600 10.5px var(--r-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--r-faint)}
+
+/* ---------- tabs ---------- */
+.rk-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:3px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--r-line);
+  position:sticky;top:0;z-index:2;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.home-world .rk-page .rk-tabs button{min-height:38px!important;border-radius:9px!important;text-align:center;display:grid;place-items:center;
+  font:700 12.5px var(--r-ui)!important;color:var(--r-mute)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px!important}
+.home-world .rk-page .rk-tabs button.is-on{background:var(--r-raised-2)!important;color:var(--r-text)!important;box-shadow:0 1px 2px rgba(0,0,0,.35),0 0 0 1px var(--r-line) inset!important}
+
+/* ---------- ladder ---------- */
+.rk-ladder{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rk-tier{display:flex;align-items:center;gap:12px;padding:9px 14px 9px 10px;border-radius:12px;background:var(--r-surface);border:1px solid var(--r-line)}
+.rk-tier-copy{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}
+.rk-tier-copy strong{font:700 15px var(--r-ui)}
+.rk-tier-copy span{font:600 11.5px var(--r-ui);color:var(--r-faint)}
+.rk-tier.is-crown .rk-tier-copy span{color:rgba(232,196,106,.75)}
+.rk-count{font:600 12.5px var(--r-ui);color:var(--r-mute)}
+.rk-tier.is-me{border-color:var(--r-gold-2);background:linear-gradient(90deg,rgba(108,140,255,.16),var(--r-surface) 70%)}
+.rk-you{padding:4px 10px;border-radius:20px;background:var(--r-gold-2);color:#fff;font:800 10.5px var(--r-ui);letter-spacing:.1em;text-transform:uppercase}
+
+/* ---------- players: podium + rows ---------- */
+.rk-podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:end;gap:8px;padding-top:14px}
+.home-world .rk-page .rk-podium-spot{position:relative;display:flex!important;flex-direction:column;align-items:center;gap:3px;text-align:center;
+  padding:16px 6px 10px!important;border-radius:14px!important;background:var(--r-surface)!important;border:1px solid var(--r-line)!important;min-width:0}
+.home-world .rk-page .rk-podium-spot.place-1{padding-top:22px!important;border-color:rgba(232,196,106,.45)!important;
+  background:radial-gradient(ellipse at 50% 0%,var(--rk-gold-soft),transparent 70%),var(--r-surface)!important}
+.home-world .rk-page .rk-podium-spot.is-me{box-shadow:0 0 0 1.5px var(--r-gold-2) inset!important}
+.rk-podium-crown{position:absolute;top:-12px;left:50%;transform:translateX(-50%);width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
+  background:#2a2416;color:var(--rk-gold);box-shadow:0 0 0 1px rgba(232,196,106,.5),0 4px 12px rgba(0,0,0,.4)}
+.rk-podium-spot .avatar{margin-bottom:4px;box-shadow:0 0 0 2px var(--r-line-2)}
+.rk-podium-spot.place-1 .avatar{box-shadow:0 0 0 2px var(--rk-gold),0 0 18px rgba(232,196,106,.3)}
+.rk-podium-spot strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:750 13.5px var(--r-ui)}
+.rk-podium-spot span{font:600 11px var(--r-ui);color:var(--r-mute)}
+.rk-podium-spot em{font:800 12.5px var(--r-ui);font-style:normal;color:var(--r-gold)}
+.rk-podium-step{margin-top:6px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:800 12px var(--r-ui);font-style:normal;
+  background:var(--r-raised-2);color:var(--r-mute)}
+.rk-podium-spot.place-1 .rk-podium-step{background:var(--rk-gold);color:#2a2416}
+
+.rk-board{display:flex;flex-direction:column;gap:6px}
+.home-world .rk-page .rk-row{display:flex!important;align-items:center;gap:10px;padding:8px 12px 8px 8px!important;border-radius:12px!important;
+  background:var(--r-surface)!important;border:1px solid var(--r-line)!important;transition:background .15s}
+.home-world .rk-page .rk-row:active{background:var(--r-raised)!important}
+.home-world .rk-page .rk-row.is-me{border-color:var(--r-gold-2)!important;background:linear-gradient(90deg,rgba(108,140,255,.16),var(--r-surface) 70%)!important}
+.rk-row-num{flex:none;width:26px;display:grid;place-items:center;font:800 13px var(--r-ui);color:var(--r-faint)}
+.rk-row-num .ico{color:var(--rk-gold)}
+.rk-row-who{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.rk-row-who strong{font:700 14px var(--r-ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-row-who small{font:600 11.5px var(--r-ui);color:var(--r-faint)}
+.rk-row-league{flex:none;display:flex;align-items:center;gap:6px;font:600 12px var(--r-ui);color:var(--r-mute)}
+.rk-row-league b{color:var(--r-text);font-weight:800}
+.rk-row-season{flex:none;font:600 12px var(--r-ui);color:var(--r-mute)}
+
+/* ---------- Hall of Fame ---------- */
+.rk-race{border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px;border:1px solid rgba(232,196,106,.28);
+  background:radial-gradient(ellipse at 100% 0%,var(--rk-gold-soft),transparent 60%),var(--r-surface)}
+.rk-race-head{display:flex;justify-content:space-between;align-items:center}
+.rk-race-head small{font:700 10.5px var(--r-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--rk-gold)}
+.rk-race-head span{font:700 11.5px var(--r-ui);color:var(--r-mute);padding:3px 9px;border-radius:20px;background:rgba(255,255,255,.05)}
+.home-world .rk-page .rk-race-leader{display:flex!important;align-items:center;gap:12px;padding:10px!important;border-radius:12px!important;background:rgba(0,0,0,.2)!important;border:1px solid var(--r-line)!important}
+.rk-race-leader>span:not(.avatar){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rk-race-leader strong{font:750 15px var(--r-ui)}
+.rk-race-leader small{font:600 12px var(--r-ui);color:var(--r-mute)}
+.rk-race-leader>.ico{color:var(--rk-gold);flex:none}
+.rk-race-empty{margin:0;font:600 13px/1.45 var(--r-ui);color:var(--r-mute)}
+.rk-race-me{display:flex;flex-direction:column;gap:6px}
+.rk-race-rule{margin:0;font:500 12px/1.45 var(--r-ui);color:var(--r-faint)}
+
+.home-world .rk-page .rk-champion{position:relative;display:flex!important;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:26px 16px 18px!important;
+  margin-top:10px;border-radius:16px!important;border:1px solid rgba(232,196,106,.45)!important;
+  background:radial-gradient(ellipse at 50% 0%,rgba(232,196,106,.18),transparent 65%),var(--r-surface)!important}
+.rk-champion-crown{position:absolute;top:-16px;left:50%;transform:translateX(-50%);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  background:#2a2416;color:var(--rk-gold);box-shadow:0 0 0 1px rgba(232,196,106,.55),0 6px 16px rgba(0,0,0,.45)}
+.rk-champion .avatar{margin-bottom:6px;box-shadow:0 0 0 2px var(--rk-gold),0 0 24px rgba(232,196,106,.3)}
+.rk-champion small{font:700 10.5px var(--r-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--rk-gold)}
+.rk-champion strong{font:700 24px/1.1 var(--r-display);color:var(--r-text)}
+.rk-champion>span:last-child{font:600 12.5px var(--r-ui);color:var(--r-mute)}
+
+.rk-empty{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:26px 18px;border-radius:16px;
+  border:1px dashed rgba(232,196,106,.3);background:var(--r-surface)}
+.rk-empty .ico{color:rgba(232,196,106,.55);margin-bottom:4px}
+.rk-empty strong{font:700 17px var(--r-display);color:var(--r-text)}
+.rk-empty span{font:500 12.5px/1.45 var(--r-ui);color:var(--r-mute);max-width:280px}
+
+/* "My duels" uses the shared history list; give it the same breathing room. */
+.rk-page .history-list{display:flex;flex-direction:column;gap:6px}
