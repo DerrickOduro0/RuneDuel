@@ -83,7 +83,7 @@ public static class ContentStore
             ("WheelSummary", "The Wheel turns on the 1st of each month. The top 3 leagues fall 3 tiers; every other league falls 1.", "Shown on the Ranks screen.")
         };
         var existingKeys = db.GameSettings.Select(x => x.Key).ToHashSet();
-        foreach (var (key, value, description) in settings.Concat(Progression.SettingRows).Concat(TrialSupport.SettingRows).Concat(Mastery.SettingRows).Concat(CodexSettingRows).Where(x => !existingKeys.Contains(x.Key)))
+        foreach (var (key, value, description) in settings.Concat(Progression.SettingRows).Concat(TrialSupport.SettingRows).Concat(Mastery.SettingRows).Concat(CodexSettingRows).Concat(Moderation.SettingRows).Where(x => !existingKeys.Contains(x.Key)))
             db.GameSettings.Add(new GameSetting { Key = key, Value = value, Description = description });
         // Codex text the admin never edited follows the new rules: a row still holding an old default is replaced.
         var codexDefaults = CodexSettingRows.ToDictionary(x => x.Key, x => x.Value);

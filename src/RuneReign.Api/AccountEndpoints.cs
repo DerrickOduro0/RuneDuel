@@ -24,6 +24,8 @@ public static class AccountEndpoints
             var wantedName = request.Username.Trim();
             if (wantedName.Length is < 3 or > 20 || !System.Text.RegularExpressions.Regex.IsMatch(wantedName, "^[A-Za-z0-9_]+$"))
                 return ApiError("validation_error", "Usernames are 3-20 letters, numbers or underscores.", 400);
+            if (await Moderation.UsernameProblem(db, wantedName) is { } nameProblem)
+                return ApiError("name_not_allowed", nameProblem, 400);
             var wantedLower = wantedName.ToLowerInvariant();
             if (await db.Players.AnyAsync(x => x.Username.ToLower() == wantedLower || x.Email == request.Email.Trim().ToLowerInvariant()))
                 return ApiError("account_exists", "Username or email is already in use.", 409);

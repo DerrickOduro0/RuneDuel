@@ -32,6 +32,7 @@ public static class ProfileEndpoints
             if (player is null) return NotFound();
             var motto = (body.Motto ?? "").Trim();
             if (motto.Length > MaxMotto) return Error("too_long", $"Keep your motto to {MaxMotto} characters.", 400);
+            if (await Moderation.BlockedWordIn(db, motto) is not null) return Error("not_allowed", "That motto has a word that is not allowed here.", 400);
             player.Motto = motto;
             await db.SaveChangesAsync();
             return Results.Ok(await Overview(db, player, rules, true));

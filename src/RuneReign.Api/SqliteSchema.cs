@@ -42,7 +42,11 @@ public static class SqliteSchema
             ["WinStreak"] = "INTEGER NOT NULL DEFAULT 0",
             ["BestWinStreak"] = "INTEGER NOT NULL DEFAULT 0",
             ["BestLeague"] = "INTEGER NOT NULL DEFAULT 10",
-            ["SessionVersion"] = "INTEGER NOT NULL DEFAULT 0"
+            ["SessionVersion"] = "INTEGER NOT NULL DEFAULT 0",
+            ["ResetTokenHash"] = "TEXT NULL",
+            ["ResetExpiresAtUtc"] = "TEXT NULL",
+            ["ResetSentAtUtc"] = "TEXT NULL",
+            ["DeletedAtUtc"] = "TEXT NULL"
         });
         AddMissingColumns(connection, "CombatMatches", new Dictionary<string, string>
         {

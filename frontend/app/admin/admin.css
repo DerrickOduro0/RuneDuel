@@ -229,3 +229,5 @@
 .adm .adm-tower-cell.is-hard{box-shadow:inset 0 -3px 0 #e0624f}
 .adm .adm-tower-cell.is-master{box-shadow:inset 0 -3px 0 #a77ae8}
 .adm .adm-tower-cell.on{outline:2px solid var(--gold);outline-offset:1px}
+.adm button.adm-link{background:none;color:var(--text);padding:0;text-shadow:none;font-weight:inherit}
+.adm button.adm-link:hover b{text-decoration:underline}

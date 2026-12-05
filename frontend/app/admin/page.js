@@ -27,7 +27,7 @@ async function call(path, options = {}) {
 }
 
 const TABS = [
-  ["overview", "Overview"], ["maintenance", "Maintenance"], ["players", "Players"], ["matches", "Matches"], ["world", "World"], ["tower", "Tower"], ["art", "Pictures"], ["items", "Items"], ["talismans", "Talismans"], ["forge", "Forge"],
+  ["overview", "Overview"], ["maintenance", "Maintenance"], ["players", "Players"], ["reports", "Reports"], ["matches", "Matches"], ["world", "World"], ["tower", "Tower"], ["art", "Pictures"], ["items", "Items"], ["talismans", "Talismans"], ["forge", "Forge"],
   ["attributes", "Attributes"], ["settings", "Game settings"], ["announce", "Announce"]
 ];
 const STATS = ["power", "guard", "vigor", "focus", "grit", "edge", "pierce", "insight", "resolve"];
@@ -88,6 +88,7 @@ export default function AdminPage() {
       {tab === "overview" && <Overview {...shared} />}
       {tab === "maintenance" && <MaintenanceTab {...shared} onState={setMaintenanceOn} />}
       {tab === "players" && <Players {...shared} />}
+      {tab === "reports" && <Reports {...shared} />}
       {tab === "matches" && <Matches {...shared} />}
       {tab === "world" && <WorldAdmin {...shared} />}
       {tab === "tower" && <TowerAdmin {...shared} />}
@@ -248,6 +249,40 @@ function MaintenanceTab({ notify, onState }) {
 }
 
 /* ---------- Players ---------- */
+const REPORT_REASONS = { name: "Rude name or motto", abuse: "Abuse or harassment", cheating: "Cheating", other: "Something else" };
+
+// What players have reported about each other. Open a player to ban them, clear their motto or change their password.
+function Reports({ notify, onPlayer }) {
+  const [closed, setClosed] = useState(false);
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState("");
+  async function load(showClosed = closed) {
+    try { setRows(await call(`/admin/reports${showClosed ? "?closed=true" : ""}`)); setError(""); } catch (e) { setError(e.message); }
+  }
+  useEffect(() => { setRows(null); load(closed); }, [closed]);
+  async function resolve(row, all) {
+    try { const r = await call(`/admin/reports/${row.id}/resolve${all ? "?all=true" : ""}`, { method: "POST" }); notify(r.closed === 1 ? "Report closed." : `${r.closed} reports closed.`); load(); }
+    catch (e) { notify(e.message, true); }
+  }
+  return <>
+    <div className="adm-head"><h2>Reports</h2>
+      <div className="adm-inline"><button className={!closed ? "" : "ghost"} onClick={() => setClosed(false)}>Open</button><button className={closed ? "" : "ghost"} onClick={() => setClosed(true)}>Closed</button></div>
+      <p className="adm-muted">What players reported about each other, newest first. Click a name to open that player, where you can ban them, clear their motto or picture. Close a report once it is dealt with.</p>
+    </div>
+    {error && <p className="adm-error">{error}</p>}
+    {!rows ? <p className="adm-muted">Loading…</p> : rows.length === 0 ? <p className="adm-muted">{closed ? "No closed reports yet." : "No open reports. All quiet."}</p> :
+      <table className="adm-table"><thead><tr><th>Reported</th><th>Reason</th><th>Note</th><th>From</th><th>When</th>{!closed && <th></th>}</tr></thead>
+        <tbody>{rows.map((r) => <tr key={r.id} className={r.reportedBanned ? "banned" : ""}>
+          <td><button className="adm-link" onClick={() => onPlayer(r.reportedId)}><b>{r.reported}</b></button>{r.reportedBanned && <span className="adm-tag bad">banned</span>}{r.openAgainst > 1 && !closed && <span className="adm-tag">{r.openAgainst} open</span>}{r.reportedMotto && <small className="adm-block">“{r.reportedMotto}”</small>}</td>
+          <td>{REPORT_REASONS[r.reason] || r.reason}</td>
+          <td>{r.note || <span className="adm-muted">—</span>}</td>
+          <td>{r.reporter}</td>
+          <td>{ago(r.createdAtUtc)}{closed && r.resolvedBy && <small className="adm-block">closed by {r.resolvedBy}</small>}</td>
+          {!closed && <td><div className="adm-inline"><button onClick={() => resolve(r, false)}>Close</button>{r.openAgainst > 1 && <button className="ghost" onClick={() => resolve(r, true)}>Close all {r.openAgainst}</button>}</div></td>}
+        </tr>)}</tbody></table>}
+  </>;
+}
+
 function Players({ notify, onPlayer }) {
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState(null);

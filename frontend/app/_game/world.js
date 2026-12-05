@@ -2,32 +2,77 @@
 
 import { NotificationSettings } from "./pwa";
 import { useEffect, useRef, useState } from "react";
-import { openProfile, useFriendState } from "./api";
+import { openProfile, request, useFriendState } from "./api";
 import { Avatar, ClassPortrait, GAME_SUBTITLE, GAME_TITLE, Ico } from "./ui";
 import { ArtPic, useSceneStyle } from "./art";
 import { PlaceIcon, WorldMap } from "./worldmap";
 import { useArtUrl } from "./art";
 
-export function Auth({ onSubmit, loading }) {
-  const [registering, setRegistering] = useState(false);
+// Sign in, sign up, "forgot password" and, when the page was opened from a reset email, choosing a new password.
+export function Auth({ onSubmit, loading, resetToken, notice, onSignedIn, onResetDone }) {
+  const [mode, setMode] = useState(resetToken ? "reset" : "login");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(notice || "");
+  const [problem, setProblem] = useState("");
+  async function send(event, work) {
+    event.preventDefault();
+    setBusy(true); setProblem(""); setMessage("");
+    try { await work(new FormData(event.currentTarget)); } catch (e) { setProblem(e.message); }
+    setBusy(false);
+  }
+  const forgot = (event) => send(event, async (form) => {
+    const result = await request("/auth/forgot", { method: "POST", body: JSON.stringify({ identifier: form.get("identifier") }) });
+    setMessage(result.message);
+  });
+  const reset = (event) => send(event, async (form) => {
+    if (form.get("password") !== form.get("again")) throw new Error("The two passwords are not the same.");
+    const result = await request("/auth/reset", { method: "POST", body: JSON.stringify({ token: resetToken, password: form.get("password") }) });
+    onResetDone?.();
+    await onSignedIn(result.token);
+  });
+  const legal = <p className="auth-legal">By creating an account you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a>. You must be 13 or older.</p>;
   return (
     <section className="panel auth-panel">
-      <div className="tabs">
-        <button className={!registering ? "active" : ""} onClick={() => setRegistering(false)}>Log in</button>
-        <button className={registering ? "active" : ""} onClick={() => setRegistering(true)}>Create account</button>
-      </div>
-      {registering ? (
+      {(mode === "login" || mode === "register") && <div className="tabs">
+        <button className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setMessage(""); }}>Log in</button>
+        <button className={mode === "register" ? "active" : ""} onClick={() => { setMode("register"); setMessage(""); }}>Create account</button>
+      </div>}
+      {message && <p className="auth-note" role="status">{message}</p>}
+      {problem && <p className="auth-problem" role="alert">{problem}</p>}
+      {mode === "register" && (
         <form onSubmit={(event) => onSubmit(event, "register")}>
-          <label>Username<input name="username" required /></label>
+          <label>Username<input name="username" required minLength="3" maxLength="20" pattern="[A-Za-z0-9_]+" title="3-20 letters, numbers or underscores" /></label>
           <label>Email<input name="email" type="email" required /></label>
           <label>Password (8+ characters)<input name="password" type="password" minLength="8" required /></label>
           <button disabled={loading}>{loading ? "Creating…" : "Create account"}</button>
+          {legal}
         </form>
-      ) : (
+      )}
+      {mode === "login" && (
         <form onSubmit={(event) => onSubmit(event, "login")}>
           <label>Username or email<input name="identifier" required /></label>
           <label>Password<input name="password" type="password" required /></label>
           <button disabled={loading}>{loading ? "Logging in…" : "Log in"}</button>
+          <button type="button" className="link-button auth-forgot" onClick={() => { setMode("forgot"); setMessage(""); setProblem(""); }}>Forgot your password?</button>
+        </form>
+      )}
+      {mode === "forgot" && (
+        <form onSubmit={forgot}>
+          <h2 className="auth-title">Forgot your password?</h2>
+          <p className="auth-help">Enter your username or email. We will email you a link to choose a new password.</p>
+          <label>Username or email<input name="identifier" required autoFocus /></label>
+          <button disabled={busy}>{busy ? "Sending…" : "Send reset link"}</button>
+          <button type="button" className="link-button auth-forgot" onClick={() => { setMode("login"); setMessage(""); setProblem(""); }}>Back to log in</button>
+        </form>
+      )}
+      {mode === "reset" && (
+        <form onSubmit={reset}>
+          <h2 className="auth-title">Choose a new password</h2>
+          <p className="auth-help">This signs you out on every other device.</p>
+          <label>New password (8+ characters)<input name="password" type="password" minLength="8" autoComplete="new-password" required autoFocus /></label>
+          <label>Type it again<input name="again" type="password" minLength="8" autoComplete="new-password" required /></label>
+          <button disabled={busy}>{busy ? "Saving…" : "Save and log in"}</button>
+          <button type="button" className="link-button auth-forgot" onClick={() => { setMode("forgot"); setProblem(""); }}>Ask for a new link</button>
         </form>
       )}
     </section>

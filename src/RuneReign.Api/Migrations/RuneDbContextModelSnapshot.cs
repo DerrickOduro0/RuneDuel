@@ -1095,6 +1095,9 @@ namespace RuneReign.Api.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1124,6 +1127,16 @@ namespace RuneReign.Api.Migrations
 
                     b.Property<DateTime?>("RealmInitializedAtUtc")
                         .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime?>("ResetExpiresAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime?>("ResetSentAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("ResetTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<int>("SeasonMatches")
                         .HasColumnType("integer");
@@ -1262,6 +1275,47 @@ namespace RuneReign.Api.Migrations
                     b.HasIndex("PlayerId");
 
                     b.ToTable("PlayerMessages");
+                });
+
+            modelBuilder.Entity("RuneReign.Api.PlayerReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("ReportedId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ReporterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("ResolvedBy")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReporterId", "ReportedId");
+
+                    b.HasIndex("ResolvedAtUtc", "CreatedAtUtc");
+
+                    b.ToTable("PlayerReports");
                 });
 
             modelBuilder.Entity("RuneReign.Api.PlayerSettings", b =>

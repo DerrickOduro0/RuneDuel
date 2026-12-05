@@ -20,6 +20,14 @@ services:
       # Proves /api calls came through the game's pages (see DEPLOY.md section 6). Set the same value as PROXY_SECRET on Vercel.
       - key: Network__ProxySecret
         sync: false
+      # The game's public address, used in password reset emails (see DEPLOY.md section 7), e.g. https://runeduel.vercel.app
+      - key: App__PublicUrl
+        sync: false
+      # Password reset emails through Brevo (DEPLOY.md section 7). Leave empty to turn emails off.
+      - key: Email__BrevoApiKey
+        sync: false
+      - key: Email__From
+        sync: false
       # Push notifications (optional, see DEPLOY.md section 5). Render asks for these; leave them empty to turn push off.
       - key: WebPush__PublicKey
         sync: false

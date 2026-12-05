@@ -90,6 +90,39 @@ Logins and sign-ups are rate-limited per player address. Calls that come through
 
 Until both are set the server keeps working as before and logs a warning at start-up. If the secret is set on Render but not on Vercel, every player counts as one address and sign-ups will hit the limit, so set Vercel first or both together.
 
+## 7. Password reset emails
+
+"Forgot your password?" emails a one-hour reset link. Render's free plan blocks normal email (SMTP), so the game sends through **Brevo**'s web API instead. Brevo is free for 300 emails a day and needs no domain of your own.
+
+1. Make a free account at brevo.com.
+2. **Senders, Domains & Dedicated IPs > Senders > Add a sender**: add the address emails should come from (for example a Gmail address made for the game) and confirm the email Brevo sends to it.
+3. **SMTP & API > API Keys > Generate a new API key**. Copy it.
+4. In Render, on the service's **Environment** tab, set:
+   - `Email__BrevoApiKey` = the key
+   - `Email__From` = the sender address from step 2
+   - `App__PublicUrl` = the game's address on Vercel, with no `/` at the end (for example `https://runeduel.vercel.app`). Reset links point here.
+5. Save, then try it: on the live game, log out, click **Forgot your password?** and enter your own username.
+
+Without these, the form still answers normally but no email is sent (the server logs a warning). An admin can always set a player's password from the admin page's Players tab.
+
+## 8. Privacy policy and Terms
+
+The game has `/privacy` and `/terms` pages, linked from sign-up and from each player's profile. Before launch:
+
+1. In Vercel, under **Settings > Environment Variables**, set:
+   - `NEXT_PUBLIC_CONTACT_EMAIL` = an address players can write to about their data and account
+   - `NEXT_PUBLIC_OPERATOR_NAME` = who runs the game (your name, or a team or studio name)
+2. Redeploy. Read both pages once on the live site.
+
+The pages are a plain-language starting point, not legal advice. If the game grows or starts taking payments, have them checked.
+
+Google Play asks for a link where players can delete their account: use `https://<your game>/privacy` (it explains how), and the **Delete account** button in each player's profile does it.
+
+## Moderation
+
+- Names and mottos are checked against a built-in list of swear words and slurs. Add more words in the admin page, **Game settings > BlockedWords** (comma separated).
+- Players can report each other from a profile. Reports appear in the admin page's **Reports** tab. Open a player from there to ban them, clear their motto or remove their picture.
+
 ## Everyday use
 
 - **Updates:** push to GitHub. Render and Vercel both rebuild by themselves.
