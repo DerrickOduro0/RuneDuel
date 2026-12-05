@@ -73,6 +73,7 @@ builder.Services.AddHostedService<TurnSweeper>();
 builder.Services.AddCors(options => options.AddPolicy("live", policy => policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 // Web push notifications: queued by the game and sent in the background (see Push.cs).
 builder.Services.AddSingleton<IPushSender, WebPushSender>();
+builder.Services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
 builder.Services.AddHttpClient<IMailer, BrevoMailer>(client => client.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddHostedService<PushWorker>();
 // Limits how fast one address can try to log in or make accounts, so passwords cannot be guessed at speed.
@@ -147,6 +148,7 @@ app.MapProfileEndpoints();
 app.MapForgeEndpoints();
 app.MapAccountEndpoints();
 app.MapAccountRecovery();
+app.MapGoogleLogin();
 app.MapMatchmakingEndpoints();
 app.MapCombatEndpoints();
 app.MapTowerEndpoints();

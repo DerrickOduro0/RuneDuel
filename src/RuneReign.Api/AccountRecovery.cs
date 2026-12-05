@@ -10,7 +10,8 @@ namespace RuneReign.Api;
 
 public sealed record ForgotPasswordRequest(string? Identifier);
 public sealed record ResetPasswordRequest(string? Token, string? Password);
-public sealed record DeleteAccountRequest(string? Password);
+// Password accounts confirm with their password; Google accounts with no password type DELETE.
+public sealed record DeleteAccountRequest(string? Password, string? Confirm);
 
 // Forgot password (a one-hour link sent by email) and deleting your own account.
 public static class AccountRecovery
@@ -82,7 +83,12 @@ public static class AccountRecovery
             if (player is null) return ApiError("not_found", "Player not found.", 404);
             DeleteAccountRequest? body = null;
             try { body = await http.ReadFromJsonAsync<DeleteAccountRequest>(); } catch (System.Text.Json.JsonException) { }
-            if (hasher.VerifyHashedPassword(player, player.PasswordHash, body?.Password ?? "") == PasswordVerificationResult.Failed)
+            if (string.IsNullOrEmpty(player.PasswordHash))
+            {
+                if (!string.Equals(body?.Confirm?.Trim(), "DELETE", StringComparison.Ordinal))
+                    return ApiError("confirm", "Type DELETE to confirm.", 400);
+            }
+            else if (hasher.VerifyHashedPassword(player, player.PasswordHash, body?.Password ?? "") == PasswordVerificationResult.Failed)
                 return ApiError("wrong_password", "That password is not right.", 400);
             if (player.IsAdmin)
                 return ApiError("admin", "Admin accounts cannot be deleted here. Ask another admin to remove your admin rights first.", 409);
@@ -109,6 +115,7 @@ public static class AccountRecovery
         player.Motto = "";
         player.ResetTokenHash = null;
         player.ResetExpiresAtUtc = null;
+        player.GoogleSub = null;
         player.Banned = true;
         player.DeletedAtUtc = DateTime.UtcNow;
         Sessions.EndAll(player);

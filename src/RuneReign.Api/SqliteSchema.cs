@@ -20,7 +20,9 @@ public static class SqliteSchema
             ["Coins"] = "INTEGER NOT NULL DEFAULT 0",
             ["Gems"] = "INTEGER NOT NULL DEFAULT 0",
             ["StoryChapter"] = "INTEGER NOT NULL DEFAULT 0",
-            ["RealmInitializedAtUtc"] = "TEXT NULL"
+            ["RealmInitializedAtUtc"] = "TEXT NULL",
+            // Before the CREATE statements below, because its unique index is made there.
+            ["GoogleSub"] = "TEXT NULL"
         });
         foreach (var statement in script.Split(";", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {

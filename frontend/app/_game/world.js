@@ -8,12 +8,55 @@ import { ArtPic, useSceneStyle } from "./art";
 import { PlaceIcon, WorldMap } from "./worldmap";
 import { useArtUrl } from "./art";
 
+// Loads Google's sign-in script once and draws its button. onCredential gets the token Google hands back.
+function GoogleButton({ clientId, onCredential, text }) {
+  const box = useRef(null);
+  const handler = useRef(onCredential);
+  handler.current = onCredential;
+  useEffect(() => {
+    let gone = false;
+    const draw = () => {
+      if (gone || !box.current || !window.google?.accounts?.id) return;
+      window.google.accounts.id.initialize({ client_id: clientId, callback: (response) => handler.current(response.credential), ux_mode: "popup" });
+      box.current.innerHTML = "";
+      window.google.accounts.id.renderButton(box.current, { theme: "filled_black", size: "large", shape: "pill", text, width: Math.min(352, box.current.clientWidth || 320), logo_alignment: "center" });
+    };
+    if (window.google?.accounts?.id) draw();
+    else {
+      let script = document.getElementById("google-gsi");
+      if (!script) {
+        script = document.createElement("script");
+        script.id = "google-gsi";
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        document.head.appendChild(script);
+      }
+      script.addEventListener("load", draw);
+    }
+    return () => { gone = true; };
+  }, [clientId, text]);
+  return <div className="auth-google" ref={box} />;
+}
+
 // Sign in, sign up, "forgot password" and, when the page was opened from a reset email, choosing a new password.
 export function Auth({ onSubmit, loading, resetToken, notice, onSignedIn, onResetDone }) {
   const [mode, setMode] = useState(resetToken ? "reset" : "login");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(notice || "");
   const [problem, setProblem] = useState("");
+  const [googleId, setGoogleId] = useState(null);
+  // A new player who came through Google: their Google sign-in and a suggested username, until they pick one.
+  const [googleSignup, setGoogleSignup] = useState(null);
+  useEffect(() => { request("/auth/options").then((o) => setGoogleId(o.googleClientId || null)).catch(() => {}); }, []);
+  async function google(credential, username) {
+    setBusy(true); setProblem(""); setMessage("");
+    try {
+      const result = await request("/auth/google", { method: "POST", body: JSON.stringify({ credential, username }) });
+      if (result.needsUsername) { setGoogleSignup({ credential, suggestion: result.suggestion, email: result.email }); setMode("google"); }
+      else await onSignedIn(result.token);
+    } catch (e) { setProblem(e.message); }
+    setBusy(false);
+  }
   async function send(event, work) {
     event.preventDefault();
     setBusy(true); setProblem(""); setMessage("");
@@ -30,6 +73,10 @@ export function Auth({ onSubmit, loading, resetToken, notice, onSignedIn, onRese
     onResetDone?.();
     await onSignedIn(result.token);
   });
+  const googleArea = googleId && <>
+    <GoogleButton clientId={googleId} text={mode === "register" ? "signup_with" : "signin_with"} onCredential={(credential) => google(credential)} />
+    <div className="auth-or"><span>or</span></div>
+  </>;
   const legal = <p className="auth-legal">By creating an account you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a>. You must be 13 or older.</p>;
   return (
     <section className="panel auth-panel">
@@ -39,6 +86,7 @@ export function Auth({ onSubmit, loading, resetToken, notice, onSignedIn, onRese
       </div>}
       {message && <p className="auth-note" role="status">{message}</p>}
       {problem && <p className="auth-problem" role="alert">{problem}</p>}
+      {(mode === "login" || mode === "register") && googleArea}
       {mode === "register" && (
         <form onSubmit={(event) => onSubmit(event, "register")}>
           <label>Username<input name="username" required minLength="3" maxLength="20" pattern="[A-Za-z0-9_]+" title="3-20 letters, numbers or underscores" /></label>
@@ -54,6 +102,16 @@ export function Auth({ onSubmit, loading, resetToken, notice, onSignedIn, onRese
           <label>Password<input name="password" type="password" required /></label>
           <button disabled={loading}>{loading ? "Logging in…" : "Log in"}</button>
           <button type="button" className="link-button auth-forgot" onClick={() => { setMode("forgot"); setMessage(""); setProblem(""); }}>Forgot your password?</button>
+        </form>
+      )}
+      {mode === "google" && googleSignup && (
+        <form onSubmit={(event) => { event.preventDefault(); google(googleSignup.credential, new FormData(event.currentTarget).get("username")); }}>
+          <h2 className="auth-title">Choose your name</h2>
+          <p className="auth-help">Signed in with Google as <b>{googleSignup.email}</b>. Pick the name other mages will see. It cannot be changed later.</p>
+          <label>Username<input name="username" required minLength="3" maxLength="20" pattern="[A-Za-z0-9_]+" title="3-20 letters, numbers or underscores" defaultValue={googleSignup.suggestion} autoFocus /></label>
+          <button disabled={busy}>{busy ? "Creating…" : "Create account"}</button>
+          {legal}
+          <button type="button" className="link-button auth-forgot" onClick={() => { setGoogleSignup(null); setMode("login"); setProblem(""); }}>Cancel</button>
         </form>
       )}
       {mode === "forgot" && (
