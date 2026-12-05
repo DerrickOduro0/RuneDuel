@@ -12,6 +12,7 @@ export default function Privacy() {
     <h2>What we collect</h2>
     <ul>
       <li><b>Account details:</b> your username, email address and password. Your password is stored only as a secure scramble (a hash), so nobody can read it, us included.</li>
+      <li><b>Google sign-in:</b> if you sign in with Google, Google tells us your Google account&apos;s id, email address and name. We use the name only to suggest a username. We never see your Google password or anything else in your Google account.</li>
       <li><b>Profile:</b> the picture and motto you choose to add.</li>
       <li><b>Game data:</b> your class, league, points, rating, duels and their rounds, items, coins and gems, quests, friends, and the letters the game sends you.</li>
       <li><b>Activity:</b> when you joined and when you last played.</li>
@@ -35,6 +36,7 @@ export default function Privacy() {
       <li>Render (the game server, in the EU).</li>
       <li>Vercel (the website).</li>
       <li>Brevo (sending emails).</li>
+      <li>Google (only if you choose &quot;Sign in with Google&quot;).</li>
       <li>If you turn on notifications: your browser&apos;s notification service, such as Google, Apple or Mozilla.</li>
     </ul>
     <p>Your login is kept in your own browser&apos;s storage so you stay signed in. We do not use cookies for advertising or tracking.</p>

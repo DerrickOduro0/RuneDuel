@@ -118,6 +118,29 @@ The pages are a plain-language starting point, not legal advice. If the game gro
 
 Google Play asks for a link where players can delete their account: use `https://<your game>/privacy` (it explains how), and the **Delete account** button in each player's profile does it.
 
+## 9. Sign in with Google
+
+The login screen shows a **Sign in with Google** button once the game server knows your Google client id. Without it, the button is simply hidden.
+
+1. Open console.cloud.google.com and create a project (any name, for example "Rune Duel").
+2. **APIs & Services > OAuth consent screen** (also called **Google Auth Platform > Branding**):
+   - User type **External**.
+   - App name "Rune Duel", your support email, and your game's address as the home page.
+   - Privacy policy link: `https://<your game>/privacy`. Terms link: `https://<your game>/terms`.
+   - Scopes: leave the defaults (email, profile, openid). These need no review from Google.
+   - Under **Audience**, click **Publish app** so anyone can sign in, not only test users.
+3. **APIs & Services > Credentials > Create credentials > OAuth client ID**:
+   - Application type **Web application**.
+   - **Authorized JavaScript origins**: your game's address (for example `https://runeduel.vercel.app`), plus `http://localhost` and `http://localhost:3000` for testing on your computer. No redirect URI is needed.
+   - Create, then copy the **Client ID** (it ends in `.apps.googleusercontent.com`).
+4. In Render, on the service's **Environment** tab, set `Google__ClientId` to it. Save.
+5. On the live game, log out and try the button.
+
+How accounts work with Google:
+- A new player signs in with Google, then picks a username. Their account has no password; they can set one later in their profile.
+- If a player who already has a password account signs in with Google using the same email, the two are joined: both ways work from then on.
+- If you move the game to a new address (a domain of your own, say), add it to the **Authorized JavaScript origins** too.
+
 ## Moderation
 
 - Names and mottos are checked against a built-in list of swear words and slurs. Add more words in the admin page, **Game settings > BlockedWords** (comma separated).

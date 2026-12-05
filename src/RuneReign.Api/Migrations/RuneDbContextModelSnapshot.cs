@@ -1105,6 +1105,10 @@ namespace RuneReign.Api.Migrations
                     b.Property<int>("Gems")
                         .HasColumnType("integer");
 
+                    b.Property<string>("GoogleSub")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<bool>("IsAdmin")
                         .HasColumnType("boolean");
 
@@ -1169,6 +1173,9 @@ namespace RuneReign.Api.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("GoogleSub")
                         .IsUnique();
 
                     b.HasIndex("Username")

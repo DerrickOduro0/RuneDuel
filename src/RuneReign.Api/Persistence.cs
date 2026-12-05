@@ -44,6 +44,9 @@ public sealed class Player
     public DateTime? ResetSentAtUtc { get; set; }
     // Set when the player deletes their account. The row stays, emptied of personal details, so opponents' duel history still adds up.
     public DateTime? DeletedAtUtc { get; set; }
+    // Google's permanent id for the player's Google account, once they sign in with Google. Null for password-only accounts.
+    // Accounts made with Google have no password (PasswordHash is empty) until the player sets one.
+    public string? GoogleSub { get; set; }
 }
 
 // A player telling the admins about someone else (a rude name, cheating...). Admins close it from the Reports tab.
@@ -757,6 +760,8 @@ public sealed class RuneDbContext(DbContextOptions<RuneDbContext> options) : DbC
         builder.Entity<ArtAsset>().Property(x => x.Key).HasMaxLength(128);
         builder.Entity<ArtAsset>().Property(x => x.Image).HasMaxLength(512);
         builder.Entity<Player>().Property(x => x.ResetTokenHash).HasMaxLength(64);
+        builder.Entity<Player>().Property(x => x.GoogleSub).HasMaxLength(64);
+        builder.Entity<Player>().HasIndex(x => x.GoogleSub).IsUnique();
         builder.Entity<PlayerReport>().HasIndex(x => new { x.ResolvedAtUtc, x.CreatedAtUtc });
         builder.Entity<PlayerReport>().HasIndex(x => new { x.ReporterId, x.ReportedId });
         builder.Entity<PlayerReport>().Property(x => x.Reason).HasMaxLength(32);
