@@ -1,7 +1,7 @@
 import { LegalPage, Contact } from "../_legal/LegalPage";
 import { OPERATOR } from "../_legal/details";
 
-export const metadata = { title: "Privacy policy · Rune Duel" };
+export const metadata = { title: "Privacy policy", alternates: { canonical: "/privacy" } };
 
 export default function Privacy() {
   return <LegalPage title="Privacy policy">

@@ -133,6 +133,10 @@ export function Auth({ onSubmit, loading, resetToken, notice, onSignedIn, onRese
           <button type="button" className="link-button auth-forgot" onClick={() => { setMode("forgot"); setProblem(""); }}>Ask for a new link</button>
         </form>
       )}
+      <nav className="auth-learn" aria-label="Learn the game">
+        <p>A free 1v1 mage duel: roll rune dice like Dagaz, Kenaz and Isa, outguess your rival, and climb ten leagues.</p>
+        <a href="/how-to-play">How to play</a><a href="/classes">Classes</a><a href="/runes">All 24 runes</a>
+      </nav>
     </section>
   );
 }

@@ -1,0 +1,1600 @@
+{
+ "classes": [
+  {
+   "name": "Flamecaller",
+   "playstyle": "Risk and power",
+   "coreRule": "Every re-roll costs 1 HP",
+   "runes": [
+    {
+     "name": "Kenaz",
+     "meaning": "torch",
+     "symbol": "ᚲ"
+    },
+    {
+     "name": "Sowilo",
+     "meaning": "sun",
+     "symbol": "ᛊ"
+    },
+    {
+     "name": "Nauthiz",
+     "meaning": "need-fire",
+     "symbol": "ᚾ"
+    },
+    {
+     "name": "Thurisaz",
+     "meaning": "giant's thorn",
+     "symbol": "ᚦ"
+    },
+    {
+     "name": "Hagalaz",
+     "meaning": "hail, destruction",
+     "symbol": "ᚺ"
+    },
+    {
+     "name": "Dagaz",
+     "meaning": "dawn, breakthrough",
+     "symbol": "ᛞ"
+    }
+   ]
+  },
+  {
+   "name": "Frostwarden",
+   "playstyle": "Defense and patience",
+   "coreRule": "Unspent shield carries over (max 8)",
+   "runes": [
+    {
+     "name": "Isa",
+     "meaning": "ice",
+     "symbol": "ᛁ"
+    },
+    {
+     "name": "Algiz",
+     "meaning": "protection",
+     "symbol": "ᛉ"
+    },
+    {
+     "name": "Uruz",
+     "meaning": "raw strength",
+     "symbol": "ᚢ"
+    },
+    {
+     "name": "Othala",
+     "meaning": "home",
+     "symbol": "ᛟ"
+    },
+    {
+     "name": "Berkano",
+     "meaning": "growth",
+     "symbol": "ᛒ"
+    },
+    {
+     "name": "Laguz",
+     "meaning": "water",
+     "symbol": "ᛚ"
+    }
+   ]
+  },
+  {
+   "name": "Fateweaver",
+   "playstyle": "Control",
+   "coreRule": "Once per turn, move your D8 up or down by 1",
+   "runes": [
+    {
+     "name": "Perthro",
+     "meaning": "fate, cast lots",
+     "symbol": "ᛈ"
+    },
+    {
+     "name": "Ansuz",
+     "meaning": "divine word",
+     "symbol": "ᚨ"
+    },
+    {
+     "name": "Tiwaz",
+     "meaning": "justice",
+     "symbol": "ᛏ"
+    },
+    {
+     "name": "Mannaz",
+     "meaning": "the mind",
+     "symbol": "ᛗ"
+    },
+    {
+     "name": "Gebo",
+     "meaning": "gift, exchange",
+     "symbol": "ᚷ"
+    },
+    {
+     "name": "Fehu",
+     "meaning": "wealth",
+     "symbol": "ᚠ"
+    }
+   ]
+  },
+  {
+   "name": "Gravebound",
+   "playstyle": "Comeback",
+   "coreRule": "Last Stand: below half HP, all spells get +2",
+   "runes": [
+    {
+     "name": "Eihwaz",
+     "meaning": "yew, death and rebirth",
+     "symbol": "ᛇ"
+    },
+    {
+     "name": "Jera",
+     "meaning": "harvest",
+     "symbol": "ᛃ"
+    },
+    {
+     "name": "Ingwaz",
+     "meaning": "seed",
+     "symbol": "ᛜ"
+    },
+    {
+     "name": "Raidho",
+     "meaning": "the road",
+     "symbol": "ᚱ"
+    },
+    {
+     "name": "Ehwaz",
+     "meaning": "the horse, carrying on",
+     "symbol": "ᛖ"
+    },
+    {
+     "name": "Wunjo",
+     "meaning": "joy, last laugh",
+     "symbol": "ᚹ"
+    }
+   ]
+  }
+ ],
+ "leagues": [
+  {
+   "number": 1,
+   "name": "Archmage"
+  },
+  {
+   "number": 2,
+   "name": "Grand Magus"
+  },
+  {
+   "number": 3,
+   "name": "Spellbinder"
+  },
+  {
+   "number": 4,
+   "name": "Runelord"
+  },
+  {
+   "number": 5,
+   "name": "Warden"
+  },
+  {
+   "number": 6,
+   "name": "Invoker"
+  },
+  {
+   "number": 7,
+   "name": "Adept"
+  },
+  {
+   "number": 8,
+   "name": "Acolyte"
+  },
+  {
+   "number": 9,
+   "name": "Initiate"
+  },
+  {
+   "number": 10,
+   "name": "Apprentice"
+  }
+ ],
+ "forms": [
+  {
+   "name": "Bolt",
+   "face": 0,
+   "state": "Break",
+   "blurb": "+2 damage"
+  },
+  {
+   "name": "Wave",
+   "face": 1,
+   "state": "Flow",
+   "blurb": "−1 damage, ignores shields"
+  },
+  {
+   "name": "Ward",
+   "face": 2,
+   "state": "Bind",
+   "blurb": "turns the damage into shield (at least 2); the rune's effect still happens"
+  },
+  {
+   "name": "Drain",
+   "face": 3,
+   "state": "Bind",
+   "blurb": "−1 damage, heal what you deal"
+  },
+  {
+   "name": "Curse",
+   "face": 4,
+   "state": "Bind",
+   "blurb": "−1 damage, the rune's effect is 1 stronger"
+  },
+  {
+   "name": "Surge",
+   "face": 5,
+   "state": "Flow",
+   "blurb": "gain 1 mana"
+  },
+  {
+   "name": "Echo",
+   "face": 6,
+   "state": "Flow",
+   "blurb": "casts again next round at half power, effect in full"
+  },
+  {
+   "name": "Nova",
+   "face": 7,
+   "state": "Break",
+   "blurb": "+4 damage, 3 recoil"
+  }
+ ],
+ "states": [
+  {
+   "name": "Break",
+   "beats": "Flow",
+   "losesTo": "Bind"
+  },
+  {
+   "name": "Flow",
+   "beats": "Bind",
+   "losesTo": "Break"
+  },
+  {
+   "name": "Bind",
+   "beats": "Break",
+   "losesTo": "Flow"
+  }
+ ],
+ "codex": {
+  "sections": [
+   {
+    "key": "dice",
+    "title": "Reading your dice",
+    "text": "Each turn both mages roll two dice in the open. The rune die (D6) shows one of your class's six runes: its numbers (damage, shield or healing) and its effect, such as Burn or Chill. The form die (D8) sets how the spell is delivered, and its tag shows the state it wants. A rune you have played will not come up again until you have played all six."
+   },
+   {
+    "key": "spells",
+    "title": "Spells",
+    "text": "A rune and a form together make a spell, and every one of the 192 pairs has its own name: Kenaz + Bolt is a Fireball, Isa + Nova a Blizzard, Ingwaz + Echo a Second Sowing. The rune decides the effect and the form decides the delivery, so the same rune plays very differently on different faces. Look up any rune to see its eight spells."
+   },
+   {
+    "key": "effects",
+    "title": "Effects",
+    "text": "Rune effects outlast the round. They show as badges on each mage's plate; tap a badge to read it. Effects tick at the end of the round: Burn and Regen deal or heal their number and drop by 1, a Seed planted last round bursts, and Chill, Freeze, Hex and Wither wear off. Berkano cleanses them all."
+   },
+   {
+    "key": "triangle",
+    "title": "The triangle",
+    "text": "Once the dice are shaped, both mages secretly declare Break, Flow or Bind. Break beats Flow, Flow beats Bind, Bind beats Break. The losing spell deals 1 less damage. If the winner declared the state their form wants, they gain +2 damage and +2 shield, and a winning Bind also deals 2 recoil to the loser. Declare the same state and there is no clash: both spells land as rolled."
+   },
+   {
+    "key": "reading",
+    "title": "Reading your opponent",
+    "text": "Your opponent's dice are on the table too. The tag on their form shows the state it wants, and most mages chase their +2. Their last three states are shown under their dice. Declare the state that beats what they are likely to play, and remember they are reading you the same way."
+   },
+   {
+    "key": "mana",
+    "title": "Mana and shaping",
+    "text": "You start a duel with 1 mana and gain 1 after every round, up to 5. Before you declare you may shape your dice: reroll your rune for 1 mana (once a turn, always a different rune) or choose your D8 face for 2 mana. Your opponent sees everything you shape. Saving mana for the turn that matters is often the strongest play."
+   },
+   {
+    "key": "health",
+    "title": "Health and shields",
+    "text": "Every mage starts with 30 health. Shields block damage before health and protect you in the same turn you raise them, up to 8. Unused shield fades at the end of the turn, unless you are a Frostwarden. Wave goes straight through shields."
+   },
+   {
+    "key": "talismans",
+    "title": "Talismans",
+    "text": "A talisman bends one rule. Equip one before a duel. Some trigger on their own; others have a Use button while you shape your dice and a few charges per duel. Most have a drawback. Your opponent can see your talisman, so play around theirs."
+   },
+   {
+    "key": "league",
+    "title": "Leagues",
+    "text": "Ranked duels move you through 10 leagues, from Apprentice up to Archmage. A win earns 20 points and a loss costs 10. Your first 3 wins each season count double. Every 100 points takes you up a league, and dropping below 0 takes you down one. Your first 20 matches are against other new mages where possible."
+   },
+   {
+    "key": "wheel",
+    "title": "The Wheel",
+    "text": "The Wheel turns at the start of each month. The highest mage with at least 30 matches that season is crowned champion and enters the Hall of Fame. Then everyone falls: the top 3 leagues drop 3 tiers, every other league drops 1, and points start again from 0."
+   }
+  ],
+  "runes": [
+   {
+    "name": "Kenaz",
+    "symbol": "ᚲ",
+    "meaning": "torch",
+    "className": "Flamecaller",
+    "effect": "4 damage · Burn 2",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Fireball",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Flame Tide",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Ember Wall",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Cinder Leech",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Smoldering Hex",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Kindling Rush",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Twin Flame",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Inferno",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Sowilo",
+    "symbol": "ᛊ",
+    "meaning": "sun",
+    "className": "Flamecaller",
+    "effect": "4 damage, heal 2 · heal 2 more if the enemy is Burning",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Sunspear",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Solar Flare",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Sun Aegis",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Dawn's Kiss",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Blinding Glare",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Daybreak Surge",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Noon Echo",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Supernova",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Nauthiz",
+    "symbol": "ᚾ",
+    "meaning": "need-fire",
+    "className": "Flamecaller",
+    "effect": "4 damage · Burn 1 and gain 1 mana",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Spark Shot",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Ash Drift",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Hearth Guard",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Need-Fire Siphon",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Scorch Mark",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Fuel the Fire",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Ember Pulse",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Desperate Blaze",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Thurisaz",
+    "symbol": "ᚦ",
+    "meaning": "giant's thorn",
+    "className": "Flamecaller",
+    "effect": "5 damage, 1 recoil · Thorns 2",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Thorn Lance",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Bramble Wave",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Briar Shield",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Bloodthorn",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Thorn Curse",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Thornrush",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Splinter Echo",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Giant's Wrath",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Hagalaz",
+    "symbol": "ᚺ",
+    "meaning": "hail, destruction",
+    "className": "Flamecaller",
+    "effect": "5 damage, 2 recoil · Shatter the enemy's shield",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Hailstone",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Hailstorm",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Hail Bulwark",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Shard Siphon",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Shatter Hex",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Storm Surge",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Rolling Thunder",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Cataclysm",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Dagaz",
+    "symbol": "ᛞ",
+    "meaning": "dawn, breakthrough",
+    "className": "Flamecaller",
+    "effect": "4 damage, 1 recoil · Ignite: +2 damage for each Burn on the enemy, then their Burn is spent",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Dawnbreaker",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Wildfire",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Ash Ward",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Soul Pyre",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Ignition Hex",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Breakthrough",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Afterburn",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Meteor",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Isa",
+    "symbol": "ᛁ",
+    "meaning": "ice",
+    "className": "Frostwarden",
+    "effect": "4 damage · Chill",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Ice Shard",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Frost Wave",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Ice Wall",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Frostbite",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Chilling Hex",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Rime Rush",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Cold Echo",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Blizzard",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Algiz",
+    "symbol": "ᛉ",
+    "meaning": "protection",
+    "className": "Frostwarden",
+    "effect": "3 shield · Chill the enemy if their hit strikes your shield",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Spiked Guard",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Guardian Tide",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Glacier Aegis",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Sanctuary Siphon",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Frostbound Oath",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Bulwark Surge",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Watchful Echo",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Aurora Shield",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Uruz",
+    "symbol": "ᚢ",
+    "meaning": "raw strength",
+    "className": "Frostwarden",
+    "effect": "4 damage · +1 damage for every 2 shield you hold",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Aurochs Charge",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Tundra Stampede",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Iron Hide",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Bloodfrost",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Crushing Weight",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Mammoth Rush",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Stomp Echo",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Avalanche",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Othala",
+    "symbol": "ᛟ",
+    "meaning": "home",
+    "className": "Frostwarden",
+    "effect": "3 shield · Regen 2",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Hearthstone",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Homeward Tide",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Frost Keep",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Warm Hearth",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Ancestral Ward",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Kinship Surge",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Ancestor's Echo",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Winter Citadel",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Berkano",
+    "symbol": "ᛒ",
+    "meaning": "growth",
+    "className": "Frostwarden",
+    "effect": "heal 3 · cleanse your bad effects",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Birch Lash",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Spring Thaw",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Bark Skin",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Lifebloom",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Purifying Root",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Renewal Surge",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Verdant Echo",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Bloom Burst",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Laguz",
+    "symbol": "ᛚ",
+    "meaning": "water",
+    "className": "Frostwarden",
+    "effect": "4 damage · Chill, or Freeze if the enemy is already Chilled",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Water Lance",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Tidal Wave",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Mist Veil",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Undertow",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Drowning Hex",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Riptide",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Rippling Echo",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Maelstrom",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Perthro",
+    "symbol": "ᛈ",
+    "meaning": "fate, cast lots",
+    "className": "Fateweaver",
+    "effect": "4 damage · Foresight: your next reroll is free",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Fate Dart",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Loom Wave",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Fortune's Ward",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Fate Leech",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Doom Lot",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Gambit Surge",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Twice-Cast Lot",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Dice of Doom",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Ansuz",
+    "symbol": "ᚨ",
+    "meaning": "divine word",
+    "className": "Fateweaver",
+    "effect": "4 damage · Hex",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Word of Power",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Psalm Wave",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Sacred Ward",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Silver Tongue",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Silence",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Command Surge",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Litany",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Divine Decree",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Tiwaz",
+    "symbol": "ᛏ",
+    "meaning": "justice",
+    "className": "Fateweaver",
+    "effect": "5 damage · +2 damage if you win the clash",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Spear of Justice",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Verdict Wave",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Oath Shield",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Tithe",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Sentence",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Righteous Surge",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Echo of Law",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Judgement",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Mannaz",
+    "symbol": "ᛗ",
+    "meaning": "the mind",
+    "className": "Fateweaver",
+    "effect": "4 damage · Mark 3",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Mind Spike",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Psychic Wave",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Mind Ward",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Thought Leech",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Brand of Doubt",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Insight Surge",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Mirror Mind",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Mindbreak",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Gebo",
+    "symbol": "ᚷ",
+    "meaning": "gift, exchange",
+    "className": "Fateweaver",
+    "effect": "4 damage · take 1 mana from the enemy, or heal 2 if they have none",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Gift Arrow",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Tide of Trade",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Gift of Shelter",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Bargain",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Poisoned Gift",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Fair Exchange",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Returned Favour",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Grand Bargain",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Fehu",
+    "symbol": "ᚠ",
+    "meaning": "wealth",
+    "className": "Fateweaver",
+    "effect": "3 damage · gain 2 mana",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Gold Coin",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Wealth Tide",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Golden Ward",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Tax Collector",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Greed Curse",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Windfall",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Compound Interest",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Treasure Burst",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Eihwaz",
+    "symbol": "ᛇ",
+    "meaning": "yew, death and rebirth",
+    "className": "Gravebound",
+    "effect": "3 damage, heal 1 · Undying this round",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Yew Arrow",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Grave Tide",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Bone Ward",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Lifetap",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Death Mark",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Rebirth Surge",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Second Life",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Last Breath",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Jera",
+    "symbol": "ᛃ",
+    "meaning": "harvest",
+    "className": "Gravebound",
+    "effect": "2 damage · spend all Soul to heal 2 for each",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Scythe",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Reaping Wave",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Harvest Ward",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Feast",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Blight",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Bounty Surge",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Season's Echo",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Grim Harvest",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Ingwaz",
+    "symbol": "ᛜ",
+    "meaning": "seed",
+    "className": "Gravebound",
+    "effect": "1 damage · Seed 4",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Seed Shot",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Spore Cloud",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Root Shield",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Parasite",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Rot Seed",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Sprout Surge",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Second Sowing",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Corpse Bloom",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Raidho",
+    "symbol": "ᚱ",
+    "meaning": "the road",
+    "className": "Gravebound",
+    "effect": "2 damage · +1 damage for each Soul",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Wanderer's Strike",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Road of Souls",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Waystone",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Toll of the Road",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Lost Road",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Spirit March",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Footsteps",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Final Journey",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Ehwaz",
+    "symbol": "ᛖ",
+    "meaning": "the horse, carrying on",
+    "className": "Gravebound",
+    "effect": "3 damage · Wither the enemy; your next spell gets +2",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Hoofstrike",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Night Ride",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Shield Mare",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Steed's Hunger",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Withering Ride",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Gallop",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Hoofbeat Echo",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Ghost Charge",
+      "state": "Break"
+     }
+    ]
+   },
+   {
+    "name": "Wunjo",
+    "symbol": "ᚹ",
+    "meaning": "joy, last laugh",
+    "className": "Gravebound",
+    "effect": "4 damage · +2 damage if you have less HP than the enemy",
+    "spells": [
+     {
+      "form": "Bolt",
+      "name": "Mocking Bolt",
+      "state": "Break"
+     },
+     {
+      "form": "Wave",
+      "name": "Merry Wave",
+      "state": "Flow"
+     },
+     {
+      "form": "Ward",
+      "name": "Joyful Ward",
+      "state": "Bind"
+     },
+     {
+      "form": "Drain",
+      "name": "Stolen Joy",
+      "state": "Bind"
+     },
+     {
+      "form": "Curse",
+      "name": "Jester's Curse",
+      "state": "Bind"
+     },
+     {
+      "form": "Surge",
+      "name": "Revel Surge",
+      "state": "Flow"
+     },
+     {
+      "form": "Echo",
+      "name": "Laughing Echo",
+      "state": "Flow"
+     },
+     {
+      "form": "Nova",
+      "name": "Last Laugh",
+      "state": "Break"
+     }
+    ]
+   }
+  ],
+  "effects": [
+   {
+    "key": "burn",
+    "name": "Burn",
+    "text": "Lose that much HP at the end of each round, ignoring shields. Burn then drops by 1. Stacks up to 6."
+   },
+   {
+    "key": "chill",
+    "name": "Chill",
+    "text": "Your next spell deals 2 less damage and heals 2 less."
+   },
+   {
+    "key": "freeze",
+    "name": "Freeze",
+    "text": "You cannot shape your dice next turn: no reroll, no D8 pick, no shift and no talisman."
+   },
+   {
+    "key": "mark",
+    "name": "Mark",
+    "text": "The next hit you take deals that much more."
+   },
+   {
+    "key": "hex",
+    "name": "Hex",
+    "text": "Your next rune's effect does nothing. Its numbers still count."
+   },
+   {
+    "key": "wither",
+    "name": "Wither",
+    "text": "Your healing and Regen are halved."
+   },
+   {
+    "key": "regen",
+    "name": "Regen",
+    "text": "Heal that much at the end of each round. Regen then drops by 1."
+   },
+   {
+    "key": "thorns",
+    "name": "Thorns",
+    "text": "Anyone whose spell hits you this round takes that much damage."
+   },
+   {
+    "key": "shatter",
+    "name": "Shatter",
+    "text": "Breaks all of the enemy's shield, stored shield included, before the hit lands."
+   },
+   {
+    "key": "seed",
+    "name": "Seed",
+    "text": "Deals its damage at the end of next round, ignoring shields."
+   },
+   {
+    "key": "soul",
+    "name": "Soul",
+    "text": "Gravebound only. Gain 1 Soul each round you lose 4 or more HP to the enemy. Up to 5."
+   },
+   {
+    "key": "undying",
+    "name": "Undying",
+    "text": "If this round would kill you, you survive on 1 HP. Once per duel."
+   },
+   {
+    "key": "momentum",
+    "name": "Momentum",
+    "text": "Your next spell deals that much more damage."
+   },
+   {
+    "key": "foresight",
+    "name": "Foresight",
+    "text": "Your next reroll is free."
+   },
+   {
+    "key": "echo",
+    "name": "Echo",
+    "text": "The spell casts again next round at half power. Its effect repeats in full, with no recoil and no mana."
+   }
+  ],
+  "classes": [
+   {
+    "name": "Flamecaller",
+    "playstyle": "Risk and power",
+    "coreRule": "Every re-roll costs 1 HP",
+    "guide": "Burn and burst. Kenaz and Nauthiz set the enemy Burning, Dagaz Ignites that Burn for a big hit, and Hagalaz shatters any shield. The biggest runes burn you too, and rerolls cost 1 HP instead of mana, so keep an eye on your health."
+   },
+   {
+    "name": "Frostwarden",
+    "playstyle": "Defense and patience",
+    "coreRule": "Unspent shield carries over (max 8)",
+    "guide": "Chill and Freeze. Isa and Laguz Chill the enemy so their next spell hits for 2 less, and Laguz Freezes a mage who is already Chilled so they cannot shape their dice. Raise shield with Algiz, Othala or Ward and keep whatever you do not use, up to 8; Uruz turns that stored shield into damage. Wave and Hagalaz go through it."
+   },
+   {
+    "name": "Fateweaver",
+    "playstyle": "Control",
+    "coreRule": "Once per turn, move your D8 up or down by 1",
+    "guide": "Control. Once a turn, shift your D8 one face up or down for free (not a face you chose with mana). Mannaz Marks the enemy for a bigger next hit, Ansuz Hexes their next rune, Gebo takes their mana, and Fehu and Perthro feed your own shaping."
+   },
+   {
+    "name": "Gravebound",
+    "playstyle": "Comeback",
+    "coreRule": "Last Stand: below half HP, all spells get +2",
+    "guide": "Comeback. Every round you lose 4 or more HP you gain a Soul (up to 5): Raidho hits harder with each one and Jera spends them all to heal. Last Stand: at 15 HP or less every damaging spell gets +2. Ingwaz plants Seeds that ignore shields, and Eihwaz cheats death once."
+   }
+  ]
+ },
+ "rules": {
+  "minimumChampionMatches": 30,
+  "wheelSummary": "The Wheel turns on the 1st of each month. The top 3 leagues fall 3 tiers; every other league falls 1."
+ }
+}

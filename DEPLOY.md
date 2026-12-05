@@ -171,6 +171,17 @@ pg_restore --clean --if-exists --no-owner --no-privileges --schema=public -d "po
 
 This replaces everything in the database with the copy, so stop the Render service first (Settings > Suspend) and resume it after.
 
+## Showing up in Google
+
+The game has public pages that search engines can read: `/how-to-play`, `/classes`, one page per class, `/runes` and one page per rune (for example `/runes/dagaz`). They are built from the game's own content and refresh every hour. There is also a `/sitemap.xml` and a `/robots.txt`.
+
+1. In Vercel, set **NEXT_PUBLIC_SITE_URL** to the game's real address, for example `https://runeduel.com` (no slash at the end). Without it the pages use the Vercel address.
+2. Go to [Google Search Console](https://search.google.com/search-console), add the site as a **URL prefix** property, and choose the **HTML tag** check. Copy only the code inside `content="..."`.
+3. Set **NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION** to that code in Vercel, redeploy, then press **Verify**.
+4. In Search Console, open **Sitemaps** and submit `sitemap.xml`. Use **URL inspection**, then **Request indexing**, for `/` and `/runes/dagaz` to speed things up.
+
+Google usually lists new pages within a few days to a few weeks. "Rune Duel" should come first once indexed. A plain search for "Dagaz" competes with Wikipedia and rune sites, but "Dagaz rune duel" or "Dagaz rune spells" should find the game. Your own domain and links from other sites (Reddit, itch.io, Discord servers) help most.
+
 ## Moving to a paid server later (no data lost)
 
 1. Put the game in maintenance for a few minutes.

@@ -1,0 +1,42 @@
+/* Public guide pages (how to play, classes, runes): readable pages in the game's dark charcoal theme. */
+body:has(.site){padding:0!important;background:#0b0e13}
+.site{min-height:100vh;color:#d9dee6;font:500 15.5px/1.65 "Manrope Variable","Manrope","Segoe UI",system-ui,sans-serif;
+  background:radial-gradient(ellipse at 50% -10%,rgba(91,124,250,.14),transparent 55%),#0b0e13}
+.site a{color:#8aa4ff;text-decoration:none}
+.site a:hover{text-decoration:underline}
+.site-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:16px;padding:10px max(16px,calc((100vw - 980px)/2));
+  background:rgba(11,14,19,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.08)}
+.site-brand{display:flex;align-items:center;gap:8px;color:#f1f3f6!important;font:700 17px "Cinzel",Georgia,serif;letter-spacing:.04em}
+.site-brand:hover{text-decoration:none!important}
+.site-top nav{display:flex;gap:16px;margin-left:auto;font-weight:650;font-size:14px}
+.site-top nav a{color:#9aa3b1}
+.site-play{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 16px;border-radius:9px;
+  background:linear-gradient(180deg,#7d98ff,#5b7cfa);color:#fff!important;font-weight:800;font-size:13.5px;white-space:nowrap;box-shadow:0 6px 18px rgba(91,124,250,.3)}
+.site-play:hover{text-decoration:none!important;filter:brightness(1.07)}
+.site-play.big{min-height:48px;padding:0 26px;font-size:15px;letter-spacing:.04em;text-transform:uppercase}
+@media (max-width:620px){.site-top nav{display:none}.site-play{margin-left:auto}}
+.site-crumbs{max-width:980px;margin:0 auto;padding:14px 16px 0;font-size:13px;color:#6c7584}
+.site-main{max-width:980px;margin:0 auto;padding:18px 16px 40px}
+.site h1{margin:6px 0 10px;font:700 clamp(28px,6vw,40px)/1.12 "Cinzel",Georgia,serif;color:#f1f3f6;letter-spacing:.02em}
+.site h2{margin:34px 0 10px;font-size:21px;font-weight:750;color:#f1f3f6}
+.site h3{margin:0 0 4px;font-size:16px;font-weight:750;color:#f1f3f6}
+.site .lead{font-size:17px;color:#c3cad5;max-width:720px}
+.site-eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#8aa4ff}
+.site-cta{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:22px 0}
+.site-cta span{color:#6c7584;font-size:13.5px}
+.site-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.site-card{display:block;padding:14px;border-radius:14px;background:rgba(22,27,35,.92);border:1px solid rgba(255,255,255,.08);color:inherit!important}
+a.site-card:hover{border-color:#5b7cfa;text-decoration:none!important}
+.site-card p{margin:4px 0 0;font-size:14px;color:#9aa3b1}
+.site-rune{display:flex;gap:12px;align-items:center}
+.site-glyph{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:#1c222b;border:1px solid rgba(255,255,255,.12);
+  color:#8aa4ff;font:400 26px "Noto Sans Runic","Segoe UI Historic","Segoe UI Symbol",sans-serif}
+.site-glyph.big{width:92px;height:92px;border-radius:20px;font-size:54px}
+.site-tag{display:inline-block;padding:2px 9px;border-radius:20px;background:rgba(255,255,255,.06);color:#9aa3b1;font-size:12px;font-weight:700}
+.site table{width:100%;border-collapse:collapse;font-size:14.5px;margin:8px 0}
+.site th,.site td{text-align:left;padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.08)}
+.site th{color:#6c7584;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase}
+.site-hero{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin:8px 0 6px}
+.site-state-break{color:#f08a6b}.site-state-flow{color:#6ea8ff}.site-state-bind{color:#b78cff}
+.site-foot{max-width:980px;margin:0 auto;padding:24px 16px 40px;border-top:1px solid rgba(255,255,255,.08);color:#6c7584;font-size:13.5px}
+.site-foot b{color:#c3cad5}
