@@ -283,6 +283,8 @@ export function WorldMap({ profile, friendBadge = 0, onOpen, bottomInset = 0 }) 
     training: "Practice duels"
   };
   const shown = world.buildings.filter((b) => !b.hidden);
+  // The Hall of Fame opens the Ranks page on its Hall of Fame tab rather than the ladder.
+  const openPlace = (b) => onOpen(b.key === "hall" && b.opens === "rankings" ? "halloffame" : b.opens);
   // The Tower button only helps when the world is much taller than the screen.
   const tall = worldH - size.h > 300;
 
@@ -292,10 +294,10 @@ export function WorldMap({ profile, friendBadge = 0, onOpen, bottomInset = 0 }) 
       {!mapArt && <WorldBackdrop />}
       {picture
         ? shown.map((b) => <Spot key={b.key} b={b} worldW={worldW} worldH={worldH} suppress={suppress}
-          status={status[b.key]} badge={b.key === "tavern" ? friendBadge : 0} onTap={(x) => onOpen(x.opens)} />)
+          status={status[b.key]} badge={b.key === "tavern" ? friendBadge : 0} onTap={openPlace} />)
         : !mapArt && shown.map((b) => <Building key={b.key} b={b} worldW={worldW} worldH={worldH} suppress={suppress}
           status={status[b.key]} badge={b.key === "tavern" ? friendBadge : 0} highlight={b.key === "arena" || b.key === "tower"}
-          onTap={(x) => onOpen(x.opens)} />)}
+          onTap={openPlace} />)}
     </div>
     {tower && tall && <button type="button" className="wm-jump" style={{ bottom: `calc(${bottomInset + 14}px + env(safe-area-inset-bottom,0px))` }}
       onClick={() => (nearTop ? glideTo(cam.current.x, minY) : glideTo(cam.current.x, -(tower.y / 1000 * worldH - size.h * 0.62)))}>

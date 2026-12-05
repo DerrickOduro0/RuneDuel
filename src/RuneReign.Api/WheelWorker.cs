@@ -47,7 +47,7 @@ public sealed class WheelWorker(IServiceScopeFactory scopeFactory, GameRules rul
         var players = await db.Players.ToListAsync();
         // Rewards go by the league each player finished in, so they are paid before the reset below. Same save, so both or neither.
         await Mastery.PaySeasonRewards(db, players, rules, season);
-        var result = LeagueEngine.TurnWheel(players.Select(x => new WheelPlayer(x.Id.ToString(), x.Username, x.League, x.Points, x.SeasonMatches)), season, rules);
+        var result = LeagueEngine.TurnWheel(players.Select(x => new WheelPlayer(x.Id.ToString(), x.Username, x.League, x.Points, x.SeasonMatches, x.Banned)), season, rules);
         if (result.Champion is not null)
             db.HallOfFame.Add(new HallOfFameEntry { Id = Guid.NewGuid(), Username = result.Champion.Username, SeasonName = result.Champion.SeasonName, League = result.Champion.League, Matches = result.Champion.Matches, CrownedAtUtc = DateTime.UtcNow });
         foreach (var player in players)

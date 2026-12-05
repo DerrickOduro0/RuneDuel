@@ -40,6 +40,17 @@ public class LeagueEngineTests
     }
 
     [Fact]
+    public void Wheel_never_crowns_a_banned_player_but_still_drops_them()
+    {
+        var result = LeagueEngine.TurnWheel([
+            new("a", "A", 1, 90, 40, Banned: true),
+            new("b", "B", 2, 50, 30)
+        ], "Season 1", Rules);
+        Assert.Equal("B", result.Champion!.Username);
+        Assert.Equal(4, result.Players["a"].League);
+    }
+
+    [Fact]
     public void Combat_resolves_triangle_bonus_and_damage()
     {
         var result = CombatEngine.Resolve(

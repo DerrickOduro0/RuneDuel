@@ -20,7 +20,8 @@ public sealed record GameRules(
     int ProtectedBracketMaxWaitSeconds = 60);
 
 public sealed record LeagueState(int League, int Points, int SeasonWins);
-public sealed record WheelPlayer(string Id, string Username, int League, int Points, int SeasonMatches);
+// Banned players still fall with the Wheel but can never be crowned.
+public sealed record WheelPlayer(string Id, string Username, int League, int Points, int SeasonMatches, bool Banned = false);
 public sealed record Champion(string Username, string SeasonName, int League, int Matches);
 public sealed record WheelResult(Champion? Champion, IReadOnlyDictionary<string, LeagueState> Players);
 
@@ -57,7 +58,7 @@ public static class LeagueEngine
     public static WheelResult TurnWheel(IEnumerable<WheelPlayer> players, string seasonName, GameRules rules)
     {
         var ordered = players.OrderBy(x => x.League).ThenByDescending(x => x.Points).ThenByDescending(x => x.SeasonMatches).ToList();
-        var winner = ordered.FirstOrDefault(x => x.SeasonMatches >= rules.MinimumChampionMatches);
+        var winner = ordered.FirstOrDefault(x => !x.Banned && x.SeasonMatches >= rules.MinimumChampionMatches);
         var champion = winner is null ? null : new Champion(winner.Username, seasonName, winner.League, winner.SeasonMatches);
         var next = ordered.ToDictionary(
             x => x.Id,
