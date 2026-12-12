@@ -12,13 +12,33 @@ namespace RuneDuel.Server
         // The live game. For a server on this computer use "http://localhost:5187".
         public static string BaseUrl = "https://rune-duel-two.vercel.app";
 
-        // Set after a successful log in; sent with every call that needs a signed-in player.
-        public static string Token { get; private set; }
+        const string TokenKey = "runeduel.token";
+
+        // Set after logging in or signing up, and kept on this device so the player stays signed in.
+        public static string Token { get; private set; } = PlayerPrefs.GetString(TokenKey, "");
         public static bool SignedIn => !string.IsNullOrEmpty(Token);
 
         [Serializable] class LoginBody { public string identifier; public string password; }
-        [Serializable] class LoginReply { public string token; public bool needsClass; }
+        [Serializable] class RegisterBody { public string username; public string email; public string password; }
+        [Serializable] class ForgotBody { public string identifier; }
+        [Serializable] class MessageReply { public string message; }
+        [Serializable] class TokenReply { public string token; public bool needsClass; }
+        // Errors come back as {"error": {"code": "...", "message": "..."}}.
         [Serializable] class ErrorReply { public string code; public string message; }
+        [Serializable] class ErrorEnvelope { public ErrorReply error; }
+
+        // The parts of /api/v1/me the game shows so far.
+        [Serializable]
+        public class Profile
+        {
+            public string username;
+            public string className;
+            public int league;
+            public string leagueName;
+            public int points;
+            public int coins;
+            public int gems;
+        }
 
         public sealed class Result
         {
@@ -39,15 +59,47 @@ namespace RuneDuel.Server
         public static async Awaitable<Result> LogIn(string usernameOrEmail, string password)
         {
             var body = JsonUtility.ToJson(new LoginBody { identifier = usernameOrEmail, password = password });
-            var result = await Send("POST", "/api/v1/auth/login", body);
-            if (result.Ok) Token = JsonUtility.FromJson<LoginReply>(result.Json).token;
+            return KeepToken(await Send("POST", "/api/v1/auth/login", body));
+        }
+
+        // Creates an account (3-20 letters, numbers or underscores; password of 8 or more) and signs in.
+        public static async Awaitable<Result> SignUp(string username, string email, string password)
+        {
+            var body = JsonUtility.ToJson(new RegisterBody { username = username, email = email, password = password });
+            return KeepToken(await Send("POST", "/api/v1/auth/register", body));
+        }
+
+        // Emails a one-hour reset link (it opens the website). The reply is the same whether or not the account exists.
+        public static async Awaitable<Result> ForgotPassword(string usernameOrEmail)
+        {
+            var result = await Send("POST", "/api/v1/auth/forgot", JsonUtility.ToJson(new ForgotBody { identifier = usernameOrEmail }));
+            if (result.Ok) result.Error = JsonUtility.FromJson<MessageReply>(result.Json).message;
             return result;
         }
 
-        public static void LogOut() => Token = null;
+        static Result KeepToken(Result result)
+        {
+            if (result.Ok) SetToken(JsonUtility.FromJson<TokenReply>(result.Json).token);
+            return result;
+        }
 
-        // The signed-in player's profile (name, class, league, coins...).
-        public static Awaitable<Result> Me() => Send("GET", "/api/v1/me");
+        static void SetToken(string token)
+        {
+            Token = token ?? "";
+            PlayerPrefs.SetString(TokenKey, Token);
+            PlayerPrefs.Save();
+        }
+
+        public static void LogOut() => SetToken("");
+
+        // The signed-in player's profile (name, class, league, coins...). A stale token signs the player out.
+        public static async Awaitable<(Profile profile, string error)> Me()
+        {
+            var result = await Send("GET", "/api/v1/me");
+            if (result.Ok) return (JsonUtility.FromJson<Profile>(result.Json), null);
+            if (result.Status == 401) LogOut();
+            return (null, result.Error);
+        }
 
         // The game's rules and content: classes, runes, spells, forms and leagues.
         public static Awaitable<Result> Content() => Send("GET", "/api/v1/content");
@@ -80,7 +132,7 @@ namespace RuneDuel.Server
             else
             {
                 ErrorReply error = null;
-                try { error = JsonUtility.FromJson<ErrorReply>(reply); } catch (ArgumentException) { }
+                try { error = JsonUtility.FromJson<ErrorEnvelope>(reply)?.error; } catch (ArgumentException) { }
                 result.Error = string.IsNullOrEmpty(error?.message) ? $"The server said no ({request.responseCode})." : error.message;
             }
             return result;
