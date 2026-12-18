@@ -2385,10 +2385,10 @@ RectTransform:
   - {fileID: 986409199}
   m_Father: {fileID: 1623861300}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 440, y: -1126.77}
+  m_SizeDelta: {x: 768, y: 12}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1099884475
 MonoBehaviour:
@@ -3290,6 +3290,8 @@ MonoBehaviour:
   forgotButton: {fileID: 378610379}
   forgotLabel: {fileID: 23449283}
   message: {fileID: 840160430}
+  card: {fileID: 0}
+  classChoice: {fileID: 0}
   signedInPanel: {fileID: 1099884473}
   welcome: {fileID: 218688296}
   logOutButton: {fileID: 986409195}

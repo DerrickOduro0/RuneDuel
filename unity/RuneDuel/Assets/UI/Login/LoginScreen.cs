@@ -26,6 +26,10 @@ namespace RuneDuel.UI
         [SerializeField] TMP_Text forgotLabel;
         [SerializeField] TMP_Text message;
 
+        [Header("Screens")]
+        [SerializeField] GameObject card;
+        [SerializeField] ClassChoice classChoice;
+
         [Header("Signed in")]
         [SerializeField] GameObject signedInPanel;
         [SerializeField] TMP_Text welcome;
@@ -112,14 +116,23 @@ namespace RuneDuel.UI
                 Say(RuneDuelServer.SignedIn ? error : "Please log in again.", true);
                 return;
             }
-            var path = string.IsNullOrEmpty(profile.className) ? "No class chosen yet" : profile.className;
-            welcome.text = $"<size=120%><b>{profile.username}</b></size>\n{path} · {profile.leagueName}\n{profile.coins} coins · {profile.gems} gems";
+            // New mages pick a class before anything else.
+            if (string.IsNullOrEmpty(profile.className))
+            {
+                card.SetActive(false);
+                await classChoice.Show(async () => await ShowSignedIn());
+                return;
+            }
+            welcome.text = $"<size=120%><b>{profile.username}</b></size>\n{profile.className} · {profile.leagueName}\n{profile.coins} coins · {profile.gems} gems";
+            card.SetActive(true);
             formPanel.SetActive(false);
             signedInPanel.SetActive(true);
         }
 
         void ShowForm()
         {
+            classChoice.gameObject.SetActive(false);
+            card.SetActive(true);
             signedInPanel.SetActive(false);
             formPanel.SetActive(true);
         }

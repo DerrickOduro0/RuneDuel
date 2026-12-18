@@ -104,6 +104,22 @@ namespace RuneDuel.Server
         // The game's rules and content: classes, runes, spells, forms and leagues.
         public static Awaitable<Result> Content() => Send("GET", "/api/v1/content");
 
+        [Serializable] public class RuneInfo { public string name; public string symbol; public string meaning; }
+        [Serializable] public class ClassInfo { public string name; public string playstyle; public string coreRule; public RuneInfo[] runes; }
+        [Serializable] public class GameContent { public ClassInfo[] classes; }
+        [Serializable] class ChooseClassBody { public string className; }
+
+        // The four classes with their rules and runes, as the server describes them.
+        public static async Awaitable<(GameContent content, string error)> LoadContent()
+        {
+            var result = await Content();
+            return result.Ok ? (JsonUtility.FromJson<GameContent>(result.Json), null) : (null, result.Error);
+        }
+
+        // Picks the player's class. It is permanent for the season.
+        public static Awaitable<Result> ChooseClass(string className) =>
+            Send("PUT", "/api/v1/me/class", JsonUtility.ToJson(new ChooseClassBody { className = className }));
+
         public static async Awaitable<Result> Send(string method, string path, string json = null, int timeoutSeconds = 30)
         {
             using var request = new UnityWebRequest(BaseUrl.TrimEnd('/') + path, method)

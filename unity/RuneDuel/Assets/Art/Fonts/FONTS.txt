@@ -1,0 +1,3 @@
+Noto Sans Runic and Cinzel are free fonts under the SIL Open Font License 1.1
+(https://openfontlicense.org). They were converted from the website's copies in
+frontend/public/fonts so Unity can import them.

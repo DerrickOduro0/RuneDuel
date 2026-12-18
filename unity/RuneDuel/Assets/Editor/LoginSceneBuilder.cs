@@ -1,3 +1,4 @@
+using System.IO;
 using RuneDuel.UI;
 using TMPro;
 using UnityEditor;
@@ -23,6 +24,9 @@ namespace RuneDuel.EditorTools
         static readonly Color Faint = Hex("#7d8597");
 
         static TMP_DefaultControls.Resources ui;
+        static TMP_FontAsset cinzel;
+
+        static readonly string[] Classes = { "Flamecaller", "Frostwarden", "Fateweaver", "Gravebound" };
 
         // TextMeshPro needs its fonts and shaders in the project once.
         [MenuItem("Rune Duel/Import TextMeshPro Essentials")]
@@ -38,6 +42,7 @@ namespace RuneDuel.EditorTools
             var sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
             ui = new TMP_DefaultControls.Resources { standard = sprite, background = sprite, inputField = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/InputFieldBackground.psd") };
 
+            cinzel = EnsureFonts();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             var cameraObject = new GameObject("Main Camera") { tag = "MainCamera" };
@@ -75,6 +80,7 @@ namespace RuneDuel.EditorTools
 
             var title = NewText("Title", card.transform, "RUNE DUEL", 84, Gold, FontStyles.Bold);
             title.characterSpacing = 12;
+            title.font = cinzel;
             NewText("Tagline", card.transform, "Roll the runes. Outguess your rival.", 32, Faint);
 
             // Log in and sign up.
@@ -116,6 +122,8 @@ namespace RuneDuel.EditorTools
             Height(logOut.gameObject, 110);
             signedIn.SetActive(false);
 
+            var classChoice = BuildClassChoice(canvasObject.transform);
+
             var screen = canvasObject.AddComponent<LoginScreen>();
             var so = new SerializedObject(screen);
             void Set(string name, Object value) => so.FindProperty(name).objectReferenceValue = value;
@@ -125,6 +133,7 @@ namespace RuneDuel.EditorTools
             Set("submitButton", submit); Set("submitLabel", submitLabel);
             Set("forgotButton", forgot); Set("forgotLabel", forgotLabel); Set("message", message);
             Set("signedInPanel", signedIn); Set("welcome", welcome); Set("logOutButton", logOut);
+            Set("card", card.gameObject); Set("classChoice", classChoice);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -134,6 +143,150 @@ namespace RuneDuel.EditorTools
             EditorBuildSettings.scenes = scenes.ToArray();
             AssetDatabase.SaveAssets();
             Debug.Log("Rune Duel: built " + ScenePath);
+        }
+
+        // "Choose your class": a full-screen panel with a 2 x 2 grid of class cards, filled in from the server.
+        static ClassChoice BuildClassChoice(Transform canvas)
+        {
+            var panel = NewImage("ClassPanel", canvas, Background, true);
+            Stretch(panel.rectTransform);
+            Column(panel.gameObject, 22, new RectOffset(48, 48, 72, 48));
+
+            var eyebrow = NewText("Eyebrow", panel.transform, "INITIATION RITE", 26, Gold, FontStyles.Bold);
+            eyebrow.characterSpacing = 8;
+            var heading = NewText("Heading", panel.transform, "Choose your class", 60, Text);
+            heading.font = cinzel;
+            NewText("Help", panel.transform, "Your path begins here. This choice is permanent for the season.", 28, Faint).textWrappingMode = TextWrappingModes.Normal;
+
+            var gridObject = new GameObject("Grid", typeof(RectTransform));
+            gridObject.transform.SetParent(panel.transform, false);
+            var grid = gridObject.AddComponent<UnityEngine.UI.GridLayoutGroup>();
+            grid.cellSize = new Vector2(470, 600);
+            grid.spacing = new Vector2(24, 24);
+            grid.constraint = UnityEngine.UI.GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = 2;
+            grid.childAlignment = TextAnchor.UpperCenter;
+
+            var template = BuildClassCard(gridObject.transform);
+
+            var details = NewText("Details", panel.transform, "Tap a class to see its runes.", 28, Text);
+            details.textWrappingMode = TextWrappingModes.Normal;
+            details.lineSpacing = 10;
+            var choose = NewButton("ChooseButton", panel.transform, "Choose a class", Blue, 40, out var chooseLabel);
+            Height(choose.gameObject, 124);
+            chooseLabel.fontStyle = FontStyles.Bold;
+            var message = NewText("Message", panel.transform, "", 28, Faint);
+            message.textWrappingMode = TextWrappingModes.Normal;
+
+            var choice = panel.gameObject.AddComponent<ClassChoice>();
+            var so = new SerializedObject(choice);
+            so.FindProperty("grid").objectReferenceValue = gridObject.transform;
+            so.FindProperty("cardTemplate").objectReferenceValue = template;
+            so.FindProperty("details").objectReferenceValue = details;
+            so.FindProperty("chooseButton").objectReferenceValue = choose;
+            so.FindProperty("chooseLabel").objectReferenceValue = chooseLabel;
+            so.FindProperty("message").objectReferenceValue = message;
+            var art = so.FindProperty("art");
+            art.arraySize = Classes.Length;
+            for (var i = 0; i < Classes.Length; i++)
+            {
+                var entry = art.GetArrayElementAtIndex(i);
+                entry.FindPropertyRelative("className").stringValue = Classes[i];
+                entry.FindPropertyRelative("portrait").objectReferenceValue = Portrait(Classes[i]);
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+            panel.gameObject.SetActive(false);
+            return choice;
+        }
+
+        static ClassCard BuildClassCard(Transform grid)
+        {
+            var background = NewImage("ClassCardTemplate", grid, Card, true);
+            background.sprite = ui.standard;
+            background.type = UnityEngine.UI.Image.Type.Sliced;
+            var button = background.gameObject.AddComponent<UnityEngine.UI.Button>();
+            button.targetGraphic = background;
+            var outline = background.gameObject.AddComponent<UnityEngine.UI.Outline>();
+            outline.effectColor = Blue;
+            outline.effectDistance = new Vector2(4, -4);
+            Column(background.gameObject, 8, new RectOffset(20, 20, 20, 20));
+
+            var portrait = NewImage("Portrait", background.transform, Color.white, false);
+            portrait.preserveAspect = true;
+            Height(portrait.gameObject, 280);
+            var name = NewText("Name", background.transform, "Class", 38, Text, FontStyles.Bold);
+            name.font = cinzel;
+            var playstyle = NewText("Playstyle", background.transform, "Playstyle", 24, Gold);
+            var rule = NewText("Rule", background.transform, "Core rule", 22, Faint);
+            rule.textWrappingMode = TextWrappingModes.Normal;
+            var runes = NewText("Runes", background.transform, "", 36, Gold);
+
+            var card = background.gameObject.AddComponent<ClassCard>();
+            var so = new SerializedObject(card);
+            so.FindProperty("button").objectReferenceValue = button;
+            so.FindProperty("background").objectReferenceValue = background;
+            so.FindProperty("outline").objectReferenceValue = outline;
+            so.FindProperty("portrait").objectReferenceValue = portrait;
+            so.FindProperty("className").objectReferenceValue = name;
+            so.FindProperty("playstyle").objectReferenceValue = playstyle;
+            so.FindProperty("coreRule").objectReferenceValue = rule;
+            so.FindProperty("runes").objectReferenceValue = runes;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return card;
+        }
+
+        static Sprite Portrait(string className)
+        {
+            var path = $"Assets/Art/Characters/{className.ToLowerInvariant()}.png";
+            if (AssetImporter.GetAtPath(path) is TextureImporter importer && importer.textureType != TextureImporterType.Sprite)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        // Cinzel for titles (as on the website), and Noto Sans Runic so rune symbols like ᚲ show in any text.
+        static TMP_FontAsset EnsureFonts()
+        {
+            var ascii = new System.Text.StringBuilder();
+            for (var c = 32; c < 127; c++) ascii.Append((char)c);
+            var title = FontAsset("Assets/Art/Fonts/Cinzel-Bold.ttf", "Assets/Art/Fonts/Cinzel SDF.asset", ascii + "·…’");
+
+            var runeChars = new System.Text.StringBuilder();
+            for (var c = 0x16A0; c <= 0x16F8; c++) runeChars.Append((char)c);
+            var runic = FontAsset("Assets/Art/Fonts/NotoSansRunic-Regular.ttf", "Assets/Art/Fonts/NotoSansRunic SDF.asset", runeChars.ToString());
+
+            foreach (var font in new[] { TMP_Settings.defaultFontAsset, title })
+            {
+                if (font == null) continue;
+                font.fallbackFontAssetTable ??= new System.Collections.Generic.List<TMP_FontAsset>();
+                if (font.fallbackFontAssetTable.Contains(runic)) continue;
+                font.fallbackFontAssetTable.Add(runic);
+                EditorUtility.SetDirty(font);
+            }
+            AssetDatabase.SaveAssets();
+            return title;
+        }
+
+        static TMP_FontAsset FontAsset(string fontPath, string assetPath, string characters)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(assetPath);
+            if (existing != null) return existing;
+            var source = AssetDatabase.LoadAssetAtPath<Font>(fontPath);
+            var asset = TMP_FontAsset.CreateFontAsset(source, 90, 9, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, true);
+            asset.name = Path.GetFileNameWithoutExtension(assetPath);
+            AssetDatabase.CreateAsset(asset, assetPath);
+            asset.atlasTextures[0].name = asset.name + " Atlas";
+            AssetDatabase.AddObjectToAsset(asset.atlasTextures[0], asset);
+            asset.material.name = asset.name + " Material";
+            AssetDatabase.AddObjectToAsset(asset.material, asset);
+            asset.TryAddCharacters(characters, out _);
+            // Static from here on, so playing the game never rewrites the font file.
+            asset.atlasPopulationMode = AtlasPopulationMode.Static;
+            EditorUtility.SetDirty(asset);
+            AssetDatabase.SaveAssets();
+            return asset;
         }
 
         static void Column(GameObject go, float spacing, RectOffset padding)
