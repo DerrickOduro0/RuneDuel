@@ -651,15 +651,15 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
     };
   };
   const coachShown = coach && !finished && shown.turn === coach.turn && !playing.current && !settling;
-  // One line that sums up the table, replacing the old reading panel.
-  const hint = finished ? ""
+  // The tray says something only when it adds to what the screen already shows.
+  const trayHint = finished ? ""
     : playing.current ? (clash ? "The states clash…" : "The spells land…")
     : pending ? `Declaring ${pending}… tap it again to take it back.`
-    : !state && !submitted && mine?.form && shown.turn === 1 && !tutorial ? <>Tap a rune stone. Your {mine.form} wants <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit}</em> (+2) · {shown.opponent} shows <em className={`state-tag type-${theirCommit.toLowerCase()}`}>{theirCommit}</em></>
-    : frozen && !submitted ? "You are Frozen: no shaping this turn. Read the table and declare."
+    : frozen && !submitted ? "You are Frozen: no shaping this turn."
     : submitted ? `${state || "State"} sealed. Waiting for ${shown.opponent}${shown.opponentLocked ? "" : " to declare"}…`
     : !mine?.form ? "Rolling…"
-    : <>Your {mine.form} wants <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit}</em> for +2 · {shown.opponent} shows <em className={`state-tag type-${theirCommit.toLowerCase()}`}>{theirCommit}</em></>;
+    : shown.turn === 1 && !tutorial ? "Tap a rune stone to declare. The glowing one gives +2."
+    : "";
 
   // Keys 1, 2 and 3 declare Break, Flow and Bind.
   useEffect(() => {
@@ -746,21 +746,17 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
 
     {!finished && <div className="dz-tray">
       <div className="dz-hand">
-        <button type="button" className={`dz-tile tile-${String(combat.myClass).toLowerCase()}`} onClick={() => setDetail("me")} aria-label={`Your spell: ${mine?.spell || "rolling"}. Show details`}>
+        <button type="button" className={`dz-tile tile-${String(combat.myClass).toLowerCase()}`} onClick={() => setDetail("me")} aria-label={`Your spell: ${mine?.spell || "rolling"}, ${mine?.form || ""}${myCommit ? ` wants ${myCommit}` : ""}. Show details`}>
           <span className="dz-glyph" aria-hidden="true">{mine?.symbol || "·"}</span>
           <span className="dz-tile-copy">
-            <b>{mine?.spell || "Rolling…"}</b>
-            <small>{mine?.rune}{tags(mine) && <i className="rune-card-marks"> {tags(mine)}</i>}</small>
+            <b>{mine?.spell || "Rolling…"}{tags(mine) && <i className="rune-card-marks"> {tags(mine)}</i>}</b>
+            <span className="dz-form">{mine?.rune}{mine?.form && ` · ${mine.form}`}{myCommit && <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit} +2</em>}</span>
             <span className="dz-line">{shortSpell(mine?.spellText || formInfo(mine?.form)?.blurb)}</span>
           </span>
         </button>
-        <button type="button" className="dz-form" onClick={() => setDetail("me")} aria-label={`Your form: ${mine?.form || "rolling"}${myCommit ? `, wants ${myCommit}` : ""}`}>
-          <b>{mine?.form || "…"}</b>
-          {myCommit && <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit} +2</em>}
-        </button>
-        <div className="dz-shape" role="group" aria-label="Shape your rune">
-          <button type="button" disabled={!canReroll || shaping || settling || locked} onClick={() => shape("reroll")} aria-label={isFlamecaller ? "Reroll your rune for 1 HP" : `Reroll your rune for ${rerollCost} mana`}>↻<b>{mine?.rerolled ? "Done" : freeReroll ? "Free" : isFlamecaller ? "1 HP" : `${rerollCost}◈`}</b></button>
-          <button type="button" disabled={!canPick || shaping || settling || locked} onClick={() => setFormOpen((value) => !value)} aria-expanded={formOpen} aria-label={`Choose your form for ${pickCost} mana`}>★<b>{mine?.picked ? "Done" : `${pickCost}◈`}</b></button>
+        <div className={`dz-shape ${combat.myClass === "Fateweaver" ? "has-shift" : ""}`} role="group" aria-label="Shape your dice">
+          <button type="button" disabled={!canReroll || shaping || settling || locked} onClick={() => shape("reroll")} aria-label={isFlamecaller ? "Reroll your rune for 1 HP" : `Reroll your rune for ${rerollCost} mana`}><span aria-hidden="true">↻</span><b>{mine?.rerolled ? "Done" : freeReroll ? "Free" : isFlamecaller ? "1 HP" : `${rerollCost}◈`}</b></button>
+          <button type="button" disabled={!canPick || shaping || settling || locked} onClick={() => setFormOpen((value) => !value)} aria-expanded={formOpen} aria-label={`Choose your form for ${pickCost} mana`}><span aria-hidden="true">★</span><b>{mine?.picked ? "Done" : `${pickCost}◈`}</b></button>
           {combat.myClass === "Fateweaver" && <>
             <button type="button" disabled={!canShift || formIndex <= 0 || shaping || settling} onClick={() => shape("shift", { direction: -1 })} aria-label="Shift your form down one face">−1</button>
             <button type="button" disabled={!canShift || formIndex >= formNames.length - 1 || shaping || settling} onClick={() => shape("shift", { direction: 1 })} aria-label="Shift your form up one face">+1</button>
@@ -769,7 +765,7 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
       </div>
       {shown.myTalisman && <DuelTalisman talisman={shown.myTalisman} mine disabled={locked || shaping || settling || frozen} myMana={myMana} myHp={shown.myHp} onUse={talismanUse} />}
       <RuneStones states={states} info={content?.states || []} value={state} locked={locked} bonus={myCommit} pending={Boolean(pending)} onPick={choose} />
-      <p className="dz-tip" aria-live="polite">{hint}</p>
+      <p className="dz-tip" aria-live="polite">{trayHint}</p>
     </div>}
 
     {sheetSide && <div className="dz-sheet-scrim" onClick={(event) => { if (event.target === event.currentTarget) setDetail(""); }}>
