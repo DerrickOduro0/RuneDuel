@@ -8,6 +8,7 @@ import { MageFigure, StatChips, TalismanMedal } from "./ui";
 import { pollEvery, useLiveChange } from "./live";
 import { DEFAULT_SETTINGS } from "./world";
 import { BanScreen, RuneStrip, classRunes } from "./draft";
+import { sfx } from "./sfx";
 
 /* ---------- the ring of three circles ---------- */
 // Icons are artwork, so they stay in the client. What each state beats comes from the server.
@@ -49,6 +50,24 @@ export function StateRing({ states, info = [], value, locked, onPick, onReopen, 
         {bonus === name && !locked && <em className="ring-bonus" aria-hidden="true">+2</em>}
       </button>;
     })}
+  </div>;
+}
+
+// How long the clash reveal plays before the spells land, in ms. Skipped with Reduce motion.
+export const CLASH_MS = 1050;
+
+// The moment both declared states are shown: they fly in from each side, slam together, and the loser breaks.
+export function ClashReveal({ clash }) {
+  const word = clash.result === "won" ? "Clash won" : clash.result === "lost" ? "Clash lost" : "Even clash";
+  const medal = (side, name) => <span className={`clash-medal clash-${side} type-${String(name || "none").toLowerCase()}`}>
+    {STATE_ICONS[name] && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={STATE_ICONS[name]} /></svg>}
+    <b>{name || "?"}</b>
+  </span>;
+  return <div className={`clash-reveal is-${clash.result}`} role="status" aria-label={`${clash.mine || "No state"} against ${clash.theirs || "no state"}: ${word}`}>
+    <i className="clash-flash" aria-hidden="true" />
+    {medal("me", clash.mine)}
+    {medal("opp", clash.theirs)}
+    <strong className="clash-word" aria-hidden="true">{word}</strong>
   </div>;
 }
 
@@ -322,6 +341,8 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
   }, []);
   // The short result shown over the ring after each round.
   const [banner, setBanner] = useState(null);
+  // The clash reveal playing right now, if any.
+  const [clash, setClash] = useState(null);
   const [shake, setShake] = useState("");
   // Effects that just landed on each side this round (burn, chill, freeze, hex, regen...), for a short flash.
   const [fxFlash, setFxFlash] = useState({ me: "", opp: "" });
@@ -370,11 +391,24 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
     const playedTheirs = normalizeRoll(next.opponentRoll);
     setViewBoth({ mine: { ...viewRef.current.mine, ...playedMine }, theirs: { ...viewRef.current.theirs, ...playedTheirs } });
     setModes({ myRune: "landing", myForm: "landing", oppRune: "landing", oppForm: "landing" });
+    // First the clash: both states fly in and meet, then the spells land. Everything after waits for it.
+    const revealState = (roll) => roll?.state || "";
+    const clashResult = (a, b) => (!a || !b || a === b ? "even" : beats(a, b) ? "won" : "lost");
+    const C = settings.reduceMotion ? 0 : CLASH_MS;
+    setClash(null);
+    if (C) {
+      const result = clashResult(revealState(playedMine), revealState(playedTheirs));
+      setClash({ id: next.turn, mine: revealState(playedMine), theirs: revealState(playedTheirs), result });
+      sfx.whoosh();
+      later(() => sfx.slam(), 300);
+      later(() => (result === "won" ? sfx.clashWon : result === "lost" ? sfx.clashLost : sfx.clashEven)(), 480);
+      later(() => setClash(null), C);
+    }
     later(() => {
       const before = shownRef.current;
       const list = [];
-      if (next.opponentHp < before.opponentHp) list.push({ id: `${next.turn}-o`, side: "opp", type: "damage", text: `−${before.opponentHp - next.opponentHp}` });
-      if (next.myHp < before.myHp) list.push({ id: `${next.turn}-m`, side: "me", type: "damage", text: `−${before.myHp - next.myHp}` });
+      if (next.opponentHp < before.opponentHp) list.push({ id: `${next.turn}-o`, side: "opp", type: "damage", big: before.opponentHp - next.opponentHp >= 6, text: `−${before.opponentHp - next.opponentHp}` });
+      if (next.myHp < before.myHp) list.push({ id: `${next.turn}-m`, side: "me", type: "damage", big: before.myHp - next.myHp >= 6, text: `−${before.myHp - next.myHp}` });
       if (next.myHp > before.myHp) list.push({ id: `${next.turn}-h`, side: "me", type: "heal", text: `+${next.myHp - before.myHp}` });
       if (next.myShield > before.myShield) list.push({ id: `${next.turn}-s`, side: "me", type: "shield", text: `+${next.myShield - before.myShield} ward` });
       setEffects(settings.damageNumbers === false ? [] : list);
@@ -401,6 +435,13 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
         return ["freeze", "burn", "chill", "hex", "mark", "wither", "regen", "seed"].find((k) => fresh.includes(k)) || "";
       };
       setFxFlash({ me: landed(before.myEffects, next.myEffects), opp: landed(before.opponentEffects, next.opponentEffects) });
+      // Sound: each caster's spell, then the hits, heals and wards, then the end of the duel.
+      if (next.opponentHp < before.opponentHp) sfx.cast(next.myClass);
+      if (next.myHp < before.myHp) later(() => sfx.cast(next.opponentClass), 90);
+      if (dealt || taken) later(() => sfx.hit(Math.max(dealt, taken)), 300);
+      else if (next.myShield > before.myShield) sfx.shield();
+      if (next.myHp > before.myHp) later(() => sfx.heal(), 420);
+      if (next.status === "finished") later(() => (next.winner === "me" ? sfx.victory : next.draw ? sfx.clashEven : sfx.defeat)(), 900);
       // A short buzz on a phone for a big hit taken, and for the end of the duel. Off with Reduce motion.
       if (!settings.reduceMotion) {
         if (next.status === "finished") buzz(next.winner === "me" ? [60, 50, 120] : next.draw ? [80] : [220]);
@@ -409,24 +450,25 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
       setHit(iHit ? "opp" : theyHit ? "me" : "");
       setAnim({ me: theyHit ? "hit" : iHit || next.myShield > before.myShield ? "cast" : "idle", opp: iHit ? "hit" : theyHit ? "cast" : "idle" });
       const flying = [];
-      if (iHit) flying.push({ id: `${next.turn}-b1`, from: "me", cls: next.myClass });
-      if (theyHit) flying.push({ id: `${next.turn}-b2`, from: "opp", cls: next.opponentClass });
+      if (iHit) flying.push({ id: `${next.turn}-b1`, from: "me", cls: next.myClass, rune: playedMine?.symbol || "" });
+      if (theyHit) flying.push({ id: `${next.turn}-b2`, from: "opp", cls: next.opponentClass, rune: playedTheirs?.symbol || "" });
       setBolts(flying);
       shownRef.current = next;
       setShown(next);
-    }, 450);
-    later(() => { setEffects([]); setHit(""); setBolts([]); setShake(""); setFxFlash({ me: "", opp: "" }); setAnim({ me: "idle", opp: "idle" }); }, 1900);
-    later(() => setBanner(null), next.status === "finished" ? 1900 : 2700);
+    }, 450 + C);
+    later(() => { setEffects([]); setHit(""); setBolts([]); setShake(""); setFxFlash({ me: "", opp: "" }); setAnim({ me: "idle", opp: "idle" }); }, 1900 + C);
+    later(() => setBanner(null), (next.status === "finished" ? 1900 : 2700) + C);
     if (next.status === "finished") {
-      later(() => { playing.current = false; setSubmitted(false); setState(""); }, 1900);
+      later(() => { playing.current = false; setSubmitted(false); setState(""); }, 1900 + C);
       return;
     }
     // Next turn: the dice tumble and land on the new roll.
-    later(() => setModes({ myRune: "rolling", myForm: "rolling", oppRune: "rolling", oppForm: "rolling" }), 2100);
+    later(() => { setModes({ myRune: "rolling", myForm: "rolling", oppRune: "rolling", oppForm: "rolling" }); sfx.roll(); }, 2100 + C);
     later(() => {
       setViewBoth({ mine: diceView(next.myDice), theirs: diceView(next.opponentDice) });
       setModes({ myRune: "landing", myForm: "landing", oppRune: "landing", oppForm: "landing" });
-    }, 2800);
+      sfx.land();
+    }, 2800 + C);
     later(() => {
       setModes({ myRune: "rest", myForm: "rest", oppRune: "rest", oppForm: "rest" });
       playing.current = false;
@@ -434,7 +476,7 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
       setPending("");
       setSubmitted(false);
       setFormOpen(false);
-    }, 4000);
+    }, 4000 + C);
   }, [combat]);
 
   // Shaping by either player during the turn: animate only the die that changed.
@@ -454,7 +496,9 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
     const keys = Object.keys(changes);
     if (!keys.length || !now.mine) { setViewBoth({ mine, theirs }); return; }
     setModes((current) => ({ ...current, ...Object.fromEntries(keys.map((k) => [k, "rolling"])) }));
+    sfx.roll();
     later(() => {
+      sfx.land();
       setViewBoth({ mine, theirs });
       setModes((current) => ({ ...current, ...Object.fromEntries(keys.map((k) => [k, "landing"])) }));
     }, 550);
@@ -509,12 +553,14 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
     setPending("");
     setSubmitted(true);
     setFormOpen(false);
+    sfx.seal();
     const ok = await onSubmit({ state: name });
     if (ok === false) { setSubmitted(false); setState(""); }
   }
   function choose(name) {
     if (submitted || playing.current) return;
     clearTimeout(pendingTimer.current);
+    sfx.tap();
     if (pending === name) { setPending(""); setState(""); return; }
     setPending(name);
     setState(name);
@@ -573,7 +619,7 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
   const coachShown = coach && !finished && shown.turn === coach.turn && !playing.current && !settling;
   // One line that sums up the table, replacing the old reading panel.
   const hint = finished ? ""
-    : playing.current ? "The round resolves…"
+    : playing.current ? (clash ? "The states clash…" : "The spells land…")
     : pending ? `Declaring ${pending}… tap it again to take it back.`
     : !state && !submitted && mine?.form && shown.turn === 1 && !tutorial ? <>Pick a state on the ring. Your {mine.form} wants <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit}</em> (+2) · {shown.opponent} shows <em className={`state-tag type-${theirCommit.toLowerCase()}`}>{theirCommit}</em></>
     : frozen && !submitted ? "You are Frozen: no shaping this turn. Read the table and declare."
@@ -607,13 +653,15 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
       </div>
     </header>
 
+    {clash && <ClashReveal key={`clash-${clash.id}`} clash={clash} />}
     <div className="duel-stage">
       <div className={`duelist duelist-me ${hit === "me" ? "is-hit" : ""} ${fxFlash.me ? `fx-flash fx-flash-${fxFlash.me}` : ""}`}>
         <MageFigure cls={combat.myClass} pose={finished && shown.winner === "opponent" ? "down" : finished && shown.winner === "me" ? "win" : anim.me} />
         <button type="button" className="duelist-tap" aria-label="Your class rule and gear" aria-expanded={infoOpen === "me"} onClick={() => setInfoOpen((v) => (v === "me" ? "" : "me"))} />
         {infoOpen === "me" && <div className="duelist-info is-pop" role="dialog"><b>{combat.myClass}</b><span>{combat.myCoreRule}</span><StatChips stats={combat.myGear} attributes={content?.attributes} compact /></div>}
-        {effects.filter((e) => e.side === "me").map((effect) => <span key={effect.id} className={`duel-float ${effect.type}`}>{effect.text}</span>)}
+        {effects.filter((e) => e.side === "me").map((effect) => <span key={effect.id} className={`duel-float ${effect.type} ${effect.big ? "is-big" : ""}`}>{effect.text}</span>)}
         {bolts.filter((b) => b.from === "opp").map((b) => <i key={`burst-${b.id}`} className={`spell-burst burst-${String(b.cls).toLowerCase()}`} aria-hidden="true"><i /><i /><i /><i /><i /><i /></i>)}
+        {bolts.filter((b) => b.from === "opp" && b.rune).map((b) => <span key={`stamp-${b.id}`} className={`rune-stamp stamp-${String(b.cls).toLowerCase()}`} aria-hidden="true">{b.rune}</span>)}
       </div>
       <div className="rune-field">
         <div className="rune-card mine">
@@ -677,8 +725,9 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
         <MageFigure cls={combat.opponentClass} art={combat.practice ? "shade" : undefined} flip pose={finished && shown.winner === "me" ? "down" : finished && shown.winner === "opponent" ? "win" : anim.opp} />
         <button type="button" className="duelist-tap" aria-label={`${combat.opponent}'s class rule and gear`} aria-expanded={infoOpen === "opp"} onClick={() => setInfoOpen((v) => (v === "opp" ? "" : "opp"))} />
         {infoOpen === "opp" && <div className="duelist-info is-pop" role="dialog"><b>{combat.opponentClass}</b><span>{combat.opponentCoreRule}</span><StatChips stats={combat.opponentGear} attributes={content?.attributes} compact /></div>}
-        {effects.filter((e) => e.side === "opp").map((effect) => <span key={effect.id} className={`duel-float ${effect.type}`}>{effect.text}</span>)}
+        {effects.filter((e) => e.side === "opp").map((effect) => <span key={effect.id} className={`duel-float ${effect.type} ${effect.big ? "is-big" : ""}`}>{effect.text}</span>)}
         {bolts.filter((b) => b.from === "me").map((b) => <i key={`burst-${b.id}`} className={`spell-burst burst-${String(b.cls).toLowerCase()}`} aria-hidden="true"><i /><i /><i /><i /><i /><i /></i>)}
+        {bolts.filter((b) => b.from === "me" && b.rune).map((b) => <span key={`stamp-${b.id}`} className={`rune-stamp stamp-${String(b.cls).toLowerCase()}`} aria-hidden="true">{b.rune}</span>)}
       </div>
     </div>
 

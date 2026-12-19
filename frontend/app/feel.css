@@ -1,0 +1,84 @@
+/* Duel feel: the clash reveal, heavy hits, class spell effects, the rune stamp and the victory moment.
+   Loaded last so it sits on top of the older duel styles. */
+
+/* ---------- the clash reveal ---------- */
+.clash-reveal{position:fixed;left:0;right:0;top:0;height:76vh;z-index:40;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.clash-reveal:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(5,7,10,.82),rgba(5,7,10,.55) 45%,rgba(5,7,10,0) 75%);animation:clash-dim 1.05s ease forwards}
+.clash-medal{--c:#8a95a5;position:absolute;top:50%;display:grid;justify-items:center;gap:2px;width:96px;height:96px;margin-top:-48px;place-content:center;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 70%,#fff 30%),var(--c) 45%,color-mix(in srgb,var(--c) 55%,#000 45%));
+  border:3px solid color-mix(in srgb,var(--c) 40%,#fff 60%);box-shadow:0 0 0 4px rgba(0,0,0,.45),0 0 32px var(--c);color:#fff}
+.clash-medal svg{width:38px;height:38px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+.clash-medal b{font:800 .78rem var(--r-ui,inherit);letter-spacing:.14em;text-transform:uppercase;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.clash-medal.type-break{--c:#e0482a}.clash-medal.type-flow{--c:#1f9e8f}.clash-medal.type-bind{--c:#8a52c9}
+.clash-me{right:calc(50% + 4px);animation:clash-in-left .3s cubic-bezier(.5,0,.9,.5) both,var(--me-out) .55s ease-out .45s forwards}
+.clash-opp{left:calc(50% + 4px);animation:clash-in-right .3s cubic-bezier(.5,0,.9,.5) both,var(--opp-out) .55s ease-out .45s forwards}
+.clash-reveal.is-won{--me-out:clash-win;--opp-out:clash-break-right}
+.clash-reveal.is-lost{--me-out:clash-break-left;--opp-out:clash-win}
+.clash-reveal.is-even{--me-out:clash-bounce-left;--opp-out:clash-bounce-right}
+.clash-flash{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px;border-radius:50%;background:#fff;opacity:0;box-shadow:0 0 60px 30px #fff8;animation:clash-flash .5s ease-out .28s forwards}
+.clash-word{position:absolute;top:calc(50% + 62px);font:800 1.5rem/1 var(--pc-font,serif);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;opacity:0;animation:clash-word .6s cubic-bezier(.2,1.6,.4,1) .48s forwards;text-shadow:0 2px 0 #000,0 0 18px currentColor}
+.clash-reveal.is-won .clash-word{color:#7dffa0}.clash-reveal.is-lost .clash-word{color:#ff6a55}.clash-reveal.is-even .clash-word{color:#e9d9a8}
+@keyframes clash-dim{0%{opacity:0}15%,80%{opacity:1}100%{opacity:0}}
+@keyframes clash-in-left{from{transform:translateX(-46vw) rotate(-160deg) scale(.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes clash-in-right{from{transform:translateX(46vw) rotate(160deg) scale(.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes clash-flash{0%{opacity:0;transform:scale(.3)}25%{opacity:1}100%{opacity:0;transform:scale(5)}}
+@keyframes clash-word{from{opacity:0;transform:scale(1.8)}to{opacity:1;transform:none}}
+@keyframes clash-win{0%{transform:none}35%{transform:scale(1.28)}100%{transform:scale(1.12);filter:brightness(1.25)}}
+@keyframes clash-break-left{0%{transform:none}20%{transform:translateX(-8px) rotate(-8deg)}100%{transform:translate(-40px,40px) rotate(-35deg) scale(.7);opacity:0;filter:grayscale(1) brightness(.5)}}
+@keyframes clash-break-right{0%{transform:none}20%{transform:translateX(8px) rotate(8deg)}100%{transform:translate(40px,40px) rotate(35deg) scale(.7);opacity:0;filter:grayscale(1) brightness(.5)}}
+@keyframes clash-bounce-left{40%{transform:translateX(-26px)}100%{transform:translateX(-14px);opacity:.9}}
+@keyframes clash-bounce-right{40%{transform:translateX(26px)}100%{transform:translateX(14px);opacity:.9}}
+@media (max-width:760px){.clash-medal{width:78px;height:78px;margin-top:-39px}.clash-medal svg{width:30px;height:30px}.clash-word{top:calc(50% + 50px);font-size:1.2rem}}
+
+/* ---------- damage numbers you can actually read ---------- */
+.duel .duelist .duel-float{font-weight:800;-webkit-text-stroke:1.5px #12080a;paint-order:stroke fill;text-shadow:0 3px 0 #000,0 0 18px rgba(0,0,0,.85)!important}
+.duel .duelist .duel-float.damage{color:#ff4d3a}
+.duel .duelist .duel-float.heal{color:#5dff8a}
+.duel .duelist .duel-float.shield{color:#7fd8ff}
+.duel .duelist .duel-float.is-big{font-size:clamp(3.4rem,6vw,5.2rem);color:#ffb02e;animation:float-big 1.6s ease-out forwards}
+@keyframes float-big{0%{opacity:0;transform:translateX(-50%) scale(2.4) rotate(-8deg)}12%{opacity:1;transform:translateX(-50%) scale(.95) rotate(-4deg)}20%{transform:translateX(-50%) scale(1.1) rotate(-4deg)}70%{opacity:1;transform:translate(-50%,-30px) scale(1) rotate(-4deg)}100%{opacity:0;transform:translate(-50%,-80px) scale(1) rotate(-4deg)}}
+
+/* A heavier hit reaction: the struck mage is knocked back and flashes white. */
+.duel .duelist.is-hit .mage{animation:mage-knock .5s cubic-bezier(.3,1.6,.5,1) .3s}
+.duel .duelist-opp.is-hit .mage{--kx:22px}.duel .duelist-me.is-hit .mage{--kx:-22px}
+@keyframes mage-knock{0%{transform:none;filter:none}12%{transform:translateX(var(--kx)) rotate(calc(var(--kx) / 6 * 1deg));filter:brightness(3) saturate(0)}40%{filter:brightness(1.4)}100%{transform:none;filter:none}}
+
+/* ---------- the rune stamp: the caster's rune burns over the target ---------- */
+.rune-stamp{--s:#ff7a2a;position:absolute;left:50%;top:58%;z-index:5;font:400 clamp(5rem,12vw,8rem)/1 "Noto Sans Runic",serif;color:#fff;pointer-events:none;
+  text-shadow:0 0 12px var(--s),0 0 30px var(--s),0 0 60px var(--s);opacity:0;animation:rune-stamp 1.2s ease-out .22s forwards}
+.stamp-flamecaller{--s:#ff6a1a}.stamp-frostwarden{--s:#6fd3ff}.stamp-fateweaver{--s:#b07cff}.stamp-gravebound{--s:#58f08a}
+@keyframes rune-stamp{0%{opacity:0;transform:translate(-50%,-50%) scale(2.6)}12%{opacity:1;transform:translate(-50%,-50%) scale(.92)}22%{transform:translate(-50%,-50%) scale(1.05)}70%{opacity:.85}100%{opacity:0;transform:translate(-50%,-60%) scale(1.1)}}
+
+/* ---------- each class's spell looks different ---------- */
+.spell-burst.burst-flamecaller{--b:#ff7a1a}
+.spell-burst.burst-flamecaller>i{width:12px;height:18px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 70%,#fff3b0,#ffb02e 40%,#ff4d1a 75%);box-shadow:0 0 14px #ff6a1a}
+.spell-burst.burst-flamecaller>i:nth-child(odd){--dy:-130px}.spell-burst.burst-flamecaller>i:nth-child(even){--dy:-90px}
+.spell-burst.burst-frostwarden{--b:#7fd8ff}
+.spell-burst.burst-frostwarden>i{width:8px;height:22px;border-radius:2px;background:linear-gradient(#fff,#9fe4ff 50%,#3aa6e0);box-shadow:0 0 12px #7fd8ff;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.spell-burst.burst-fateweaver{--b:#b07cff}
+.spell-burst.burst-fateweaver>i{width:14px;height:14px;border-radius:2px;background:none;border:2px solid #d6b8ff;box-shadow:0 0 12px #b07cff;rotate:45deg}
+.spell-burst.burst-gravebound{--b:#58f08a}
+.spell-burst.burst-gravebound>i{width:16px;height:16px;background:radial-gradient(circle,#d9ffe4,#58f08a 45%,#58f08a00 70%);box-shadow:none}
+.spell-burst.burst-gravebound>i:nth-child(n){--dy:60px}
+.spell-burst:before{width:70px;height:70px}.spell-burst:after{width:90px;height:90px}
+
+/* ---------- the end of the duel ---------- */
+.duel-finished.is-win h3{font-size:2.6rem!important;color:#ffd36b!important;text-shadow:0 0 18px #ffb02e99,0 3px 0 #000;animation:win-title .7s cubic-bezier(.2,1.6,.4,1) both}
+.duel-finished.is-loss h3{font-size:2.2rem!important;color:#ff6a55!important;animation:loss-title .8s ease-out both}
+.duel-finished.is-win{box-shadow:0 0 0 100vmax rgba(0,0,0,.55),0 0 60px #ffb02e55!important}
+.duel-finished.is-win:before{content:"";position:absolute;left:50%;top:44px;width:340px;height:340px;margin-left:-170px;pointer-events:none;z-index:-1;opacity:.5;
+  background:repeating-conic-gradient(from 0deg,#ffd36b33 0 8deg,#ffd36b00 8deg 22deg);border-radius:50%;mask:radial-gradient(circle,#000 20%,transparent 70%);animation:win-rays 12s linear infinite}
+@keyframes win-title{from{opacity:0;transform:scale(2.2)}to{opacity:1;transform:none}}
+@keyframes loss-title{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:none}}
+@keyframes win-rays{to{rotate:360deg}}
+
+/* Rewards count up and pop as they land. */
+.result-rows dd.is-counting{animation:reward-pop .35s ease-out}
+.result-rows dd .count-up{display:inline-block;min-width:2ch;font-variant-numeric:tabular-nums}
+@keyframes reward-pop{50%{transform:scale(1.25)}}
+
+/* ---------- sound settings ---------- */
+.sound-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 14px}
+.sound-row input[type=range]{grid-column:1 / -1;width:100%;accent-color:#5b7cfa}
+
+@media (prefers-reduced-motion:reduce){.clash-reveal,.rune-stamp,.duel-finished.is-win:before{animation:none;display:none}}

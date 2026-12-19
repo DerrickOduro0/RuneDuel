@@ -1,6 +1,7 @@
 // The frame around every screen: sign-in, class choice, top bar, navigation, home, settings, banners.
 
 import { NotificationSettings } from "./pwa";
+import { sfx, soundPrefs, setSoundPrefs } from "./sfx";
 import { useEffect, useRef, useState } from "react";
 import { openProfile, request, useFriendState } from "./api";
 import { Avatar, ClassPortrait, GAME_SUBTITLE, GAME_TITLE, Ico } from "./ui";
@@ -288,6 +289,26 @@ export function HomeScreen({ profile, content, duel, onTutorial, onSkipTutorial,
 // Used only until the server's copy arrives.
 export const DEFAULT_SETTINGS = { reduceMotion: false, damageNumbers: true, diceAnimation: true, compactHud: false, pushTurn: true, pushMatchFound: true, pushChallenge: true, pushTimer: true };
 
+// Sound is set per device, not per account: a phone and a laptop want different volumes.
+function SoundSettings() {
+  const [prefs, setPrefs] = useState(soundPrefs);
+  const update = (next) => { setSoundPrefs(next); setPrefs(soundPrefs()); };
+  return <section className="settings-group">
+    <h3>Sound</h3>
+    <label className="switch-row">
+      <span><strong>Sound effects</strong><small>Dice, clashes, spells and rewards. Saved on this device.</small></span>
+      <input type="checkbox" role="switch" checked={prefs.on} onChange={(event) => { update({ on: event.target.checked }); if (event.target.checked) sfx.seal(); }} />
+      <i className="switch" aria-hidden="true" />
+    </label>
+    <label className="sound-row">
+      <span><strong>Volume</strong></span>
+      <b>{Math.round(prefs.volume * 100)}%</b>
+      <input type="range" min="0" max="1" step="0.05" value={prefs.volume} disabled={!prefs.on} aria-label="Sound volume"
+        onChange={(event) => update({ volume: Number(event.target.value) })} onPointerUp={() => sfx.coin()} />
+    </label>
+  </section>;
+}
+
 export function SettingsModal({ profile, token, settings, defaults, onChange, onClose, onLogout }) {
   const closeRef = useRef(null);
   useEffect(() => {
@@ -327,6 +348,7 @@ export function SettingsModal({ profile, token, settings, defaults, onChange, on
             <i className="switch" aria-hidden="true" />
           </label>)}
         </section>
+        <SoundSettings />
         <NotificationSettings token={token} settings={settings} onChange={onChange} />
         <section className="settings-group">
           <h3>Session</h3>
