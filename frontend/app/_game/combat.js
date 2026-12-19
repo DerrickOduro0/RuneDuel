@@ -1,4 +1,4 @@
-// The duel screen: state ring, health and mana, talismans, turn timer, tutorial coach.
+// The duel screen: the arena, your tiles and the three rune stones, health and mana, talismans, turn timer, tutorial coach.
 
 import { useEffect, useRef, useState } from "react";
 import { CodexPanel } from "./codex";
@@ -71,6 +71,36 @@ export function ClashReveal({ clash }) {
   </div>;
 }
 
+// The three rune stones you declare with: big, in thumb reach. The stone your form wants glows with its +2.
+// Tap one and it is sealed after a short pause; tap it again in that pause to take it back.
+export function RuneStones({ states, info = [], value, locked, onPick, bonus, pending }) {
+  return <div className={`dz-stones ${value ? "has-choice" : ""}`} role="group" aria-label="Declare a state">
+    {RING_ORDER.filter((name) => states.includes(name)).map((name, index) => {
+      const rule = info.find((item) => item.name === name);
+      const chosen = value === name;
+      const plus = bonus === name && !locked;
+      return <button type="button" key={name} data-state={name} className={`dz-stone stone-${name.toLowerCase()} ${chosen ? "is-chosen" : ""} ${plus ? "is-bonus" : ""}`}
+        aria-pressed={chosen} disabled={locked && !chosen}
+        aria-label={`${name}${rule ? `: beats ${rule.beats}, loses to ${rule.losesTo}` : ""}${plus ? ". Your form's state, +2 if you win the clash" : ""}${chosen && !locked ? ". Press again to take it back" : ""}. Key ${index + 1}`}
+        onClick={() => !locked && onPick(name)}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={STATE_ICONS[name]} /></svg>
+        <b>{name}</b>
+        {rule && <small>beats {rule.beats}</small>}
+        {plus && <em className="dz-plus" aria-hidden="true">+2</em>}
+        {chosen && pending && <i className="dz-seal" style={{ animationDuration: `${LOCK_DELAY_MS}ms` }} aria-hidden="true" />}
+      </button>;
+    })}
+  </div>;
+}
+
+// The first part of a spell's text, shortened for the tile: "5 damage, 2 recoil · Shatter…" becomes "5 dmg, 2 recoil".
+export function shortSpell(text) {
+  if (!text) return "";
+  const parts = String(text).split(" · ");
+  const head = parts[0].replace(/\bdamage\b/g, "dmg");
+  return parts.length > 1 ? `${head} · +${parts.length - 1} more` : head;
+}
+
 export function normalizeRoll(roll) {
   if (!roll) return null;
   return { rune: roll.rune ?? roll.Rune ?? "", symbol: roll.symbol ?? roll.Symbol ?? "", form: roll.form ?? roll.Form ?? "", spell: roll.spell ?? roll.Spell ?? "", state: roll.state ?? roll.State ?? "", picked: Boolean(roll.picked ?? roll.Picked) };
@@ -137,9 +167,9 @@ export const COUNTER = { Break: "Bind", Flow: "Break", Bind: "Flow" };
 
 // What to try during the class lesson, and where on the screen it is. The rule itself comes from the server.
 const CLASS_LESSON = {
-  Flamecaller: { target: ".shape-tray", text: "Your reroll costs 1 HP instead of mana. Try it now." },
+  Flamecaller: { target: ".dz-shape", text: "Your reroll costs 1 HP instead of mana. Try it now." },
   Frostwarden: { target: ".player-hud .shield-badge", text: "Shield you raise and do not use stays on your plate for the next turn." },
-  Fateweaver: { target: ".shape-tray", text: "Try the −1 and +1 buttons to shift your D8 one face for free." },
+  Fateweaver: { target: ".dz-shape", text: "Try the −1 and +1 buttons to shift your D8 one face for free." },
   Gravebound: { target: ".player-hud .hp-bar", text: "Watch your health: once it is at half or less, your spells hit harder." }
 };
 
@@ -150,29 +180,29 @@ const CLASS_LESSON = {
 export const TUTORIAL_LESSONS = [
   { turn: 1, name: "Your dice", cards: [
     { target: null, title: "Six rounds, six lessons", text: () => "This training duel teaches one idea each round. First, your dice. Both mages roll in the open at the start of every turn." },
-    { target: ".rune-card.mine .rune-card-dice", title: "Your rune die", text: (t) => `The D6 rolled ${t.mine.rune}${t.runeEffect ? `: ${t.runeEffect}` : ""}. Your rune sets how strong the spell is.` },
-    { target: ".rune-card.mine .rune-card-form", title: "Your form die", text: (t) => `The D8 rolled ${t.mine.form}${t.formBlurb ? `: ${t.formBlurb}` : ""}. The tag shows the state this form wants: ${t.myCommit}.` },
-    { target: ".state-ring", title: "Declare", text: (t) => `Tap ${t.myCommit} on the ring to declare it. Tap it again within a moment to take it back.`, waitFor: "submit" }
+    { target: ".dz-tile", title: "Your rune die", text: (t) => `The D6 rolled ${t.mine.rune}${t.runeEffect ? `: ${t.runeEffect}` : ""}. Your rune sets how strong the spell is. Tap this tile any time to read the whole spell.` },
+    { target: ".dz-form", title: "Your form die", text: (t) => `The D8 rolled ${t.mine.form}${t.formBlurb ? `: ${t.formBlurb}` : ""}. The tag shows the state this form wants: ${t.myCommit}.` },
+    { target: ".dz-stones", title: "Declare", text: (t) => `Tap the ${t.myCommit} stone to declare it. Tap it again within a moment to take it back.`, waitFor: "submit" }
   ] },
   { turn: 2, name: "The triangle", cards: [
-    { target: ".ring-slot", title: "Break, Flow, Bind", text: () => "Last round you both declared the same state, so there was no clash. Now the triangle: Break beats Flow, Flow beats Bind, and Bind beats Break." },
-    { target: ".state-ring", title: "The +2", text: (t) => `Win the clash with the state your form wants and you gain +2 damage and +2 shield, and the loser's spell loses 1. Your ${t.mine.form} wants ${t.myCommit}, marked +2 on the ring. Declare it.`, waitFor: "submit" }
+    { target: ".dz-stones", title: "Break, Flow, Bind", text: () => "Last round you both declared the same state, so there was no clash. Now the triangle: Break beats Flow, Flow beats Bind, and Bind beats Break." },
+    { target: ".dz-stones", title: "The +2", text: (t) => `Win the clash with the state your form wants and you gain +2 damage and +2 shield, and the loser's spell loses 1. Your ${t.mine.form} wants ${t.myCommit}, marked +2 on its stone. Declare it.`, waitFor: "submit" }
   ] },
   { turn: 3, name: "Reading the Shade", cards: [
-    { target: ".rune-card.theirs", title: "Read the Shade", text: (t) => `The Shade's dice are on the table too. Its ${t.theirs.form} wants ${t.theirCommit}, and mages like to chase their +2. Under its dice you can see what it played before.` },
-    { target: ".state-ring", title: "Counter it", text: (t) => `What beats ${t.theirCommit}? ${t.counter}. Declare ${t.counter}: winning the clash matters more than your own +2.`, waitFor: "submit" }
+    { target: ".dz-foe", title: "Read the Shade", text: (t) => `The Shade's dice are on the table too. Its ${t.theirs.form} wants ${t.theirCommit}, and mages like to chase their +2. The dots on its card show what it played before.` },
+    { target: ".dz-stones", title: "Counter it", text: (t) => `What beats ${t.theirCommit}? ${t.counter}. Declare ${t.counter}: winning the clash matters more than your own +2.`, waitFor: "submit" }
   ] },
   { turn: 4, name: "Shaping with mana", cards: [
     { target: ".player-hud .mana-pool", title: "Mana", text: (t) => `You have ${t.mana} mana. You gain 1 after every round, up to ${t.manaCap}.` },
-    { target: ".shape-tray", title: "Shape your dice", text: (t) => `${t.rerollText} Or pick your D8 face for ${t.pickCost} mana, so it wants the state you plan to declare. The Shade sees whatever you shape. Try picking a form, then declare its state.`, waitFor: "submit" }
+    { target: ".dz-shape", title: "Shape your dice", text: (t) => `${t.rerollText} Or pick your D8 face for ${t.pickCost} mana, so it wants the state you plan to declare. The Shade sees whatever you shape. Try picking a form, then declare its state.`, waitFor: "submit" }
   ] },
   { turn: 5, name: "Your class", cards: [
     { target: (t) => t.classTarget, title: (t) => `Your class: ${t.className}`, text: (t) => `${t.coreRule} ${t.guide}` },
-    { target: ".state-ring", title: "Use your rule", text: (t) => `${t.classTry} The Shade reads its own dice again: it shows ${t.theirCommit}. Declare when you are ready.`, waitFor: "submit" }
+    { target: ".dz-stones", title: "Use your rule", text: (t) => `${t.classTry} The Shade reads its own dice again: it shows ${t.theirCommit}. Declare when you are ready.`, waitFor: "submit" }
   ] },
   { turn: 6, name: "Talismans", cards: [
-    { target: ".rune-card.mine .duel-talisman", title: (t) => t.talisman ? `Talisman: ${t.talisman.name}` : "Talismans", text: (t) => `A talisman bends one rule. ${t.talisman ? `${t.talisman.name}: ${t.talisman.effect} ${t.talisman.drawback || ""} This one is lent to you for the lesson.` : "Equip one from your Character screen."}` },
-    { target: ".state-ring", title: "Use it", text: (t) => t.canUseTalisman ? "Press Use on your talisman, then declare any state." : t.talisman && t.talisman.chargesLeft === 0 ? "You have already spent it this duel: most talismans have only a charge or two, so pick your moment. Declare any state." : "You are short of mana to use it this turn, which is a lesson too: save mana for the turn that matters. Declare any state.", waitFor: "submit" }
+    { target: ".dz-tray .duel-talisman", title: (t) => t.talisman ? `Talisman: ${t.talisman.name}` : "Talismans", text: (t) => `A talisman bends one rule. ${t.talisman ? `${t.talisman.name}: ${t.talisman.effect} ${t.talisman.drawback || ""} This one is lent to you for the lesson.` : "Equip one from your Character screen."}` },
+    { target: ".dz-stones", title: "Use it", text: (t) => t.canUseTalisman ? "Press Use on your talisman, then declare any state." : t.talisman && t.talisman.chargesLeft === 0 ? "You have already spent it this duel: most talismans have only a charge or two, so pick your moment. Declare any state." : "You are short of mana to use it this turn, which is a lesson too: save mana for the turn that matters. Declare any state.", waitFor: "submit" }
   ] },
   { turn: 7, name: "Finish the duel", cards: [
     { target: null, title: "That is the whole game", text: () => "Dice, the triangle, reading, shaping, your class and talismans. Now finish the Shade. You can open the Codex any time from the pause menu (Ⅱ), the Home screen or the Arena.", action: "Let's go" }
@@ -318,6 +348,8 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
   const [effects, setEffects] = useState([]);
   const [hit, setHit] = useState("");
   const [paused, setPaused] = useState(false);
+  // Which spell sheet is open: "me", "opp" or none.
+  const [detail, setDetail] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [shaping, setShaping] = useState(false);
   const [anim, setAnim] = useState({ me: "idle", opp: "idle" });
@@ -327,11 +359,12 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
   const [pending, setPending] = useState("");
   // Android Back during a duel: close what is open one step at a time, otherwise open the pause menu.
   const backRef = useRef({});
-  backRef.current = { codexOpen, confirmLeave, paused, formOpen };
+  backRef.current = { codexOpen, confirmLeave, paused, formOpen, detail };
   useEffect(() => {
     const onBack = () => {
       const s = backRef.current;
-      if (s.codexOpen) { setCodexOpen(false); setPaused(true); }
+      if (s.detail) setDetail("");
+      else if (s.codexOpen) { setCodexOpen(false); setPaused(true); }
       else if (s.formOpen) setFormOpen(false);
       else if (s.confirmLeave) setConfirmLeave(false);
       else setPaused(!s.paused);
@@ -339,7 +372,7 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
     window.addEventListener("rune:back", onBack);
     return () => window.removeEventListener("rune:back", onBack);
   }, []);
-  // The short result shown over the ring after each round.
+  // The short result shown over the arena after each round.
   const [banner, setBanner] = useState(null);
   // The clash reveal playing right now, if any.
   const [clash, setClash] = useState(null);
@@ -366,7 +399,8 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
   const awayClaimSeconds = content?.rules?.awayClaimSeconds ?? 60;
   const dieSize = useDieSize();
   // Both dice share the rune card, so each is a little smaller than a lone die.
-  const cardDie = Math.min(dieSize >= 100 ? 84 : 66, Math.round(dieSize * 0.8));
+  // The dice sit small on the altar between the mages; the tiles below say what they rolled.
+  const altarDie = dieSize >= 100 ? 44 : 36;
   const states = combat.states || RING_ORDER;
   const manaCap = combat.manaCap || 5;
   const pickCost = combat.formPickCost ?? 2;
@@ -621,7 +655,7 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
   const hint = finished ? ""
     : playing.current ? (clash ? "The states clash…" : "The spells land…")
     : pending ? `Declaring ${pending}… tap it again to take it back.`
-    : !state && !submitted && mine?.form && shown.turn === 1 && !tutorial ? <>Pick a state on the ring. Your {mine.form} wants <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit}</em> (+2) · {shown.opponent} shows <em className={`state-tag type-${theirCommit.toLowerCase()}`}>{theirCommit}</em></>
+    : !state && !submitted && mine?.form && shown.turn === 1 && !tutorial ? <>Tap a rune stone. Your {mine.form} wants <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit}</em> (+2) · {shown.opponent} shows <em className={`state-tag type-${theirCommit.toLowerCase()}`}>{theirCommit}</em></>
     : frozen && !submitted ? "You are Frozen: no shaping this turn. Read the table and declare."
     : submitted ? `${state || "State"} sealed. Waiting for ${shown.opponent}${shown.opponentLocked ? "" : " to declare"}…`
     : !mine?.form ? "Rolling…"
@@ -630,7 +664,7 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
   // Keys 1, 2 and 3 declare Break, Flow and Bind.
   useEffect(() => {
     const onKey = (event) => {
-      if (event.target instanceof HTMLInputElement || paused || formOpen || codexOpen) return;
+      if (event.target instanceof HTMLInputElement || paused || formOpen || codexOpen || detail) return;
       const index = ["1", "2", "3"].indexOf(event.key);
       if (index >= 0 && stateList[index] && !finished) choose(stateList[index]);
     };
@@ -638,23 +672,29 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  return <section className={`duel ${hit ? `hit-${hit}` : ""} ${shake ? `shake shake-${shake}` : ""}`}>
-    <header className="duel-top">
-      <div className="duel-bar">
-        <button className="hud-icon pause-button" onClick={() => setPaused(true)} aria-label="Pause combat">Ⅱ</button>
-        <div className="duel-title"><span className="eyebrow">{isClimb(combat) ? `${combat.opponent?.includes("Floor") ? `THE TOWER · ${combat.opponent.split("· ")[1]?.toUpperCase() || ""}` : "THE TOWER"} · ${combat.practice.toUpperCase()} SHADE` : combat.practice ? `PRACTICE · ${combat.practice.toUpperCase()} SHADE` : combat.mode === "draft" ? "DRAFT DUEL" : "RUNE DUEL"}</span><strong>{shown.status === "finished" ? "Duel finished" : `Turn ${shown.turn}`}</strong>
+  // The spell sheet: the whole spell, rune and form, for "me" or "opp". Opened by tapping a tile or the rival's card.
+  const sheetSide = detail === "me" ? mine : detail === "opp" ? theirs : null;
+  const foeDots = (shown.opponentHistory || []).slice(-3);
+  return <section className={`duel dz ${hit ? `hit-${hit}` : ""} ${shake ? `shake shake-${shake}` : ""}`}>
+    {clash && <ClashReveal key={`clash-${clash.id}`} clash={clash} />}
+    <header className="dz-top">
+      <div className="dz-bar">
+        <button className="dz-icon pause-button" onClick={() => setPaused(true)} aria-label="Pause combat">Ⅱ</button>
+        <div className="dz-title">
+          <span className="dz-eyebrow">{isClimb(combat) ? `THE TOWER${combat.opponent?.includes("Floor") ? ` · ${combat.opponent.split("· ")[1]?.toUpperCase() || ""}` : ""}` : combat.practice ? `PRACTICE · ${combat.practice.toUpperCase()} SHADE` : combat.mode === "draft" ? "DRAFT DUEL" : combat.mode === "casual" ? "CASUAL DUEL" : combat.mode === "friend" ? "FRIEND DUEL" : combat.mode === "trial" ? "RUNE TRIAL" : "RANKED DUEL"}</span>
+          <strong>{shown.status === "finished" ? "Duel finished" : `Turn ${shown.turn}`}</strong>
           {combat.trial && <span className="trial-badge" title={combat.trial.description}><b>{combat.trial.name}</b> {combat.trial.rule}</span>}
-          {!finished && combat.status !== "finished" && typeof combat.turnSecondsLeft === "number" && <TurnTimer secondsLeft={combat.turnSecondsLeft} total={combat.turnSeconds} turn={combat.turn} done={submitted} />}</div>
-        <div className="duel-actions"><span className="combat-class-badge">{combat.myClass}</span><button className="hud-icon" onClick={onLeague} aria-label="View league">♜</button></div>
+          {!finished && combat.status !== "finished" && typeof combat.turnSecondsLeft === "number" && <TurnTimer secondsLeft={combat.turnSecondsLeft} total={combat.turnSeconds} turn={combat.turn} done={submitted} />}
+        </div>
+        <button className="dz-icon" onClick={onLeague} aria-label="View league">♜</button>
       </div>
-      <div className="duel-plates">
+      <div className="dz-plates">
         <ResourceHud side="player" name={shown.playerName} sub={shown.myClass} hp={shown.myHp} shield={shown.myShield} mana={shown.myMana} manaCap={manaCap} maxHp={combat.trial?.maxHp} effects={shown.myEffects} />
         <ResourceHud side="opponent" name={shown.opponent} sub={shown.opponentClass} hp={shown.opponentHp} shield={shown.opponentShield} mana={shown.opponentMana} manaCap={manaCap} maxHp={combat.trial?.maxHp} effects={shown.opponentEffects} />
       </div>
     </header>
 
-    {clash && <ClashReveal key={`clash-${clash.id}`} clash={clash} />}
-    <div className="duel-stage">
+    <div className="dz-arena">
       <div className={`duelist duelist-me ${hit === "me" ? "is-hit" : ""} ${fxFlash.me ? `fx-flash fx-flash-${fxFlash.me}` : ""}`}>
         <MageFigure cls={combat.myClass} pose={finished && shown.winner === "opponent" ? "down" : finished && shown.winner === "me" ? "win" : anim.me} />
         <button type="button" className="duelist-tap" aria-label="Your class rule and gear" aria-expanded={infoOpen === "me"} onClick={() => setInfoOpen((v) => (v === "me" ? "" : "me"))} />
@@ -662,64 +702,6 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
         {effects.filter((e) => e.side === "me").map((effect) => <span key={effect.id} className={`duel-float ${effect.type} ${effect.big ? "is-big" : ""}`}>{effect.text}</span>)}
         {bolts.filter((b) => b.from === "opp").map((b) => <i key={`burst-${b.id}`} className={`spell-burst burst-${String(b.cls).toLowerCase()}`} aria-hidden="true"><i /><i /><i /><i /><i /><i /></i>)}
         {bolts.filter((b) => b.from === "opp" && b.rune).map((b) => <span key={`stamp-${b.id}`} className={`rune-stamp stamp-${String(b.cls).toLowerCase()}`} aria-hidden="true">{b.rune}</span>)}
-      </div>
-      <div className="rune-field">
-        <div className="rune-card mine">
-          <span className="rune-card-who">You</span>
-          <div className="rune-card-dice">
-            <Die3D kind="d6" labels={myFaces} face={faceOf(myFaces, mine?.symbol)} mode={modes.myRune} size={cardDie} tone="die-rune" instant={instant} />
-            <Die3D kind="d8" labels={formNames} face={faceOf(formNames, mine?.form)} mode={modes.myForm} size={Math.round(cardDie * 1.05)} tone="die-form" instant={instant} />
-          </div>
-          {mine?.spell && <b className="rune-card-spell" key={`ms-${mine.spell}`}>{mine.spell}</b>}
-          <strong className="rune-card-rune">{mine?.rune || "…"}{tags(mine) && <i className="rune-card-marks" title="↻ rerolled · ★ form picked · ⇅ shifted">{tags(mine)}</i>}</strong>
-          <span className="rune-card-form" key={`m-${mine?.form}`}>{mine?.form || "Rolling…"}{myCommit && !finished && <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit}</em>}</span>
-          {(mine?.spellText || formInfo(mine?.form)?.blurb) && <small className="rune-card-blurb">{mine?.spellText || formInfo(mine?.form).blurb}</small>}
-          {!finished && <RuneStrip runes={classRunes(content, combat.myClass)} banned={combat.draft?.bannedFromMe} label="Your rune die" />}
-          {!finished && shown.myTalisman && <DuelTalisman talisman={shown.myTalisman} mine disabled={locked || shaping || settling || frozen} myMana={myMana} myHp={shown.myHp} onUse={talismanUse} />}
-          {!locked && !finished && <div className="shape-tray" role="group" aria-label="Shape your rune">
-            <button type="button" disabled={!canReroll || shaping || settling} onClick={() => shape("reroll")} title={isFlamecaller ? "Flamecallers pay 1 HP to reroll their rune" : `Reroll your rune for ${rerollCost} mana`}>{mine?.rerolled ? "Rerolled" : <>↻ Reroll <b>{freeReroll ? "Free" : isFlamecaller ? "1 HP" : `${rerollCost}◈`}</b></>}</button>
-            <button type="button" disabled={!canPick || shaping || settling} onClick={() => setFormOpen((value) => !value)} aria-expanded={formOpen} title={`Choose your form for ${pickCost} mana`}>{mine?.picked ? "Face chosen" : <>★ Pick D8 <b>{pickCost}◈</b></>}</button>
-            {combat.myClass === "Fateweaver" && <span className="shift-pair">
-              <button type="button" disabled={!canShift || formIndex <= 0 || shaping || settling} onClick={() => shape("shift", { direction: -1 })} aria-label="Shift your form down one face" title="Shift your form down one face">−1</button>
-              <button type="button" disabled={!canShift || formIndex >= formNames.length - 1 || shaping || settling} onClick={() => shape("shift", { direction: 1 })} aria-label="Shift your form up one face" title="Shift your form up one face">+1</button>
-            </span>}
-          </div>}
-        </div>
-        <div className="ring-slot">
-          {banner && <div key={banner.id} className={`round-banner clash-${banner.clash}`} role="status">
-            <span className="round-banner-states">
-              <em className={`state-tag type-${banner.mineState.toLowerCase()}`}>{banner.mineState || "?"}</em>
-              <i>{banner.clash === "won" ? "beats" : banner.clash === "lost" ? "loses to" : "meets"}</i>
-              <em className={`state-tag type-${banner.theirState.toLowerCase()}`}>{banner.theirState || "?"}</em>
-            </span>
-            <strong>{banner.clash === "won" ? "Clash won" : banner.clash === "lost" ? "Clash lost" : "Even clash"}</strong>
-            {banner.spells && <span className="round-banner-spells">{banner.spells}</span>}
-            <small>{banner.detail}</small>
-            {banner.fired?.length > 0 && <span className="round-banner-talisman">{banner.fired.map((name) => <em key={name}>✦ {name} took effect</em>)}</span>}
-          </div>}
-          {finished ? <div className="dice-vs">VS</div> : <StateRing states={states} info={content?.states || []} value={state} locked={locked} ready={ringReady}
-            bonus={myCommit} pending={Boolean(pending)} onPick={choose} onReopen={() => choose(state)} />}
-        </div>
-        <div className="rune-card theirs">
-          <span className="rune-card-who">{shown.opponent}{shown.opponentLocked && !finished && <b className="locked-tag">Declared ✓</b>}</span>
-          <div className="rune-card-dice">
-            <Die3D kind="d6" labels={theirFaces} face={faceOf(theirFaces, theirs?.symbol)} mode={modes.oppRune} size={cardDie} tone="die-rune" instant={instant} />
-            <Die3D kind="d8" labels={formNames} face={faceOf(formNames, theirs?.form)} mode={modes.oppForm} size={Math.round(cardDie * 1.05)} tone="die-form" instant={instant} />
-          </div>
-          {theirs?.spell && <b className="rune-card-spell" key={`ts-${theirs.spell}`}>{theirs.spell}</b>}
-          <strong className="rune-card-rune">{theirs?.rune || "…"}{tags(theirs) && <i className="rune-card-marks">{tags(theirs)}</i>}</strong>
-          <span className="rune-card-form" key={`t-${theirs?.form}`}>{theirs?.form || "Rolling…"}{theirCommit && !finished && <em className={`state-tag type-${theirCommit.toLowerCase()}`}>{theirCommit}</em>}</span>
-          {(theirs?.spellText || formInfo(theirs?.form)?.blurb) && <small className="rune-card-blurb">{theirs?.spellText || formInfo(theirs?.form).blurb}</small>}
-          {!finished && <RuneStrip runes={classRunes(content, combat.opponentClass)} banned={combat.draft?.myBan} label={`${combat.opponent}'s rune die`} />}
-          {!finished && shown.opponentTalisman && <DuelTalisman talisman={shown.opponentTalisman} />}
-          {!finished && <div className="shape-tray opp-tray" aria-label="Their recent states">
-            <span className="tray-label">Last played</span>
-            {(shown.opponentHistory || []).slice(-3).map((st, i) => <em key={i} className={`state-tag type-${String(st).toLowerCase()}`}>{st}</em>)}
-            {!(shown.opponentHistory || []).length && <span className="tray-none">nothing yet</span>}
-          </div>}
-        </div>
-        {!finished && <p className="duel-tip" aria-live="polite"><span className="duel-tip-label">{pending || submitted ? "STATE" : "READ"}</span><span>{hint}</span></p>}
-        {bolts.map((bolt) => <i key={bolt.id} className={`bolt bolt-from-${bolt.from} bolt-${String(bolt.cls).toLowerCase()}`} aria-hidden="true" />)}
       </div>
       <div className={`duelist duelist-opp ${hit === "opp" ? "is-hit" : ""} ${fxFlash.opp ? `fx-flash fx-flash-${fxFlash.opp}` : ""}`}>
         <MageFigure cls={combat.opponentClass} art={combat.practice ? "shade" : undefined} flip pose={finished && shown.winner === "me" ? "down" : finished && shown.winner === "opponent" ? "win" : anim.opp} />
@@ -729,7 +711,80 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
         {bolts.filter((b) => b.from === "me").map((b) => <i key={`burst-${b.id}`} className={`spell-burst burst-${String(b.cls).toLowerCase()}`} aria-hidden="true"><i /><i /><i /><i /><i /><i /></i>)}
         {bolts.filter((b) => b.from === "me" && b.rune).map((b) => <span key={`stamp-${b.id}`} className={`rune-stamp stamp-${String(b.cls).toLowerCase()}`} aria-hidden="true">{b.rune}</span>)}
       </div>
+
+      {!finished && <button type="button" className="dz-foe" onClick={() => setDetail("opp")} aria-label={`${shown.opponent}'s spell: ${theirs?.spell || "rolling"}. Show details`}>
+        <span className="dz-foe-glyph" aria-hidden="true">{theirs?.symbol || "·"}</span>
+        <span className="dz-foe-copy">
+          <b>{theirs?.spell || "Rolling…"}</b>
+          <span>{theirs?.form}{theirCommit && <em className={`state-tag type-${theirCommit.toLowerCase()}`}>{theirCommit}</em>}</span>
+        </span>
+        <span className="dz-foe-side">
+          {shown.opponentLocked ? <b className="dz-declared">Declared ✓</b> : <span className="dz-dots" aria-label={foeDots.length ? `Last played: ${foeDots.join(", ")}` : "Nothing played yet"}>{foeDots.map((st, i) => <i key={i} className={`dot-${String(st).toLowerCase()}`} />)}</span>}
+          {shown.opponentTalisman && <TalismanMedal talisman={shown.opponentTalisman} size="sm" />}
+        </span>
+      </button>}
+
+      <div className="dz-altar" aria-label="The dice">
+        <div className="dz-dice" aria-label={`Your dice: ${caption(mine)}`}>
+          <Die3D kind="d6" labels={myFaces} face={faceOf(myFaces, mine?.symbol)} mode={modes.myRune} size={altarDie} tone="die-rune" instant={instant} />
+          <Die3D kind="d8" labels={formNames} face={faceOf(formNames, mine?.form)} mode={modes.myForm} size={altarDie} tone="die-form" instant={instant} />
+        </div>
+        <span className="dz-vs" aria-hidden="true">VS</span>
+        <div className="dz-dice" aria-label={`${shown.opponent}'s dice: ${caption(theirs)}`}>
+          <Die3D kind="d6" labels={theirFaces} face={faceOf(theirFaces, theirs?.symbol)} mode={modes.oppRune} size={altarDie} tone="die-rune" instant={instant} />
+          <Die3D kind="d8" labels={formNames} face={faceOf(formNames, theirs?.form)} mode={modes.oppForm} size={altarDie} tone="die-form" instant={instant} />
+        </div>
+      </div>
+
+      {banner && <div key={banner.id} className={`round-banner dz-banner clash-${banner.clash}`} role="status">
+        <strong>{banner.detail}</strong>
+        {banner.spells && <span className="round-banner-spells">{banner.spells}</span>}
+        {banner.fired?.length > 0 && <span className="round-banner-talisman">{banner.fired.map((name) => <em key={name}>✦ {name} took effect</em>)}</span>}
+      </div>}
+      {bolts.map((bolt) => <i key={bolt.id} className={`bolt bolt-from-${bolt.from} bolt-${String(bolt.cls).toLowerCase()}`} aria-hidden="true" />)}
     </div>
+
+    {!finished && <div className="dz-tray">
+      <div className="dz-hand">
+        <button type="button" className={`dz-tile tile-${String(combat.myClass).toLowerCase()}`} onClick={() => setDetail("me")} aria-label={`Your spell: ${mine?.spell || "rolling"}. Show details`}>
+          <span className="dz-glyph" aria-hidden="true">{mine?.symbol || "·"}</span>
+          <span className="dz-tile-copy">
+            <b>{mine?.spell || "Rolling…"}</b>
+            <small>{mine?.rune}{tags(mine) && <i className="rune-card-marks"> {tags(mine)}</i>}</small>
+            <span className="dz-line">{shortSpell(mine?.spellText || formInfo(mine?.form)?.blurb)}</span>
+          </span>
+        </button>
+        <button type="button" className="dz-form" onClick={() => setDetail("me")} aria-label={`Your form: ${mine?.form || "rolling"}${myCommit ? `, wants ${myCommit}` : ""}`}>
+          <b>{mine?.form || "…"}</b>
+          {myCommit && <em className={`state-tag type-${myCommit.toLowerCase()}`}>{myCommit} +2</em>}
+        </button>
+        <div className="dz-shape" role="group" aria-label="Shape your rune">
+          <button type="button" disabled={!canReroll || shaping || settling || locked} onClick={() => shape("reroll")} aria-label={isFlamecaller ? "Reroll your rune for 1 HP" : `Reroll your rune for ${rerollCost} mana`}>↻<b>{mine?.rerolled ? "Done" : freeReroll ? "Free" : isFlamecaller ? "1 HP" : `${rerollCost}◈`}</b></button>
+          <button type="button" disabled={!canPick || shaping || settling || locked} onClick={() => setFormOpen((value) => !value)} aria-expanded={formOpen} aria-label={`Choose your form for ${pickCost} mana`}>★<b>{mine?.picked ? "Done" : `${pickCost}◈`}</b></button>
+          {combat.myClass === "Fateweaver" && <>
+            <button type="button" disabled={!canShift || formIndex <= 0 || shaping || settling} onClick={() => shape("shift", { direction: -1 })} aria-label="Shift your form down one face">−1</button>
+            <button type="button" disabled={!canShift || formIndex >= formNames.length - 1 || shaping || settling} onClick={() => shape("shift", { direction: 1 })} aria-label="Shift your form up one face">+1</button>
+          </>}
+        </div>
+      </div>
+      {shown.myTalisman && <DuelTalisman talisman={shown.myTalisman} mine disabled={locked || shaping || settling || frozen} myMana={myMana} myHp={shown.myHp} onUse={talismanUse} />}
+      <RuneStones states={states} info={content?.states || []} value={state} locked={locked} bonus={myCommit} pending={Boolean(pending)} onPick={choose} />
+      <p className="dz-tip" aria-live="polite">{hint}</p>
+    </div>}
+
+    {sheetSide && <div className="dz-sheet-scrim" onClick={(event) => { if (event.target === event.currentTarget) setDetail(""); }}>
+      <div className="dz-sheet" role="dialog" aria-modal="true" aria-label={detail === "me" ? "Your spell" : `${shown.opponent}'s spell`}>
+        <span className="dz-eyebrow">{detail === "me" ? "YOUR SPELL THIS TURN" : `${String(shown.opponent).toUpperCase()}'S SPELL`}</span>
+        <h3><span className="dz-glyph" aria-hidden="true">{sheetSide.symbol}</span>{sheetSide.spell || "Rolling…"}</h3>
+        <p className="dz-sheet-sub">{sheetSide.rune} · {sheetSide.form}{(detail === "me" ? myCommit : theirCommit) && <em className={`state-tag type-${(detail === "me" ? myCommit : theirCommit).toLowerCase()}`}>wants {detail === "me" ? myCommit : theirCommit}</em>}</p>
+        {sheetSide.spellText && <p>{sheetSide.spellText}</p>}
+        {formInfo(sheetSide.form)?.blurb && <p className="dz-muted">{sheetSide.form}: {formInfo(sheetSide.form).blurb}</p>}
+        {detail === "opp" && <p className="dz-muted">Last played: {foeDots.length ? foeDots.join(", ") : "nothing yet"}{shown.opponentLocked ? " · has declared this turn" : ""}</p>}
+        <RuneStrip runes={classRunes(content, detail === "me" ? combat.myClass : combat.opponentClass)} banned={detail === "me" ? combat.draft?.bannedFromMe : combat.draft?.myBan} label={detail === "me" ? "Your rune die" : `${combat.opponent}'s rune die`} />
+        {detail === "opp" && shown.opponentTalisman && <DuelTalisman talisman={shown.opponentTalisman} />}
+        <button type="button" onClick={() => setDetail("")}>Got it</button>
+      </div>
+    </div>}
 
     {!finished && combat.status !== "finished" && combat.myMissedTurns > 0 && combat.missedTurnsForfeit > 0 && !combat.opponentAway
       ? <div className="duel-log away-log" role="status">
@@ -766,7 +821,7 @@ function DuelTable({ settings = DEFAULT_SETTINGS, content, combat, onSubmit, onS
       return <Coach
         eyebrow={coach.lessonNumber <= TUTORIAL_LESSON_COUNT ? `LESSON ${coach.lessonNumber} / ${TUTORIAL_LESSON_COUNT} · ${coach.lesson.toUpperCase()}` : "TUTORIAL"}
         target={resolveText(coach.target, table)} title={resolveText(coach.title, table)} text={resolveText(coach.text, table)} action={coach.action}
-        waiting={coach.waitFor === "submit" ? "Declare a state on the ring" : ""}
+        waiting={coach.waitFor === "submit" ? "Tap a rune stone to declare" : ""}
         onNext={() => setCoachStep((n) => (n + 1 >= TUTORIAL_CARDS.length ? -1 : n + 1))}
         onSkip={() => endTutorial(false)} />;
     })()}
