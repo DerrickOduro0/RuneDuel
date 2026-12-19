@@ -6,6 +6,7 @@ import "./mobile.css";
 import "./hud.css";
 import "./duel.css";
 import "./feel.css";
+import "./arena.css";
 import { SITE_URL, SITE_DESCRIPTION } from "./_site/data";
 
 const share = { url: "/scenes/home.jpg", width: 1880, height: 984, alt: "Rune Duel: two mages duel with runes" };
